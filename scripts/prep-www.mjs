@@ -21,7 +21,9 @@ const EXCLUDE_DIRS = new Set([
   "dist",
   "build",
   "release-out",
-  "ios-out"
+  "ios-out",
+  "lib",
+  "test"
 ]);
 
 const EXCLUDE_FILES = new Set([
@@ -30,6 +32,7 @@ const EXCLUDE_FILES = new Set([
   "capacitor.config.json",
   "capacitor.config.ts",
   "tailwind.config.cjs",
+  "pubspec.yaml",
   ".gitignore",
   ".env",
   ".env.example",
@@ -63,7 +66,15 @@ function copyDirRecursive(src, dst) {
 }
 
 function bundleLocalVendors() {
-  const flags = { tailwind: false, supabase: false, hls: false, fa: false, themeCss: false, appShellCss: false, videoCss: false };
+  const flags = {
+    tailwind: false,
+    supabase: false,
+    hls: false,
+    fa: false,
+    themeCss: false,
+    appShellCss: false,
+    videoCss: false
+  };
 
   // 1. Pre-compile Tailwind CSS into static www/vendor/tournyx.min.css (Zero CDN runtime lag)
   const twInput = path.join(ROOT, "styles", "tailwind-input.css");
@@ -105,35 +116,29 @@ function bundleLocalVendors() {
     flags.fa = true;
   }
 
-  // 5. Copy Dedicated App Shell CSS (Apple Liquid Glass + Obsidian GPU-Safe) when present
-  const shellCssSrc = path.join(ROOT, "styles", "native-app-shell.css");
-  if (fs.existsSync(shellCssSrc)) {
-    fs.copyFileSync(shellCssSrc, path.join(VENDOR_DIR, "native-app-shell.css"));
-    flags.appShellCss = true;
-  }
-  // 5. Copy Shared 3-Color Theme CSS & Dedicated App Shell CSS
+  // 5. Copy Shared Theme CSS, Dedicated Native App Shell CSS & Video Player CSS
   const themeCssSrc = path.join(ROOT, "styles", "tournyx-theme.css");
   if (fs.existsSync(themeCssSrc)) {
     fs.copyFileSync(themeCssSrc, path.join(VENDOR_DIR, "tournyx-theme.css"));
     flags.themeCss = true;
   }
+
   const shellCssSrc = path.join(ROOT, "styles", "native-app-shell.css");
   if (fs.existsSync(shellCssSrc)) {
     fs.copyFileSync(shellCssSrc, path.join(VENDOR_DIR, "native-app-shell.css"));
     flags.appShellCss = true;
   }
+
   const videoCssSrc = path.join(ROOT, "styles", "video-player.css");
   if (fs.existsSync(videoCssSrc)) {
     fs.copyFileSync(videoCssSrc, path.join(VENDOR_DIR, "video-player.css"));
     flags.videoCss = true;
   }
+
   return flags;
 }
 
-if (flags.themeCss && !out.includes("tournyx-theme.css")) {
-    injections.push('<link rel="stylesheet" href="vendor/tournyx-theme.css">');
-  }
-function patchHtmlForNative(html, flags) {
+function patchHtmlForNative(html, flags, fileName) {
   let out = html;
 
   // 1. Strip Google AdSense web scripts inside native binaries (AdSense WebView compliance)
@@ -157,20 +162,25 @@ function patchHtmlForNative(html, flags) {
     out = out.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/[^"']+\/css\/all\.min\.css/gi, "vendor/fa/css/all.min.css");
   }
 
-  // 4. Inject anti-white-flash inline surface lock + native-app-shell.css + native-bridge.js
+  // 4. Inject anti-white-flash surface lock + theme + app-shell CSS + native bridge
+  const isShell = fileName.toLowerCase() === "app-shell.html";
   const injections = [
     '<style id="tx-native-boot-lock">html,body{background-color:#050508!important;color:#F8FAFC;}</style>'
   ];
+
+  if (flags.themeCss && !out.includes("tournyx-theme.css")) {
+    injections.push('<link rel="stylesheet" href="vendor/tournyx-theme.css">');
+  }
   if (flags.appShellCss && !out.includes("native-app-shell.css")) {
     injections.push('<link rel="stylesheet" href="vendor/native-app-shell.css">');
   }
-  if (!out.includes("native-bridge.js")) {
+  if (!isShell && !out.includes("native-bridge.js")) {
     injections.push('<script src="native-bridge.js"></script>');
   }
-  if (flags.videoCss && !out.includes("video-player.css")) {
+  if (!isShell && flags.videoCss && !out.includes("video-player.css")) {
     injections.push('<link rel="stylesheet" href="vendor/video-player.css">');
   }
-  if (!out.includes("tournyx-video-engine.js")) {
+  if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-video-engine.js")) && !out.includes("tournyx-video-engine.js")) {
     injections.push('<script src="js/tournyx-video-engine.js" defer></script>');
   }
 
@@ -187,7 +197,6 @@ let assetCount = 0;
 function copyTree(srcDir, dstDir, flags) {
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (entry.name.startsWith(".") && entry.name !== ".well-known") continue;
-    // Never bundle private payout/admin portal files into client binaries
     if (/^PayoutPortel/i.test(entry.name)) continue;
 
     const srcPath = path.join(srcDir, entry.name);
@@ -209,7 +218,7 @@ function copyTree(srcDir, dstDir, flags) {
 
     if (ext === ".html") {
       const raw = fs.readFileSync(srcPath, "utf8");
-      fs.writeFileSync(dstPath, patchHtmlForNative(raw, flags), "utf8");
+      fs.writeFileSync(dstPath, patchHtmlForNative(raw, flags, entry.name), "utf8");
       htmlCount++;
     } else {
       fs.copyFileSync(srcPath, dstPath);
@@ -222,9 +231,15 @@ cleanOutDir();
 const flags = bundleLocalVendors();
 copyTree(ROOT, OUT_DIR, flags);
 
+// Sync latest uploaded metallic logo into www/logo-transparent.png if present in assets/images/tx_logo.png
+const newTxLogo = path.join(ROOT, "assets", "images", "tx_logo.png");
+if (fs.existsSync(newTxLogo)) {
+  fs.copyFileSync(newTxLogo, path.join(OUT_DIR, "logo-transparent.png"));
+}
+
 if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
   console.error("❌ Error: index.html was not found in repository root!");
   process.exit(1);
 }
 
-console.log(`✅ Tournyx www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s). Local vendors:`, flags);
+console.log(`✅ Tournyx v10.0 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s). Vendors:`, flags);
