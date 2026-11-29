@@ -1,0 +1,4 @@
+-keep class com.tournyx.esports.** { *; }
+-keep class io.flutter.** { *; }
+-keep class com.onesignal.** { *; }
+-dontwarn com.google.errorprone.annotations.**
