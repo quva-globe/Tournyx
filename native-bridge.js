@@ -3,7 +3,7 @@
 
   if (window.location.pathname.toLowerCase().endsWith("app-shell.html")) return;
 
-  const APP_VERSION = "11.0.0";
+  const APP_VERSION = "11.2.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -28,6 +28,7 @@
     "tournyx_user",
     SUPABASE_AUTH_STORAGE_KEY,
     "tournyx_perf_tier",
+    "tournyx_perf_auto",
     "tournyx_low_data",
     "tournyx_theme_config",
     "tournyx_psm",
@@ -120,7 +121,7 @@
     return;
   }
 
-  // Self-Heal: If an iframe accidentally fell back to index.html on clean path "/reels", redirect cleanly to Reels tab
+  // Self-Heal clean "/reels" path inside shell iframe
   if (isInShell && /^\/reels\/?$/i.test(window.location.pathname || "")) {
     const q = window.location.search || "";
     shellApi.navigate(`reels.html${q}`, { force: true });
@@ -151,23 +152,122 @@
       !navigator.onLine;
   }
 
-  function syncPerfTier(tierOverride) {
-    let t = tierOverride || localStorage.getItem("tournyx_perf_tier") ||
+  // =========================================================================
+  // 1. AUTOMATIC DEVICE GRAPHICS ENGINE (WEBGL GPU + RAM + CORES + FPS WATCHDOG)
+  // =========================================================================
+  function detectHardwareTierAuto() {
+    const reduce = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    const saveData = Boolean(navigator.connection?.saveData);
+    if (reduce || saveData || localStorage.getItem("tournyx_psm") === "true") return "lite";
+
+    const mem = Number(navigator.deviceMemory) || (isDesktopNative ? 8 : 4);
+    const cores = Number(navigator.hardwareConcurrency) || 4;
+    let gpuScore = 0;
+
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (gl) {
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        const r = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "").toLowerCase() : "";
+        if (/rtx|gtx|radeon rx|apple m[1-9]|adreno \(tm\) [78]\d\d|adreno [78]\d\d|mali-g7[789]|immortalis|xclipse/i.test(r)) {
+          gpuScore = 2;
+        } else if (/swiftshader|llvmpipe|adreno \(tm\) [345]\d\d|mali-g5[12]|powervr ge8|mali-t/i.test(r)) {
+          gpuScore = -2;
+        }
+      }
+    } catch (e) {}
+
+    if (mem <= 2 || cores <= 2 || gpuScore <= -2) return "lite";
+    if (gpuScore >= 2 || (mem >= 8 && cores >= 8)) return "ultra";
+    return "balanced";
+  }
+
+  function isAutoPerfEnabled() {
+    return localStorage.getItem("tournyx_perf_auto") !== "0";
+  }
+
+  function syncPerfTier(tierOverride, autoOverride) {
+    if (typeof autoOverride === "boolean") {
+      localStorage.setItem("tournyx_perf_auto", autoOverride ? "1" : "0");
+    }
+    const autoMode = isAutoPerfEnabled();
+    let t = tierOverride || (!autoMode ? localStorage.getItem("tournyx_perf_tier") : "") ||
       (topWin?.document?.documentElement?.getAttribute("data-perf-tier")) || "";
-    if (!t) {
-      const mem = Number(navigator.deviceMemory) || 4;
-      const cores = Number(navigator.hardwareConcurrency) || 4;
-      const saveData = Boolean(navigator.connection?.saveData);
-      const reduce = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
-      if (reduce || saveData || mem <= 2 || cores <= 2) t = "lite";
-      else if (mem >= 6 && cores >= 6) t = "ultra";
-      else t = "balanced";
+    if (!t || !["ultra", "balanced", "lite"].includes(t)) {
+      t = detectHardwareTierAuto();
     }
     document.documentElement.setAttribute("data-perf-tier", t);
+    updateGraphicsLabelsInDom();
     return t;
   }
+
+  function getGraphicsBadgeText() {
+    const t = (document.documentElement.getAttribute("data-perf-tier") || "balanced").toUpperCase();
+    return isAutoPerfEnabled() ? `AUTO • ${t}` : t;
+  }
+
+  function updateGraphicsLabelsInDom() {
+    const txt = getGraphicsBadgeText();
+    document.querySelectorAll("[data-tx-gfx-label]").forEach((el) => { el.textContent = txt; });
+  }
+
+  function cycleGraphicsMode() {
+    doNativeHaptic("light");
+    const curAuto = isAutoPerfEnabled();
+    const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+
+    let nextAuto = false;
+    let nextTier = "ultra";
+    if (curAuto) { nextAuto = false; nextTier = "ultra"; }
+    else if (curTier === "ultra") { nextAuto = false; nextTier = "balanced"; }
+    else if (curTier === "balanced") { nextAuto = false; nextTier = "lite"; }
+    else { nextAuto = true; nextTier = detectHardwareTierAuto(); }
+
+    localStorage.setItem("tournyx_perf_auto", nextAuto ? "1" : "0");
+    localStorage.setItem("tournyx_perf_tier", nextTier);
+    syncPerfTier(nextTier, nextAuto);
+    shellApi?.setPerfTier?.(nextTier, nextAuto);
+    emitShellToast(
+      nextAuto ? `Graphics set to AUTO (${nextTier.toUpperCase()})` : `Graphics locked to ${nextTier.toUpperCase()}`,
+      { tag: "GRAPHICS ENGINE", icon: "fa-gauge-high", key: "gfx_mode" }
+    );
+  }
+
+  // Lightweight 1.2s Startup FPS Watchdog (Auto-Downgrades Only If Frame Rate Drops < 32 FPS)
+  let fpsWatchRaf = null;
+  function runStartupFpsWatchdog() {
+    if (!isAutoPerfEnabled() || sessionStorage.getItem("tx_fps_checked") === "1") return;
+    const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+    if (curTier === "lite") return;
+    sessionStorage.setItem("tx_fps_checked", "1");
+
+    let frames = 0;
+    let startTs = 0;
+    const sample = (ts) => {
+      if (document.hidden) { fpsWatchRaf = null; return; }
+      if (!startTs) startTs = ts;
+      frames++;
+      const elapsed = ts - startTs;
+      if (elapsed >= 1200) {
+        fpsWatchRaf = null;
+        const fps = (frames * 1000) / Math.max(1, elapsed);
+        if (fps < 32 && isAutoPerfEnabled()) {
+          const stepped = curTier === "ultra" ? "balanced" : "lite";
+          localStorage.setItem("tournyx_perf_tier", stepped);
+          syncPerfTier(stepped, true);
+          shellApi?.setPerfTier?.(stepped, true);
+        }
+        return;
+      }
+      fpsWatchRaf = requestAnimationFrame(sample);
+    };
+    setTimeout(() => { fpsWatchRaf = requestAnimationFrame(sample); }, 1600);
+  }
+
   syncPerfTier();
-  window.addEventListener("tournyx:perf-tier-change", (e) => syncPerfTier(e?.detail?.tier));
+  window.addEventListener("tournyx:perf-tier-change", (e) => syncPerfTier(e?.detail?.tier, e?.detail?.auto));
+  window.addEventListener("pagehide", () => { if (fpsWatchRaf) cancelAnimationFrame(fpsWatchRaf); });
 
   function escapeHtml(str) {
     return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
@@ -209,7 +309,7 @@
   }
 
   // =========================================================================
-  // 1. PERSISTENT OS STORAGE MIRROR (@capacitor/preferences)
+  // 2. PERSISTENT OS STORAGE MIRROR (@capacitor/preferences)
   // =========================================================================
   const origSetItem = Storage.prototype.setItem;
   const origRemoveItem = Storage.prototype.removeItem;
@@ -229,13 +329,79 @@
     };
   }
 
-  // Backward-compatible no-op loader API (Zero Top Line Progress Bar!)
   const TournyxLoader = { bar() {}, show() {}, hide() {} };
   window.TournyxLoader = TournyxLoader;
 
   // =========================================================================
-  // 2. DESKTOP-ONLY PERSISTENT LEFT SIDEBAR (NEVER MOUNTS ON MOBILE!)
+  // 3. SIDEBAR / COMMAND DRAWER APP VERSION & AUTO-GRAPHICS CARD + DESKTOP SIDEBAR
   // =========================================================================
+  function buildDrawerMetaCardElement() {
+    const hz = Number(document.documentElement.dataset.txRefreshHz || 0);
+    const platLabel = platform.toUpperCase() + (hz >= 90 ? ` • ${hz}HZ` : "");
+    const lowDataOn = localStorage.getItem("tournyx_low_data") === "1";
+
+    const card = document.createElement("div");
+    card.className = "tx-drawer-meta-card";
+    card.setAttribute("data-tx-meta-card", "1");
+    card.innerHTML = `
+      <div class="tx-drawer-meta-row">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx" style="width:24px;height:24px;object-fit:contain;flex-shrink:0;">
+          <div style="min-width:0;">
+            <div style="font-size:11.5px;font-weight:800;color:#FFFFFF;line-height:1.15;">Tournyx Esports</div>
+            <div style="font-family:JetBrains Mono,monospace;font-size:9.5px;color:#38BDF8;font-weight:700;">v${escapeHtml(APP_VERSION)} • ${escapeHtml(platLabel)}</div>
+          </div>
+        </div>
+        <span style="padding:3px 7px;border-radius:9999px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.40);color:#10B981;font-family:JetBrains Mono,monospace;font-size:8.5px;font-weight:800;">LIVE</span>
+      </div>
+
+      <div class="tx-drawer-meta-row" style="padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
+        <span style="font-size:11px;font-weight:700;color:#CBD5E1;"><i class="fa-solid fa-gauge-high" style="color:#8B5CF6;margin-right:6px;"></i>Graphics</span>
+        <button type="button" class="tx-drawer-gfx-btn" data-tx-gfx-toggle="1" data-tx-gfx-label="1">${escapeHtml(getGraphicsBadgeText())}</button>
+      </div>
+
+      <div class="tx-drawer-meta-row">
+        <span style="font-size:11px;font-weight:700;color:#CBD5E1;"><i class="fa-solid fa-wifi" style="color:#FBBF24;margin-right:6px;"></i>Low-Data Saver</span>
+        <button type="button" class="tx-drawer-gfx-btn" data-tx-lowdata-toggle="1"
+          style="border-color:rgba(251,191,36,0.45);background:${lowDataOn ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)"};color:#FBBF24;">
+          ${lowDataOn ? "ON" : "OFF"}
+        </button>
+      </div>
+    `;
+
+    card.querySelector("[data-tx-gfx-toggle]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      cycleGraphicsMode();
+    });
+
+    card.querySelector("[data-tx-lowdata-toggle]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = localStorage.getItem("tournyx_low_data") !== "1";
+      window.TournyxNative?.setLowData?.(next);
+      e.currentTarget.textContent = next ? "ON" : "OFF";
+      e.currentTarget.style.background = next ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)";
+    });
+
+    return card;
+  }
+
+  function injectSidebarVersionAndGraphics() {
+    const page = currentPageFile();
+    if (page === "login.html") return;
+
+    const containers = [
+      document.getElementById("commandDrawer"),
+      document.querySelector(".command-drawer"),
+      document.getElementById("desktopSidebar")
+    ].filter(Boolean);
+
+    containers.forEach((box) => {
+      if (box.querySelector("[data-tx-meta-card='1']")) return;
+      const scrollHost = box.querySelector(".overflow-y-auto, nav") || box;
+      scrollHost.appendChild(buildDrawerMetaCardElement());
+    });
+  }
+
   function mountDesktopPersistentSidebar() {
     const page = currentPageFile();
     if (page === "login.html") return;
@@ -243,8 +409,6 @@
     if (document.getElementById("desktopSidebar") || document.getElementById("tx-desktop-sidebar")) return;
 
     const activeId = page.replace(/\.html$/i, "") || "index";
-    const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-    const lowDataOn = localStorage.getItem("tournyx_low_data") === "1";
     const kbdShortcut = platform === "macos" || /Mac/i.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
     const aside = document.createElement("aside");
@@ -255,7 +419,7 @@
         <img src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx">
         <div>
           <div class="tx-sb-brand-name">TOURNYX</div>
-          <div style="font-size:9px;letter-spacing:0.18em;color:#38BDF8;font-family:JetBrains Mono,monospace;">ESPORTS ARENA</div>
+          <div style="font-size:9px;letter-spacing:0.18em;color:#38BDF8;font-family:JetBrains Mono,monospace;">v${escapeHtml(APP_VERSION)} • ARENA</div>
         </div>
       </a>
       <button id="txSbCmdBtn" type="button" class="tx-sb-search-btn">
@@ -270,45 +434,17 @@
           </a>
         `).join("")}
       </nav>
-      <div class="tx-sb-footer" style="display:flex;flex-direction:column;gap:8px;">
-        <div class="tx-sb-tier-pill">
-          <span><i class="fa-solid fa-gauge-high" style="color:#8B5CF6;margin-right:6px;"></i>Graphics</span>
-          <button id="txSbTierCycle" type="button"
-            style="background:rgba(139,92,246,0.22);border:1px solid rgba(139,92,246,0.45);color:#E2E8F0;font-size:10px;font-weight:800;text-transform:uppercase;padding:3px 8px;border-radius:8px;cursor:pointer;">
-            ${escapeHtml(curTier)}
-          </button>
-        </div>
-        <div class="tx-sb-tier-pill">
-          <span><i class="fa-solid fa-wifi" style="color:#FBBF24;margin-right:6px;"></i>Low Data</span>
-          <button id="txSbLowDataToggle" type="button"
-            style="background:${lowDataOn ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)"};border:1px solid rgba(251,191,36,0.42);color:#FBBF24;font-size:10px;font-weight:800;text-transform:uppercase;padding:3px 8px;border-radius:8px;cursor:pointer;">
-            ${lowDataOn ? "ON" : "OFF"}
-          </button>
-        </div>
-      </div>
+      <div class="tx-sb-footer"></div>
     `;
 
+    aside.querySelector(".tx-sb-footer")?.appendChild(buildDrawerMetaCardElement());
     document.body.appendChild(aside);
     document.body.classList.add("tx-has-desktop-sidebar");
-
     aside.querySelector("#txSbCmdBtn")?.addEventListener("click", () => toggleCommandPalette(true));
-    aside.querySelector("#txSbTierCycle")?.addEventListener("click", (e) => {
-      const order = ["ultra", "balanced", "lite"];
-      const now = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-      const next = order[(order.indexOf(now) + 1) % order.length];
-      window.TournyxNative?.setPerfTier?.(next);
-      e.currentTarget.textContent = next;
-    });
-    aside.querySelector("#txSbLowDataToggle")?.addEventListener("click", (e) => {
-      const next = localStorage.getItem("tournyx_low_data") !== "1";
-      window.TournyxNative?.setLowData?.(next);
-      e.currentTarget.textContent = next ? "ON" : "OFF";
-      e.currentTarget.style.background = next ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)";
-    });
   }
 
   // =========================================================================
-  // 3. DIRECT NATIVE ANDROID & iOS GEOLOCATION ENGINE
+  // 4. DIRECT NATIVE ANDROID & iOS GEOLOCATION ENGINE
   // =========================================================================
   const pendingLocationQueue = [];
 
@@ -408,7 +544,7 @@
   }
 
   // =========================================================================
-  // 4. 1-TAP NATIVE OAUTH (CHROME CUSTOM TABS / ASWebAuth + AUTO FINALIZER)
+  // 5. 1-TAP NATIVE OAUTH (CHROME CUSTOM TABS / ASWebAuth + AUTO FINALIZER)
   // =========================================================================
   function installSupabaseOAuthHook() {
     if (!isNative) return;
@@ -495,7 +631,7 @@
   installSupabaseOAuthHook();
 
   // =========================================================================
-  // 5. ADAPTIVE LOW-LATENCY CLAN VOICE + SCREEN SHARE QoS + AUTO PRIVACY SHIELD
+  // 6. HEARTBEAT-SAFE CLAN VOICE, SCREEN SHARE QoS & DESKTOP UNFREEZE GUARD
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
@@ -505,8 +641,10 @@
   let screenCanvas = null;
   let screenCtx = null;
   let screenStream = null;
+  let screenDrawBusy = false;
   let isScreenSharingNow = false;
 
+  // Heartbeat-Safe Screen Share Profile (Never Starves Supabase Realtime WebSocket!)
   function computeAdaptiveQoSConfig() {
     const conn = navigator.connection || {};
     const eff = String(conn.effectiveType || "4g").toLowerCase();
@@ -514,10 +652,10 @@
     const isWifi = conn.type === "wifi" || conn.type === "ethernet";
 
     const profile = low
-      ? { maxShortSide: 360, frameIntervalMs: 220, jpegQuality: 38, maxBitrateKbps: 280, maxFps: 8 }
+      ? { maxShortSide: 340, frameIntervalMs: 260, jpegQuality: 36, maxBitrateKbps: 240, maxFps: 5 }
       : (isWifi
-        ? { maxShortSide: 540, frameIntervalMs: 95, jpegQuality: 54, maxBitrateKbps: 1050, maxFps: 15 }
-        : { maxShortSide: 440, frameIntervalMs: 135, jpegQuality: 46, maxBitrateKbps: 550, maxFps: 11 });
+        ? { maxShortSide: 440, frameIntervalMs: 175, jpegQuality: 46, maxBitrateKbps: 520, maxFps: 6 }
+        : { maxShortSide: 380, frameIntervalMs: 210, jpegQuality: 42, maxBitrateKbps: 360, maxFps: 5 });
 
     return {
       dscp: true,
@@ -545,6 +683,59 @@
     if (shellApi) shellApi.setVoiceState({ sharing: isScreenSharingNow });
   }
 
+  // Prevents Desktop & Mobile Freeze After Voice Room Disband / Leave / Crash
+  function unlockFrozenVoiceUI() {
+    try {
+      document.documentElement.style.overflow = "";
+      document.documentElement.style.pointerEvents = "";
+      document.body.classList.remove("modal-open", "overflow-hidden", "tx-voice-locked");
+      document.body.style.overflow = "";
+      document.body.style.pointerEvents = "";
+      const mainEl = document.querySelector("main");
+      if (mainEl) {
+        mainEl.style.pointerEvents = "";
+        mainEl.removeAttribute("inert");
+      }
+
+      // Close voice modals & strip any orphaned transparent fixed backdrops blocking clicks
+      ["voiceRoomModal", "clanVoiceModal", "screenShareModal", "voiceModal"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.remove("active", "show", "is-active", "is-open");
+          el.style.pointerEvents = "";
+        }
+      });
+
+      document.querySelectorAll(".modal-backdrop, .sheet-backdrop, .overlay-backdrop").forEach((bd) => {
+        const st = window.getComputedStyle(bd);
+        if (Number(st.opacity) < 0.05 || bd.classList.contains("hidden")) {
+          bd.style.display = "none";
+          bd.style.pointerEvents = "none";
+        }
+      });
+
+      // Clear any dead full-viewport invisible fixed shields left behind after room teardown
+      document.querySelectorAll("body > div").forEach((el) => {
+        if (el.id && IGNORED_FIXED_IDS.has(el.id)) return;
+        const st = window.getComputedStyle(el);
+        if (st.position !== "fixed") return;
+        const r = el.getBoundingClientRect();
+        if (r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9) {
+          const looksEmptyOrFaded = Number(st.opacity) <= 0.02 || (el.textContent || "").trim() === "";
+          if (looksEmptyOrFaded && st.pointerEvents !== "none") {
+            el.style.pointerEvents = "none";
+            el.style.display = "none";
+          }
+        }
+      });
+
+      if (isInShell) {
+        window.parent.postMessage({ type: "TX_VOICE_DISBANDED" }, window.location.origin);
+        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: false }, window.location.origin);
+      }
+    } catch (e) {}
+  }
+
   function detectActiveRoomName() {
     try {
       const explicit = document.querySelector("[data-room-title], #voiceRoomTitle, #activeRoomTitle, .voice-room-title");
@@ -567,7 +758,7 @@
       const txt = (btn.textContent || "").trim().toLowerCase();
       if (kind === "mute" && (txt === "mute" || txt === "unmute" || txt === "muted")) return btn;
       if (kind === "speaker" && (txt === "speaker" || txt === "earpiece" || txt === "speaker on" || txt === "speaker off")) return btn;
-      if (kind === "leave" && (txt === "leave" || txt === "leave room" || txt === "hang up")) return btn;
+      if (kind === "leave" && (txt === "leave" || txt === "leave room" || txt === "hang up" || txt === "disband" || txt === "end room")) return btn;
     }
     return null;
   }
@@ -608,16 +799,27 @@
         }
       } catch (e) {}
     }
+
+    if (!isActive) setTimeout(unlockFrozenVoiceUI, 160);
   }
 
   function forceStopLocalVoiceTracks() {
     voiceHangupCooldownUntil = Date.now() + 5000;
     liveMicTracks.forEach((t) => { try { t.stop(); } catch (err) {} });
     liveMicTracks.clear();
+    if (screenStream) {
+      try { screenStream.getTracks().forEach((t) => t.stop()); } catch (err) {}
+      screenStream = null;
+    }
+    screenCanvas = null;
+    screenCtx = null;
+    screenDrawBusy = false;
     applyAutoPrivacyShield(false);
     try { androidBridge?.stopScreenShare?.(); } catch (err) {}
     try { androidBridge?.stopVoiceService?.(); } catch (err) {}
     if (shellApi) shellApi.setVoiceState({ active: false, muted: false, sharing: false });
+    setTimeout(unlockFrozenVoiceUI, 100);
+    setTimeout(unlockFrozenVoiceUI, 450);
   }
 
   function installNativeMediaAndVoiceBridge() {
@@ -645,6 +847,23 @@
           });
           setTimeout(pushVoiceStateToShell, 180);
         }
+        return stream;
+      };
+    }
+
+    // Desktop Screen Share Guard: Always Releases UI Lock on Track End
+    if (isDesktopNative && typeof navigator.mediaDevices.getDisplayMedia === "function" && !navigator.mediaDevices.__txGdmWrapped) {
+      const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.__txGdmWrapped = true;
+      navigator.mediaDevices.getDisplayMedia = async function(constraints) {
+        const stream = await origGdm(constraints);
+        applyAutoPrivacyShield(true);
+        stream.getVideoTracks().forEach((vt) => {
+          vt.addEventListener("ended", () => {
+            applyAutoPrivacyShield(false);
+            setTimeout(unlockFrozenVoiceUI, 150);
+          }, { once: true });
+        });
         return stream;
       };
     }
@@ -684,9 +903,9 @@
           screenCtx.fillStyle = "#050508";
           screenCtx.fillRect(0, 0, w, h);
 
-          screenStream = screenCanvas.captureStream(qos.maxFps || 12);
+          screenStream = screenCanvas.captureStream(qos.maxFps || 6);
           applyAutoPrivacyShield(true);
-          emitShellToast(`Screen Share Live (${qos.maxBitrateKbps} kbps cap) • Privacy Shield ON`, { key: "share_live" });
+          emitShellToast(`Screen Share Live (${qos.maxBitrateKbps} kbps QoS) • Privacy Shield ON`, { key: "share_live" });
 
           screenStream.getVideoTracks().forEach((vt) => {
             const origStop = vt.stop.bind(vt);
@@ -694,7 +913,7 @@
               origStop();
               applyAutoPrivacyShield(false);
               try { androidBridge.stopScreenShare(); } catch (err) {}
-              screenStream = null; screenCanvas = null; screenCtx = null;
+              screenStream = null; screenCanvas = null; screenCtx = null; screenDrawBusy = false;
             };
           });
           resolve(screenStream);
@@ -709,12 +928,16 @@
         reject(new DOMException("Screen sharing permission denied", "NotAllowedError"));
       });
 
+      // Backpressure-Guarded Canvas Frame Paint (Never Starves Voice Heartbeats!)
       window.addEventListener("tournyx:screen-frame", (e) => {
-        if (!screenCtx || !screenCanvas || !e?.detail?.jpg) return;
+        if (screenDrawBusy || !screenCtx || !screenCanvas || !e?.detail?.jpg) return;
+        screenDrawBusy = true;
         const img = new Image();
         img.onload = () => {
           try { screenCtx.drawImage(img, 0, 0, screenCanvas.width, screenCanvas.height); } catch (err) {}
+          screenDrawBusy = false;
         };
+        img.onerror = () => { screenDrawBusy = false; };
         img.src = "data:image/jpeg;base64," + e.detail.jpg;
       });
     }
@@ -725,7 +948,7 @@
         const btn = e.target?.closest?.("button");
         if (!btn) return;
         const txt = (btn.textContent || "").trim().toLowerCase();
-        if (txt === "leave" || txt === "leave room" || txt === "hang up") {
+        if (txt === "leave" || txt === "leave room" || txt === "hang up" || txt === "disband" || txt === "end room" || txt === "close room") {
           forceStopLocalVoiceTracks();
         } else if (txt === "mute" || txt === "unmute" || txt === "muted") {
           setTimeout(pushVoiceStateToShell, 90);
@@ -735,6 +958,17 @@
           setTimeout(pushVoiceStateToShell, 90);
         }
       }, true);
+
+      // Watch for Remote Disband Events on Desktop & Mobile -> Auto-Unfreeze UI!
+      const disbandWatch = new MutationObserver(() => {
+        const toastTxt = (document.getElementById("toast")?.textContent || document.getElementById("customToast")?.textContent || "").toLowerCase();
+        if (toastTxt.includes("disband") || toastTxt.includes("room ended") || toastTxt.includes("room closed")) {
+          forceStopLocalVoiceTracks();
+        }
+      });
+      window.addEventListener("DOMContentLoaded", () => {
+        disbandWatch.observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
 
       window.addEventListener("message", (e) => {
         if (!isTrustedOrigin(e.origin)) return;
@@ -771,7 +1005,126 @@
   installNativeMediaAndVoiceBridge();
 
   // =========================================================================
-  // 6. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" NOTIFICATION ENGINE
+  // 7. CROSS-PLATFORM VIDEO PREVIEW & PLAYBACK SELF-HEAL (DESKTOP + REELS + HOME)
+  //    Fixes Blank Video Previews, Grey Android Play Icon & Stalled Desktop Playback
+  // =========================================================================
+  function healVideoElement(v) {
+    if (!v || v.id === "txYtVideoEl") return;
+    try {
+      v.setAttribute("playsinline", "");
+      v.setAttribute("webkit-playsinline", "");
+      v.playsInline = true;
+
+      // Replace missing poster so Android/WebView2 never shows a giant grey play icon
+      if (!v.getAttribute("poster")) {
+        v.setAttribute("poster", "og-banner.png");
+      }
+
+      // Strip #t=0.5 fragments that break range-request playback in Tauri WebView2 / WKWebView
+      const rawSrc = v.getAttribute("src") || "";
+      if (rawSrc.includes("#t=")) {
+        v.setAttribute("src", rawSrc.split("#")[0]);
+        if (!isLowDataMode()) v.preload = "auto";
+        v.load();
+      } else if (!isLowDataMode() && (!v.preload || v.preload === "none" || v.preload === "metadata")) {
+        v.preload = "auto";
+      }
+
+      v.querySelectorAll("source[src]").forEach((srcEl) => {
+        const s = srcEl.getAttribute("src") || "";
+        if (s.includes("#t=")) {
+          srcEl.setAttribute("src", s.split("#")[0]);
+          v.load();
+        }
+      });
+
+      if (!v.__txVideoHealed) {
+        v.__txVideoHealed = true;
+        v.addEventListener("loadeddata", () => {
+          try {
+            if (v.paused && v.currentTime === 0 && Number.isFinite(v.duration) && v.duration > 0.2) {
+              v.currentTime = 0.05;
+            }
+          } catch (e) {}
+        }, { once: true });
+
+        v.addEventListener("click", () => {
+          if (currentPageFile() === "reels.html" && v.paused) {
+            v.play().catch(() => {
+              v.muted = true;
+              v.play().catch(() => {});
+            });
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  function resumeVisibleReelsVideo() {
+    if (currentPageFile() !== "reels.html") return;
+    const videos = Array.from(document.querySelectorAll("video"));
+    let best = null;
+    let bestOverlap = 0;
+    const vh = window.innerHeight || 800;
+
+    for (const v of videos) {
+      healVideoElement(v);
+      const r = v.getBoundingClientRect();
+      const overlap = Math.max(0, Math.min(vh, r.bottom) - Math.max(0, r.top));
+      if (overlap > bestOverlap && overlap > vh * 0.45) {
+        bestOverlap = overlap;
+        best = v;
+      }
+    }
+
+    if (best && best.paused) {
+      best.play().catch(() => {
+        best.muted = true;
+        best.play().catch(() => {});
+      });
+    }
+  }
+
+  function initCrossPlatformVideoHeal() {
+    const page = currentPageFile();
+    if (page === "login.html") return;
+
+    const sweep = () => {
+      document.querySelectorAll("video").forEach(healVideoElement);
+      if (page === "reels.html") resumeVisibleReelsVideo();
+    };
+
+    sweep();
+    setTimeout(sweep, 600);
+    setTimeout(sweep, 1600);
+
+    const vObs = new MutationObserver((muts) => {
+      let sawVideo = false;
+      for (const m of muts) {
+        if (m.addedNodes && m.addedNodes.length) {
+          m.addedNodes.forEach((n) => {
+            if (n.nodeType !== 1) return;
+            if (n.tagName === "VIDEO") { healVideoElement(n); sawVideo = true; }
+            else if (n.querySelectorAll) {
+              const inner = n.querySelectorAll("video");
+              if (inner.length) { inner.forEach(healVideoElement); sawVideo = true; }
+            }
+          });
+        }
+      }
+      if (sawVideo && page === "reels.html") setTimeout(resumeVisibleReelsVideo, 180);
+    });
+    vObs.observe(document.body, { childList: true, subtree: true });
+
+    window.addEventListener("message", (e) => {
+      if (e?.data?.type === "TX_TAB_ACTIVATED") {
+        setTimeout(sweep, 120);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 8. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" NOTIFICATION ENGINE
   // =========================================================================
   let welcomeCheckRunning = false;
 
@@ -889,7 +1242,7 @@
   }
 
   // =========================================================================
-  // 7. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT (tickets.html & withdraw.html)
+  // 9. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT (tickets.html & withdraw.html)
   // =========================================================================
   function initSecurePaymentEnvironment() {
     const page = currentPageFile();
@@ -934,10 +1287,7 @@
   }
 
   // =========================================================================
-  // 8. UNIFIED MODAL, EXPLORE TOURNAMENT DETAIL, CLAN DASHBOARD & BACK ENGINE
-  //    - Detects BOTH .active modals AND Tailwind fixed overlays (hidden removed)
-  //    - Auto-hides bottom dock on Explore tournament detail & Clan Dashboard
-  //    - Restores bottom dock IMMEDIATELY when closed or on hardware Back!
+  // 10. ACCURATE CLAN DASHBOARD DETECTION, MODAL DOCK SYNC, SCROLL HIDE & BACK ENGINE
   // =========================================================================
   function isTrulyOnScreenOverlay(el) {
     if (!el || el.classList.contains("hidden")) return false;
@@ -959,7 +1309,6 @@
     const found = [];
     const seen = new Set();
 
-    // 1. Explicit Active Modals, Sheets, Drawers & Video Players
     const explicitSelectors = [
       "#tx-yt-player-overlay.is-active",
       "#appOnboardingStage.is-open",
@@ -989,7 +1338,6 @@
       });
     }
 
-    // 2. Catch Tailwind `fixed inset-0 z-50` Modals / Explore Tournament Detail Sheets (toggled by removing `.hidden`)
     const candidateNodes = document.querySelectorAll(
       'body > div, body > section, body > aside, [id*="Modal"], [id*="modal"], [id*="Sheet"], [id*="sheet"], [id*="Detail"], [id*="detail"], [id*="Drawer"], [id*="drawer"], [id*="Popup"], [id*="popup"]'
     );
@@ -1000,7 +1348,6 @@
       const z = parseInt(st.zIndex, 10) || 0;
       if (z < 35) continue;
       const r = el.getBoundingClientRect();
-      // Must cover meaningful sheet/modal area (not a tiny floating badge or corner FAB)
       if (r.width >= Math.min(260, window.innerWidth * 0.65) && r.height >= Math.min(200, window.innerHeight * 0.35)) {
         seen.add(el);
         found.push(el);
@@ -1010,42 +1357,44 @@
     return found;
   }
 
+  function isElementStrictlyVisible(el) {
+    if (!el || el.classList.contains("hidden")) return false;
+    if (el.offsetParent === null && window.getComputedStyle(el).position !== "fixed") return false;
+    const st = window.getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.05) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 20 && r.height > 20;
+  }
+
+  // Strictly TRUE only when user is INSIDE an opened Clan Dashboard — NEVER on My Clans / All Clans Hub!
   function isInsideClanDashboard() {
     if (currentPageFile() !== "clans.html") return false;
-    const isVis = (el) => {
-      if (!el || el.classList.contains("hidden")) return false;
-      const st = window.getComputedStyle(el);
-      return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) > 0.05 && el.getBoundingClientRect().height > 20;
-    };
 
     const explicitDash = document.querySelector("#clanDashboard, #clanDetailView, #activeClanView, #myClanWorkspace, [data-clan-dashboard]");
-    if (explicitDash && isVis(explicitDash)) return true;
-
-    // Detect visible "← MY CLANS" / "Back to Clans" header button or live Clan Workspace controls
-    const btns = document.querySelectorAll("button, a");
-    for (const b of btns) {
-      if (!isVis(b)) continue;
-      const txt = (b.textContent || "").trim().toLowerCase();
-      if (txt === "my clans" && b.querySelector(".fa-arrow-left, .fa-chevron-left")) return true;
-      if (txt.includes("back to clans") || txt.includes("← my clans")) return true;
+    if (explicitDash && isElementStrictlyVisible(explicitDash)) {
+      const r = explicitDash.getBoundingClientRect();
+      if (r.height > 120) return true;
     }
 
-    const mainText = document.querySelector("main")?.textContent || "";
-    return Boolean(mainText.includes("Ready Check") && mainText.includes("Voice Room"));
+    const backBtns = document.querySelectorAll("button, a");
+    for (const b of backBtns) {
+      if (!isElementStrictlyVisible(b)) continue;
+      const txt = (b.textContent || "").trim().toLowerCase();
+      const hasBackArrow = Boolean(b.querySelector(".fa-arrow-left, .fa-chevron-left, .fa-angle-left")) || txt.startsWith("←");
+      if (hasBackArrow && (txt.includes("my clans") || txt.includes("all clans") || txt.includes("back to clans"))) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   function closeClanDashboardIfOpen() {
     if (currentPageFile() !== "clans.html") return false;
-    const isVis = (el) => {
-      if (!el || el.classList.contains("hidden")) return false;
-      const st = window.getComputedStyle(el);
-      return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) > 0.05 && el.getBoundingClientRect().height > 8;
-    };
 
-    // 1. Minimize Voice Room first if open
     const voiceCollapse = document.querySelector("#voiceRoomModal .fa-chevron-down, #clanVoiceModal .fa-chevron-down");
     const voiceBtn = voiceCollapse?.closest?.("button");
-    if (voiceBtn && isVis(voiceBtn)) { voiceBtn.click(); return true; }
+    if (voiceBtn && isElementStrictlyVisible(voiceBtn)) { voiceBtn.click(); return true; }
 
     if (!isInsideClanDashboard()) return false;
 
@@ -1059,13 +1408,14 @@
     const directBtn = document.querySelector(
       '#backToClansBtn, [data-action="back-to-clans"], [onclick*="showAllClans"], [onclick*="backToClans"], [onclick*="closeClan"], [onclick*="exitClan"]'
     );
-    if (directBtn && isVis(directBtn)) { directBtn.click(); return true; }
+    if (directBtn && isElementStrictlyVisible(directBtn)) { directBtn.click(); return true; }
 
     const btns = Array.from(document.querySelectorAll("button, a"));
     for (const btn of btns) {
-      if (!isVis(btn)) continue;
+      if (!isElementStrictlyVisible(btn)) continue;
       const txt = (btn.textContent || "").trim().toLowerCase();
-      if (txt === "my clans" || txt === "all clans" || txt === "discover clans" || txt.includes("back to clans") || txt.includes("← my clans")) {
+      const hasBackArrow = Boolean(btn.querySelector(".fa-arrow-left, .fa-chevron-left")) || txt.startsWith("←");
+      if ((hasBackArrow && txt.includes("clans")) || txt.includes("back to clans")) {
         btn.click();
         return true;
       }
@@ -1077,11 +1427,9 @@
 
   window.__txHandleClanBack = closeClanDashboardIfOpen;
 
-  // Global Page Back Handler Called First by app-shell.html Hardware Back Button
   window.__txHandlePageBack = function() {
     const page = currentPageFile();
 
-    // 1. Fullscreen Theater Video Player
     const ytPlayer = document.getElementById("tx-yt-player-overlay");
     if (ytPlayer?.classList.contains("is-active")) {
       if (typeof window.TournyxVideoEngine?.close === "function") window.TournyxVideoEngine.close();
@@ -1089,7 +1437,6 @@
       return true;
     }
 
-    // 2. Login Create ID Animated Studio
     const onb = document.getElementById("appOnboardingStage");
     if (onb?.classList.contains("is-open")) {
       if (typeof window.appOnboardingBack === "function") window.appOnboardingBack();
@@ -1097,7 +1444,6 @@
       return true;
     }
 
-    // 3. Slide-Out Command Drawer
     const drawer = document.getElementById("commandDrawer");
     if (drawer?.classList.contains("active")) {
       if (typeof window.toggleCommandDrawer === "function") window.toggleCommandDrawer(false);
@@ -1105,7 +1451,6 @@
       return true;
     }
 
-    // 4. Close Any Visible Modal / Explore Tournament Detail Sheet / Popup
     const overlays = findVisibleFixedOverlays();
     if (overlays.length > 0) {
       const top = overlays[overlays.length - 1];
@@ -1127,7 +1472,6 @@
         if (!isTrulyOnScreenOverlay(top)) return true;
       }
 
-      // Explore-specific tournament detail close functions
       if (page === "explore.html") {
         const expFns = ["closeTournamentDetail", "closeTournamentModal", "closeEventModal", "closeDetails", "closeDetailModal", "closeMatchModal", "closeJoinModal"];
         for (const fn of expFns) {
@@ -1138,7 +1482,6 @@
         }
       }
 
-      // Click the visible close / back button inside the topmost overlay
       const closeBtn = top.querySelector(
         'button[aria-label*="Close" i], button[aria-label*="Back" i], [onclick*="close" i], .fa-xmark, .fa-times, .fa-arrow-left, .fa-chevron-left'
       )?.closest?.("button, a") || top.querySelector('button[aria-label*="Close" i]');
@@ -1147,18 +1490,15 @@
         return true;
       }
 
-      // Clean fallback hide
       top.classList.remove("active", "show", "is-active", "is-open");
       top.classList.add("hidden");
       document.body.classList.remove("modal-open");
       return true;
     }
 
-    // 5. Explore Inline Detail View (Non-Fixed Split View With Visible Back-to-Explore Button)
     if (page === "explore.html") {
       const backBtn = Array.from(document.querySelectorAll("button, a")).find((b) => {
-        const r = b.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) return false;
+        if (!isElementStrictlyVisible(b)) return false;
         const txt = (b.textContent || "").trim().toLowerCase();
         return txt.includes("back to explore") || txt.includes("all tournaments") || txt === "← back";
       });
@@ -1168,7 +1508,6 @@
       }
     }
 
-    // 6. Clans Page -> Exit Clan Dashboard Back to My Clans List
     if (page === "clans.html" && closeClanDashboardIfOpen()) {
       return true;
     }
@@ -1179,7 +1518,6 @@
   function initOverlayAndDockSync() {
     if (!isNative) return;
 
-    // Pause background feed videos whenever Theater Video Player plays
     document.addEventListener("play", (e) => {
       const playingEl = e.target;
       if (!playingEl || playingEl.tagName !== "VIDEO") return;
@@ -1199,17 +1537,12 @@
     let scanTimer = null;
 
     const detectShouldHideDock = () => {
-      // 1. Virtual keyboard open on editable input
       const ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.readOnly && !ae.disabled) {
         const t = String(ae.type || "").toLowerCase();
         if (!["checkbox", "radio", "range", "button", "submit"].includes(t)) return true;
       }
-
-      // 2. Active Clan Dashboard workspace
       if (isInsideClanDashboard()) return true;
-
-      // 3. Any visible on-screen Modal, Popup, Drawer, Video Player, or Explore Tournament Detail Sheet
       return findVisibleFixedOverlays().length > 0;
     };
 
@@ -1236,25 +1569,68 @@
     document.addEventListener("focusout", () => setTimeout(scheduleOverlayScan, 110), true);
     document.addEventListener("click", () => setTimeout(scheduleOverlayScan, 80), true);
     window.addEventListener("message", (e) => {
-      if (e?.data?.type === "TX_TAB_ACTIVATED") setTimeout(scheduleOverlayScan, 60);
+      if (e?.data?.type === "TX_TAB_ACTIVATED") {
+        lastOverlayHidden = null;
+        setTimeout(scheduleOverlayScan, 60);
+      }
     });
     scheduleOverlayScan();
   }
 
+  // Smooth Scroll-Down Hide & Scroll-Up Show for Mobile Bottom Dock
+  function initDockScrollBehavior() {
+    if (!isInShell || !isMobileNative) return;
+    const page = currentPageFile();
+    if (page === "login.html" || page === "reels.html") return;
+
+    let lastY = window.scrollY || 0;
+    let lastSentHidden = false;
+    let scrollTick = false;
+
+    const sendScrollState = (hidden) => {
+      if (hidden === lastSentHidden) return;
+      lastSentHidden = hidden;
+      window.parent.postMessage({ type: "TX_DOCK_SCROLL", hidden }, window.location.origin);
+    };
+
+    window.addEventListener("scroll", () => {
+      if (scrollTick) return;
+      scrollTick = true;
+      requestAnimationFrame(() => {
+        scrollTick = false;
+        const curY = Math.max(0, window.scrollY || 0);
+        const delta = curY - lastY;
+        const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        const nearBottom = (curY + window.innerHeight) >= (docH - 36);
+
+        if (curY < 48 || nearBottom) {
+          sendScrollState(false);
+        } else if (delta > 16 && curY > 72) {
+          sendScrollState(true);
+        } else if (delta < -10) {
+          sendScrollState(false);
+        }
+        lastY = curY;
+      });
+    }, { passive: true });
+
+    window.addEventListener("message", (e) => {
+      if (e?.data?.type === "TX_TAB_ACTIVATED") {
+        lastY = window.scrollY || 0;
+        sendScrollState(false);
+      }
+    });
+  }
+
   // =========================================================================
-  // 9. HOME REEL TAP & PROFILE SWITCH-ID ROUTING INTERCEPTORS
-  //    - Fixes Home Reload + Vanished Festival Banner When Tapping a Reel!
-  //    - Fixes Switch ID Opening Inside Profile Frame!
+  // 11. HOME REEL TAP, PROFILE SWITCH-ID, EDGE SWIPE, PTR & GAME LAUNCHER
   // =========================================================================
   function initNativeRouteInterceptors() {
     if (!isInShell) return;
-
     const page = currentPageFile();
 
-    // Fix Home Page Reel Taps (Prevents Raw window.location.href = '/reels?id=...' Reloading Home!)
     if (page === "index.html") {
       document.addEventListener("click", (e) => {
-        // 1. Tapping a Portrait Reel inside Arena Feed
         const portraitBox = e.target?.closest?.(".tx-feed-portrait-box[data-open-post]");
         if (portraitBox && !e.target.closest("a, button")) {
           const rid = portraitBox.getAttribute("data-open-post");
@@ -1266,7 +1642,6 @@
           }
         }
 
-        // 2. Tapping a Suggested Reel Card Title / 5s Gate / Already-Previewing Card
         const sReelTap = e.target?.closest?.("[data-sreel-tap]");
         if (sReelTap) {
           const card = sReelTap.closest(".tx-reel-card-compact");
@@ -1283,7 +1658,6 @@
       }, true);
     }
 
-    // Fix Profile "Switch ID" / "Switch Account" Button Routing Directly Into Full-Screen Auth Mode
     if (page === "profile.html") {
       document.addEventListener("click", (e) => {
         const btn = e.target?.closest?.("button, a");
@@ -1298,9 +1672,6 @@
     }
   }
 
-  // =========================================================================
-  // 10. EDGE-SWIPE TABS, PULL-TO-REFRESH (SKELETON), SHARE REWRITER & LAUNCHER
-  // =========================================================================
   function initEdgeSwipeTabs() {
     if (!isInShell || !isMobileNative) return;
     const page = currentPageFile();
@@ -1465,17 +1836,21 @@
     getGameBoostInfo,
     getQoSConfig: computeAdaptiveQoSConfig,
     isLowDataMode,
+    unlockUI: unlockFrozenVoiceUI,
+    cycleGraphicsMode,
     notifyWelcomeBack: dispatchWelcomeBackNotification,
     setLowData(enabled) {
       const val = enabled ? "1" : "0";
       localStorage.setItem("tournyx_low_data", val);
       emitShellToast(enabled ? "Low-Data Saver ON — Stream & media capped" : "Low-Data Saver OFF — Full HD arena", { warn: Boolean(enabled), key: "low_data_t" });
     },
-    setPerfTier(tier) {
-      if (!["ultra", "balanced", "lite"].includes(tier)) return;
-      localStorage.setItem("tournyx_perf_tier", tier);
-      syncPerfTier(tier);
-      shellApi?.setPerfTier?.(tier);
+    setPerfTier(tier, isAuto = false) {
+      if (!isAuto && !["ultra", "balanced", "lite"].includes(tier)) return;
+      const resolved = isAuto ? detectHardwareTierAuto() : tier;
+      localStorage.setItem("tournyx_perf_auto", isAuto ? "1" : "0");
+      localStorage.setItem("tournyx_perf_tier", resolved);
+      syncPerfTier(resolved, isAuto);
+      shellApi?.setPerfTier?.(resolved, isAuto);
     },
     syncMatches(matches) {
       if (Array.isArray(matches)) {
@@ -1570,10 +1945,12 @@
     });
   }
 
-  // Web Browser Boot: Mount Desktop Persistent Left Sidebar (Desktop Only) + Ctrl+K
+  // Web Browser Boot
   if (!isNative) {
     window.addEventListener("DOMContentLoaded", () => {
       mountDesktopPersistentSidebar();
+      injectSidebarVersionAndGraphics();
+      runStartupFpsWatchdog();
       document.addEventListener("keydown", (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCommandPalette(); }
         else if (e.key === "Escape" && document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
@@ -1582,7 +1959,6 @@
     return;
   }
 
-  // Native Link, UPI/Game Scheme & Data-URL PDF/PNG Download Interception
   document.addEventListener("click", (e) => {
     const anchor = e.target?.closest?.("a[href]");
     if (!anchor || e.defaultPrevented) return;
@@ -1732,11 +2108,15 @@
     suppressDuplicateLoginSplash();
     hideWebAppPromoCards();
     mountDesktopPersistentSidebar();
+    injectSidebarVersionAndGraphics();
     initSecurePaymentEnvironment();
     initNativeRouteInterceptors();
     initOverlayAndDockSync();
+    initDockScrollBehavior();
+    initCrossPlatformVideoHeal();
     initPullToRefresh();
     initEdgeSwipeTabs();
+    runStartupFpsWatchdog();
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && page !== "clans.html") {
@@ -1748,7 +2128,10 @@
       if (platform === "macos") document.querySelector("header")?.setAttribute("data-tauri-drag-region", "");
       document.addEventListener("keydown", (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCommandPalette(); }
-        else if (e.key === "Escape" && document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
+        else if (e.key === "Escape") {
+          if (document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
+          else unlockFrozenVoiceUI();
+        }
       });
     }
 
