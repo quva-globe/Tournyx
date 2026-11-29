@@ -61,9 +61,7 @@
   }
   </script>
 
-  <!-- PRE-PAINT NATIVE APP DETECTOR & WEB SPLASH BLOCKER
-       Executes synchronously before first paint: dedicated Android/iOS/Windows/macOS apps
-       skip the web splash cleanly (zero double-splash), while website visitors get the AAA Title Reveal. -->
+  <!-- PRE-PAINT NATIVE APP DETECTOR, FULL-SCREEN AUTH LOCK & TIER GUARD -->
   <script>
     (function() {
       try {
@@ -82,7 +80,12 @@
           /TournyxApp|Capacitor|Tauri/i.test(navigator.userAgent || "")
         );
         window.__TX_IS_DEDICATED_APP = isNative;
-        if (isNative) document.documentElement.classList.add("is-native-app");
+        if (isNative) {
+          document.documentElement.classList.add("is-native-app");
+          if (inFrame && window.parent) {
+            window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin);
+          }
+        }
 
         var savedTier = localStorage.getItem("tournyx_perf_tier");
         if (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite") {
@@ -139,7 +142,7 @@
     };
   </script>
 
-  <!-- OneSignal Passive Push SDK (Clean Post-Auth Opt-In, Zero Top-Bar Notify Clutter) -->
+  <!-- OneSignal Passive Push SDK -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -175,7 +178,7 @@
       padding: 0;
       background-color: var(--bg-canvas);
       scroll-behavior: smooth;
-      font-size: clamp(15px, 0.25vw + 14px, 16px);
+      font-size: clamp(14.5px, 0.25vw + 14px, 16px);
     }
 
     body {
@@ -213,17 +216,16 @@
     }
 
     /* =========================================================================
-       1. EXACT UNCLIPPED LOGO EMBLEM (AAA BRUSHED OBSIDIAN & CHROME BEVEL)
-          Zero polygon clipping, zero rainbow box — showcases exact logo-full.png!
+       1. FRAMELESS METALLIC CREST EMBLEM (NO AIM CORNERS, CLEAN SPECULAR BEVEL)
        ========================================================================= */
     .tx-logo-emblem {
       position: relative;
-      border-radius: 22px;
-      padding: 2.5px;
+      border-radius: 20px;
+      padding: 2px;
       background: linear-gradient(145deg, rgba(226, 232, 240, 0.55) 0%, rgba(56, 189, 248, 0.65) 36%, rgba(139, 92, 246, 0.72) 72%, rgba(245, 158, 11, 0.45) 100%);
       box-shadow:
-        0 18px 42px -8px rgba(0, 0, 0, 0.92),
-        0 0 28px rgba(56, 189, 248, 0.24),
+        0 14px 36px -8px rgba(0, 0, 0, 0.90),
+        0 0 24px rgba(56, 189, 248, 0.24),
         inset 0 1px 0 rgba(255, 255, 255, 0.45);
       overflow: hidden;
       flex-shrink: 0;
@@ -232,7 +234,7 @@
       position: relative;
       width: 100%;
       height: 100%;
-      border-radius: 19.5px;
+      border-radius: 18px;
       background: #080A14;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -243,7 +245,6 @@
       object-fit: cover;
       display: block;
     }
-    /* Quiet, high-craft diagonal metallic sheen sweep across the exact logo */
     .tx-logo-emblem::after {
       content: "";
       position: absolute;
@@ -260,7 +261,7 @@
     }
 
     /* =========================================================================
-       2. AAA CINEMATIC WEB TITLE SPLASH (100% BLOCKED IN DEDICATED APPS!)
+       2. AAA WEB TITLE SPLASH (100% BLOCKED IN DEDICATED NATIVE APPS)
        ========================================================================= */
     html.is-native-app #webTitleSplash {
       display: none !important;
@@ -273,14 +274,13 @@
       inset: 0;
       z-index: 9990;
       background:
-        radial-gradient(620px circle at 50% 44%, rgba(139, 92, 246, 0.20), transparent 62%),
-        radial-gradient(500px circle at 50% 60%, rgba(56, 189, 248, 0.12), transparent 65%),
-        #040509;
+        radial-gradient(620px circle at 50% 44%, rgba(139, 92, 246, 0.18), transparent 62%),
+        #000000;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
     }
     #webTitleSplash.is-done {
       opacity: 0;
@@ -288,27 +288,15 @@
       pointer-events: none;
     }
     .tx-splash-reveal {
-      animation: txSplashRise 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: txSplashRise 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     @keyframes txSplashRise {
-      from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); filter: blur(6px); }
+      from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.92); filter: blur(6px); }
       to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
-    }
-    .tx-splash-bar-fill {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, #8B5CF6 0%, #38BDF8 55%, #10B981 100%);
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
-      animation: txSplashLoad 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    @keyframes txSplashLoad {
-      0% { width: 0%; }
-      55% { width: 72%; }
-      100% { width: 100%; }
     }
 
     /* =========================================================================
-       3. FULL-BLEED LIVE ESPORTS TRAILER VIDEO + TACTICAL SCANLINES + EMBERS
+       3. FULL-BLEED LIVE ESPORTS TRAILER VIDEO + VIGNETTE + GPU EMBERS
        ========================================================================= */
     .tx-trailer-video {
       position: fixed;
@@ -317,14 +305,13 @@
       height: 100%;
       object-fit: cover;
       z-index: 0;
-      filter: brightness(0.46) contrast(1.12) saturate(1.18);
-      transition: opacity 0.75s ease, filter 0.4s ease;
+      filter: brightness(0.42) contrast(1.12) saturate(1.16);
+      transition: opacity 0.65s ease, filter 0.4s ease;
       opacity: 1;
       pointer-events: none;
     }
-    /* Brighten trailer subtly when showing the full-screen BGMI/FF Tap-Anywhere Lobby! */
     body.tap-lobby-active .tx-trailer-video {
-      filter: brightness(0.62) contrast(1.14) saturate(1.22);
+      filter: brightness(0.60) contrast(1.14) saturate(1.22);
     }
 
     .tx-cinema-vignette {
@@ -333,12 +320,9 @@
       z-index: 1;
       pointer-events: none;
       background-image:
-        radial-gradient(720px circle at 16% 12%, rgba(139, 92, 246, 0.24), transparent 56%),
-        radial-gradient(640px circle at 86% 16%, rgba(56, 189, 248, 0.16), transparent 54%),
-        linear-gradient(180deg, rgba(5, 5, 9, 0.56) 0%, rgba(5, 5, 9, 0.34) 42%, rgba(5, 5, 9, 0.88) 88%, rgba(5, 5, 9, 0.97) 100%),
-        linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+        radial-gradient(680px circle at 16% 10%, rgba(139, 92, 246, 0.24), transparent 56%),
+        radial-gradient(600px circle at 88% 16%, rgba(56, 189, 248, 0.16), transparent 54%),
+        linear-gradient(180deg, rgba(5, 5, 9, 0.58) 0%, rgba(5, 5, 9, 0.36) 40%, rgba(5, 5, 9, 0.90) 88%, rgba(5, 5, 9, 0.98) 100%);
     }
 
     #txParticlesCanvas {
@@ -362,25 +346,25 @@
       flex-direction: column;
       justify-content: flex-end;
       align-items: center;
-      padding: calc(env(safe-area-inset-top, 0px) + 74px) 16px calc(env(safe-area-inset-bottom, 0px) + 28px);
+      padding: calc(env(safe-area-inset-top, 0px) + 64px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
     }
     #tapToEnterLobby.is-active {
       display: flex;
-      animation: txFadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: txFadeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .tx-tap-prompt-bar {
       position: relative;
       overflow: hidden;
-      padding: 14px 28px;
+      padding: 13px 26px;
       border-radius: 9999px;
-      background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(12, 14, 26, 0.86) 50%, rgba(56, 189, 248, 0.28) 100%);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(12, 14, 26, 0.88) 50%, rgba(56, 189, 248, 0.28) 100%);
       backdrop-filter: blur(18px) saturate(180%);
       -webkit-backdrop-filter: blur(18px) saturate(180%);
       border: 1px solid rgba(56, 189, 248, 0.55);
-      box-shadow: 0 0 36px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      box-shadow: 0 0 34px rgba(56, 189, 248, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       animation: txTapPulse 2.2s ease-in-out infinite;
     }
     .tx-tap-prompt-bar::after {
@@ -388,24 +372,27 @@
       position: absolute;
       inset: 0;
       width: 36%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
       animation: txBannerSweep 2.8s ease-in-out infinite;
       pointer-events: none;
     }
     @keyframes txTapPulse {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 28px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32); }
-      50%      { transform: scale(1.03); box-shadow: 0 0 44px rgba(139, 92, 246, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.48); }
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.03); }
     }
 
     /* =========================================================================
-       5. KINETIC LIQUID GLASS AUTH TERMINAL (3D TILT + HUD CORNERS + CTAs)
+       5. SLEEK LIQUID GLASS AUTH TERMINAL (SINGLE-SCREEN MOBILE FIT — NO AIM BOX!)
        ========================================================================= */
     .glass-card {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.075) 0%, rgba(14, 17, 30, 0.88) 38%, rgba(8, 10, 18, 0.95) 100%);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: 0 24px 58px -14px rgba(0, 0, 0, 0.90), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 17, 30, 0.90) 38%, rgba(8, 10, 18, 0.96) 100%);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      border: 1px solid rgba(167, 139, 250, 0.24);
+      box-shadow:
+        0 24px 56px -14px rgba(0, 0, 0, 0.92),
+        0 0 28px -12px rgba(56, 189, 248, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .tx-arena-card {
@@ -413,38 +400,29 @@
       transform-style: preserve-3d;
       will-change: transform;
     }
-    /* Tactical HUD Angular Corner Brackets */
-    .tx-hud-corner {
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      pointer-events: none;
-      z-index: 3;
-      border-color: rgba(56, 189, 248, 0.65);
-    }
-    .tx-hud-corner.tl { top: 8px; left: 8px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 8px; }
-    .tx-hud-corner.tr { top: 8px; right: 8px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 8px; }
-    .tx-hud-corner.bl { bottom: 8px; left: 8px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 8px; }
-    .tx-hud-corner.br { bottom: 8px; right: 8px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 8px; }
-
-    /* Kinetic Light Beam Along Top Edge */
+    /* Smooth Kinetic Aurora Rim Along Top Edge (Replaces Old Aim-Scope Corners) */
     .tx-kinetic-beam {
       position: absolute;
-      top: 0; left: 18px; right: 18px; height: 2px;
+      top: 0;
+      left: 20px;
+      right: 20px;
+      height: 2px;
       border-radius: 9999px;
       overflow: hidden;
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.07);
     }
     .tx-kinetic-beam::after {
       content: "";
       position: absolute;
-      top: 0; bottom: 0; width: 42%;
+      top: 0;
+      bottom: 0;
+      width: 44%;
       background: linear-gradient(90deg, transparent, #8B5CF6, #38BDF8, #10B981, transparent);
       animation: txBeamGlide 3.4s ease-in-out infinite alternate;
     }
     @keyframes txBeamGlide {
       from { left: -12%; }
-      to   { left: 70%; }
+      to   { left: 68%; }
     }
 
     .glass-inset {
@@ -456,18 +434,17 @@
     .liquid-btn {
       position: relative;
       overflow: hidden;
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(22, 25, 44, 0.72) 50%, rgba(11, 13, 24, 0.88) 100%);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(22, 25, 44, 0.74) 50%, rgba(11, 13, 24, 0.88) 100%);
       backdrop-filter: saturate(190%) blur(18px);
       -webkit-backdrop-filter: saturate(190%) blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       color: #F8FAFC;
       transition: transform 0.14s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
     }
-    .liquid-btn:hover { border-color: rgba(56, 189, 248, 0.60); box-shadow: 0 8px 24px rgba(56, 189, 248, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.42); }
+    .liquid-btn:hover { border-color: rgba(56, 189, 248, 0.60); }
     .liquid-btn:active { transform: scale(0.93); }
 
-    /* Kinetic Sheen CTA Buttons */
     .btn-primary, .btn-gold, .btn-emerald {
       position: relative;
       overflow: hidden;
@@ -479,7 +456,7 @@
       position: absolute;
       inset: 0;
       width: 34%;
-      background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+      background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.32), transparent);
       transform: translateX(-180%) skewX(-20deg);
       animation: txBannerSweep 4.2s ease-in-out infinite;
       pointer-events: none;
@@ -488,9 +465,9 @@
       background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 46%, #38BDF8 100%);
       color: #FFFFFF;
       border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 12px 30px -8px rgba(139, 92, 246, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      box-shadow: 0 12px 28px -8px rgba(139, 92, 246, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.34);
     }
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.09); box-shadow: 0 14px 34px -6px rgba(56, 189, 248, 0.55); }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
     .btn-primary:active:not(:disabled), .btn-gold:active:not(:disabled), .btn-emerald:active:not(:disabled) { transform: scale(0.96); }
     .btn-primary:disabled, .btn-gold:disabled, .btn-emerald:disabled { opacity: 0.48; cursor: not-allowed; box-shadow: none; }
 
@@ -498,15 +475,16 @@
       background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 55%, #EA580C 100%);
       color: #090600;
       border: 1px solid rgba(255, 255, 255, 0.36);
-      box-shadow: 0 10px 26px -8px rgba(245, 158, 11, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      box-shadow: 0 10px 24px -8px rgba(245, 158, 11, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.44);
     }
     .btn-emerald {
       background: linear-gradient(135deg, #10B981 0%, #059669 52%, #0EA5E9 100%);
       color: #FFFFFF;
       border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 10px 26px -8px rgba(16, 185, 129, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      box-shadow: 0 10px 24px -8px rgba(16, 185, 129, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34);
     }
 
+    /* Fixed Input Padding: Icon Clearance Guaranteed Across Every Input! */
     .tx-input {
       width: 100%;
       min-height: 44px;
@@ -515,11 +493,13 @@
       color: #F8FAFC;
       border-radius: 14px;
       padding: 10px 14px;
-      font-size: 14px;
-      line-height: 1.45;
+      font-size: 13.5px;
+      line-height: 1.4;
       outline: none;
       transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
     }
+    .tx-input-icon-left { padding-left: 42px !important; }
+    .tx-input-icon-right { padding-right: 44px !important; }
     .tx-input:focus {
       border-color: #38BDF8;
       background-color: #0A0D1A;
@@ -534,35 +514,17 @@
       appearance: none;
     }
 
-    /* Crisp 28px Tactical Touch Reticle Burst (Silent Visual Feedback) */
-    .hud-tap-fx {
-      position: fixed;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: 1.5px solid #38BDF8;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75), inset 0 0 6px rgba(139, 92, 246, 0.65);
-      transform: translate(-50%, -50%) scale(0.25);
-      animation: hudTapBurst 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      z-index: 9700;
-      pointer-events: none;
-    }
-    .hud-tap-fx::after {
-      content: "";
-      position: absolute;
-      inset: 8px;
-      border-radius: 50%;
-      background: #8B5CF6;
-      opacity: 0.9;
-    }
-    @keyframes hudTapBurst {
-      0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.95; }
-      70% { transform: translate(-50%, -50%) scale(1.02); opacity: 0.55; }
-      100% { transform: translate(-50%, -50%) scale(1.22); opacity: 0; }
+    /* Single-Screen Compact Mobile Fit (360px - 480px Phones Fit Without Scrolling!) */
+    @media (max-width: 1023px) {
+      #txLoginHeader { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); padding-bottom: 4px; }
+      #mainUiContainer { padding-top: 2px !important; padding-bottom: 6px !important; }
+      #mainAuthCard { padding: 14px 14px 16px !important; }
+      #txLoginBrandHeader { margin-bottom: 6px !important; }
+      #pageFooter { padding-top: 6px !important; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
     }
 
     /* =========================================================================
-       6. PASSING-CLOUDS CURTAIN, DEDICATED APP ONBOARDING & WARP HYPERDRIVE
+       6. GPU-ACCELERATED ANIMATED CREATE ID STUDIO (NEBULA MESH + STAGGERED FX)
        ========================================================================= */
     #appCloudCurtain {
       position: fixed;
@@ -586,9 +548,9 @@
     .tx-cloud-bank.c1 { top: -12vh; left: -160vw; background: radial-gradient(circle, rgba(226, 232, 240, 0.44) 0%, rgba(56, 189, 248, 0.28) 46%, transparent 74%); }
     .tx-cloud-bank.c2 { top: 22vh; right: -160vw; background: radial-gradient(circle, rgba(196, 181, 253, 0.42) 0%, rgba(139, 92, 246, 0.30) 48%, transparent 74%); }
     .tx-cloud-bank.c3 { bottom: -14vh; left: -155vw; background: radial-gradient(circle, rgba(167, 243, 208, 0.32) 0%, rgba(56, 189, 248, 0.26) 46%, transparent 74%); }
-    #appCloudCurtain.is-active .tx-cloud-bank.c1 { animation: txCloudRight 1.12s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    #appCloudCurtain.is-active .tx-cloud-bank.c2 { animation: txCloudLeft 1.12s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards; }
-    #appCloudCurtain.is-active .tx-cloud-bank.c3 { animation: txCloudRight 1.12s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards; }
+    #appCloudCurtain.is-active .tx-cloud-bank.c1 { animation: txCloudRight 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #appCloudCurtain.is-active .tx-cloud-bank.c2 { animation: txCloudLeft 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards; }
+    #appCloudCurtain.is-active .tx-cloud-bank.c3 { animation: txCloudRight 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.10s forwards; }
     @keyframes txCloudRight {
       0% { transform: translate3d(0, 0, 0) scale(0.95); opacity: 0; }
       45% { transform: translate3d(135vw, 0, 0) scale(1.18); opacity: 0.96; }
@@ -606,48 +568,109 @@
       z-index: 8200;
       display: none;
       flex-direction: column;
-      background:
-        radial-gradient(640px circle at 20% 10%, rgba(139, 92, 246, 0.24), transparent 56%),
-        radial-gradient(560px circle at 85% 88%, rgba(56, 189, 248, 0.20), transparent 58%),
-        rgba(5, 6, 11, 0.94);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: #04050B;
       overflow-y: auto;
+      overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
+      isolation: isolate;
     }
-    #appOnboardingStage.is-open { display: flex; animation: txFadeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .tx-wiz-step { display: none; }
-    .tx-wiz-step.is-active { display: block; animation: txStepEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    @keyframes txStepEnter {
-      from { opacity: 0; transform: translate3d(22px, 0, 0); }
-      to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    #appOnboardingStage.is-open {
+      display: flex;
+      animation: txFadeSlideIn 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    /* Animated Dedicated-App Promo Banner */
-    .tx-app-promo-banner {
-      position: relative;
-      border-radius: 20px;
-      overflow: hidden;
-      padding: 13px 16px;
-      border: 1px solid rgba(56, 189, 248, 0.30);
-      background: linear-gradient(135deg, rgba(139, 92, 246, 0.24) 0%, rgba(13, 16, 30, 0.88) 54%, rgba(56, 189, 248, 0.22) 100%);
-      box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.20);
-    }
-    .tx-app-promo-banner::after {
-      content: "";
-      position: absolute;
+    /* GPU-Accelerated Animated Aurora Nebula Background Inside Create ID */
+    .tx-createid-aurora-bg {
+      position: fixed;
       inset: 0;
-      width: 36%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
-      animation: txBannerSweep 4.6s ease-in-out infinite;
+      z-index: 0;
       pointer-events: none;
+      overflow: hidden;
     }
+    .tx-nebula-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(64px);
+      will-change: transform, opacity;
+      opacity: 0.44;
+    }
+    .tx-nebula-orb.o1 {
+      width: 340px; height: 340px; top: -110px; left: -90px;
+      background: radial-gradient(circle, #8B5CF6 0%, transparent 70%);
+      animation: txNebulaDrift1 9s ease-in-out infinite alternate;
+    }
+    .tx-nebula-orb.o2 {
+      width: 320px; height: 320px; bottom: -100px; right: -80px;
+      background: radial-gradient(circle, #38BDF8 0%, transparent 70%);
+      animation: txNebulaDrift2 11s ease-in-out infinite alternate;
+    }
+    .tx-nebula-orb.o3 {
+      width: 240px; height: 240px; top: 42%; left: 52%;
+      background: radial-gradient(circle, #10B981 0%, transparent 72%);
+      opacity: 0.24;
+      animation: txNebulaDrift3 13s ease-in-out infinite alternate;
+    }
+    @keyframes txNebulaDrift1 {
+      0%   { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(55px, 42px, 0) scale(1.18); }
+    }
+    @keyframes txNebulaDrift2 {
+      0%   { transform: translate3d(0, 0, 0) scale(1.06); }
+      100% { transform: translate3d(-50px, -48px, 0) scale(0.92); }
+    }
+    @keyframes txNebulaDrift3 {
+      0%   { transform: translate3d(-40px, 20px, 0) scale(0.9); }
+      100% { transform: translate3d(35px, -35px, 0) scale(1.22); }
+    }
+
+    #txCreateIdCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    .tx-wiz-step { display: none; }
+    .tx-wiz-step.is-active {
+      display: block;
+      animation: txStepEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .tx-wiz-step.is-active .tx-stagger-item {
+      animation: txStaggerPop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation-delay: calc(var(--si, 0) * 65ms);
+    }
+    @keyframes txStepEnter {
+      from { opacity: 0; transform: translate3d(24px, 0, 0); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes txStaggerPop {
+      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    /* Animated Game Selection Cards (GPU Glow + Lift, Zero Aim Brackets) */
+    .wiz-game-card {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+    }
+    .wiz-game-card:active { transform: scale(0.95); }
+    .wiz-game-card.is-picked {
+      border-color: #38BDF8 !important;
+      background: linear-gradient(145deg, rgba(139, 92, 246, 0.26) 0%, rgba(14, 24, 48, 0.92) 100%) !important;
+      box-shadow: 0 12px 28px -8px rgba(56, 189, 248, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+      transform: translateY(-2px);
+    }
+
     @keyframes txBannerSweep {
       0% { transform: translateX(-160%) skewX(-20deg); }
       42%, 100% { transform: translateX(350%) skewX(-20deg); }
     }
 
-    /* Accelerated Warp-Speed Hyperdrive Launch Overlay */
+    /* Smooth Game-Feel "Entering the Arena" Overlay */
     #arenaWarpOverlay {
       position: fixed;
       inset: 0;
@@ -658,25 +681,23 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
-    }
-   #arenaWarpOverlay {
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: opacity, transform;
     }
-    #arenaWarpOverlay.is-active { display: flex; animation: txWarpFade 0.32s ease forwards; }
+    #arenaWarpOverlay.is-active { display: flex; animation: txWarpFade 0.28s ease forwards; }
     #arenaWarpOverlay.is-exiting { opacity: 0 !important; transform: scale(1.04); pointer-events: none; }
     #arenaWarpCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
     .tx-warp-vignette { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 22%, rgba(5, 5, 8, 0.86) 86%); }
-    .tx-warp-emblem-in { animation: txWarpEmblemPop 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
-    .tx-warp-text-in { opacity: 0; animation: txWarpTextRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards; }
-    .tx-warp-sub-in { opacity: 0; animation: txWarpTextRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.44s forwards; }
+    .tx-warp-emblem-in { animation: txWarpEmblemPop 0.62s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .tx-warp-text-in { opacity: 0; animation: txWarpTextRise 0.50s cubic-bezier(0.16, 1, 0.3, 1) 0.20s forwards; }
+    .tx-warp-sub-in { opacity: 0; animation: txWarpTextRise 0.50s cubic-bezier(0.16, 1, 0.3, 1) 0.38s forwards; }
     @keyframes txWarpFade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes txWarpEmblemPop {
       from { opacity: 0; transform: scale(0.78) translateY(10px); filter: blur(6px); }
       to   { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
     }
     @keyframes txWarpTextRise {
-      from { opacity: 0; transform: translateY(12px); letter-spacing: 0.24em; }
+      from { opacity: 0; transform: translateY(10px); }
       to   { opacity: 1; transform: translateY(0); }
     }
 
@@ -720,20 +741,20 @@
     html[data-perf-tier="lite"] .glass-card,
     html[data-perf-tier="lite"] .liquid-btn,
     html[data-perf-tier="lite"] .modal-overlay,
-    html[data-perf-tier="lite"] .tx-tap-prompt-bar,
-    html[data-perf-tier="lite"] #appOnboardingStage {
+    html[data-perf-tier="lite"] .tx-tap-prompt-bar {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
       background: #0E1120 !important;
     }
     html[data-perf-tier="lite"] #txParticlesCanvas,
+    html[data-perf-tier="lite"] #txCreateIdCanvas,
+    html[data-perf-tier="lite"] .tx-nebula-orb,
     html[data-perf-tier="lite"] .tx-logo-emblem::after,
     html[data-perf-tier="lite"] .tx-kinetic-beam::after,
     html[data-perf-tier="lite"] .btn-primary::after,
     html[data-perf-tier="lite"] .btn-gold::after,
     html[data-perf-tier="lite"] .btn-emerald::after,
-    html[data-perf-tier="lite"] .tx-tap-prompt-bar::after,
-    html[data-perf-tier="lite"] .tx-app-promo-banner::after {
+    html[data-perf-tier="lite"] .tx-tap-prompt-bar::after {
       display: none !important;
       animation: none !important;
     }
@@ -741,7 +762,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .tx-logo-emblem::after, .tx-kinetic-beam::after, .tx-tap-prompt-bar, .tx-tap-prompt-bar::after,
-      .btn-primary::after, .btn-gold::after, .btn-emerald::after, .tx-app-promo-banner::after, .skel {
+      .btn-primary::after, .btn-gold::after, .btn-emerald::after, .tx-nebula-orb, .skel {
         animation: none !important;
       }
     }
@@ -755,18 +776,15 @@
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
   </style>
 </head>
-<!-- === END PART 1 / PASTE PART 2 BELOW === -->
-  <body id="mainBody" class="selection:bg-[#8B5CF6] selection:text-white relative flex flex-col justify-between min-h-[100dvh]">
+
+<body id="mainBody" class="selection:bg-[#8B5CF6] selection:text-white relative flex flex-col justify-between min-h-[100dvh]">
 
   <!-- OFFLINE / NETWORK RECOVERY BANNER -->
   <div id="offlineBanner" class="hidden fixed top-0 left-0 right-0 z-[9998] bg-[#F59E0B] text-[#050508] py-1.5 px-4 text-center font-mono text-xs font-bold uppercase tracking-wider">
     <i class="fa-solid fa-wifi mr-1.5"></i> Offline — Reconnect to Authenticate or Enter Arena
   </div>
 
-  <!-- =========================================================
-       1. AAA CINEMATIC WEB TITLE SPLASH
-          (Exact Unclipped logo-full.png • 100% Blocked Pre-Paint in Dedicated Native Apps!)
-       ========================================================= -->
+  <!-- 1. WEB TITLE SPLASH (100% BLOCKED IN DEDICATED NATIVE APPS) -->
   <div id="webTitleSplash" role="status" aria-label="Initializing Tournyx Esports">
     <div class="tx-splash-reveal relative flex flex-col items-center text-center px-6 max-w-sm w-full">
       <div class="tx-logo-emblem w-[112px] h-[112px] sm:w-[124px] sm:h-[124px]">
@@ -774,31 +792,14 @@
           <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports Official Logo">
         </div>
       </div>
-
-      <div class="mt-6 space-y-1.5">
-        <div class="font-orbitron text-xl sm:text-2xl font-black tracking-[0.22em] text-white uppercase" data-no-translate>
-          TOURNYX <span class="text-[#38BDF8]">ESPORTS</span>
-        </div>
-        <div class="font-mono text-[10px] tracking-[0.28em] text-[#94A3B8] uppercase">
-          POWER YOUR PLAY • OWN THE ARENA
-        </div>
-      </div>
-
-      <!-- Ultra-Thin Bottom Telemetry Progress Rail -->
-      <div class="w-56 h-[3px] rounded-full bg-white/10 overflow-hidden mt-7">
-        <div class="tx-splash-bar-fill"></div>
-      </div>
-
       <button onclick="dismissWebSplash()" type="button"
-        class="liquid-btn mt-6 min-h-[38px] px-5 rounded-full font-mono text-[10px] font-bold tracking-widest uppercase inline-flex items-center gap-2">
+        class="liquid-btn mt-7 min-h-[38px] px-5 rounded-full font-mono text-[10px] font-bold tracking-widest uppercase inline-flex items-center gap-2">
         <span>Skip</span><i class="fa-solid fa-forward text-[#38BDF8] text-[9px]"></i>
       </button>
     </div>
   </div>
 
-  <!-- =========================================================
-       2. FULL-BLEED LIVE ESPORTS TRAILER VIDEO + VIGNETTE + GPU EMBERS
-       ========================================================= -->
+  <!-- 2. FULL-BLEED LIVE ESPORTS TRAILER VIDEO + VIGNETTE + GPU EMBERS -->
   <video
     id="bgVideo"
     src="https://tournyx.in/FFBGMICODTRAILER.mp4"
@@ -815,75 +816,72 @@
   <div class="tx-cinema-vignette" aria-hidden="true"></div>
   <canvas id="txParticlesCanvas" aria-hidden="true"></canvas>
 
-  <!-- =========================================================
-       3. CLEAN REAL-TIME AAA HUD BAR (Z-30 — STAYS ABOVE TAP-ANYWHERE LOBBY)
-          Removed Clunky Notify & Volume Toggles; Clean Telemetry & Tools Only
-       ========================================================= -->
-  <header class="relative z-30 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-safe">
-    <div class="pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
-      <!-- Left: Server Latency + Mandatory Regional GPS Pill -->
-      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <div class="px-3 py-1.5 rounded-full glass-inset flex items-center gap-1.5 whitespace-nowrap" data-no-translate>
+  <!-- 3. CLEAN COMPACT TOP HUD BAR (NEVER WRAPS AWKWARDLY ON 360px PHONES!) -->
+  <header id="txLoginHeader" class="relative z-30 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-safe">
+    <div class="pt-2 pb-1 flex items-center justify-between gap-1.5 sm:gap-2">
+      <!-- Left: Server Latency + GPS Pill + Native Game Engine Boost Badge -->
+      <div class="flex items-center gap-1.5 min-w-0">
+        <div class="px-2.5 py-1.5 rounded-full glass-inset flex items-center gap-1.5 whitespace-nowrap flex-shrink-0" data-no-translate>
           <span class="relative flex h-2 w-2 flex-shrink-0">
             <span id="pingPulseDot" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75"></span>
             <span id="pingCoreDot" class="relative inline-flex rounded-full h-2 w-2 bg-[#10B981]"></span>
           </span>
-          <span class="font-mono text-[10px] text-[#E2E8F0] uppercase font-semibold">
-            IN-SOUTH-1 • <span id="live-ping" class="text-[#10B981] font-bold">--MS</span>
+          <span class="font-mono text-[9.5px] sm:text-[10px] text-[#E2E8F0] uppercase font-semibold">
+            <span class="hidden sm:inline">IN-SOUTH-1 • </span><span id="live-ping" class="text-[#10B981] font-bold">--MS</span>
           </span>
         </div>
 
         <button onclick="requestUserGeolocation(true)" type="button" id="geoCityPill"
-          class="liquid-btn min-h-[34px] px-3 py-1 rounded-full inline-flex items-center gap-1.5"
+          class="liquid-btn min-h-[34px] max-w-[132px] sm:max-w-[200px] px-2.5 py-1 rounded-full inline-flex items-center gap-1.5"
           title="Regional Fair-Play GPS Verification">
-          <i class="fa-solid fa-location-dot text-[10.5px] text-[#38BDF8]"></i>
-          <span id="geoCityText" class="font-mono text-[10px] text-[#38BDF8] font-bold uppercase tracking-wider" data-no-translate>LOCATING...</span>
+          <i class="fa-solid fa-location-dot text-[10px] text-[#38BDF8] flex-shrink-0"></i>
+          <span id="geoCityText" class="font-mono text-[9.5px] sm:text-[10px] text-[#38BDF8] font-bold uppercase tracking-wide truncate" data-no-translate>GPS</span>
         </button>
+
+        <div id="hdrBoostPill" class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-[#10B981]/14 border border-[#10B981]/40 items-center gap-1 whitespace-nowrap" data-no-translate>
+          <i class="fa-solid fa-bolt text-[9.5px] text-[#10B981]"></i>
+          <span id="hdrBoostText" class="font-mono text-[9.5px] font-bold text-[#10B981] uppercase">GAME ENGINE</span>
+        </div>
       </div>
 
-      <!-- Right: PWA Install (Web Only), 3-Tier Graphics Mode, Help, 24-Lang, Saved Accounts -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Right: Clean Compact Action Controls -->
+      <div class="flex items-center gap-1.5 flex-shrink-0">
         <button id="pwaInstallBtn" onclick="installPWAApp()" type="button"
-          class="hidden btn-gold min-h-[36px] px-3 rounded-full font-mono text-[10px] uppercase items-center gap-1.5">
-          <i class="fa-solid fa-download text-[10px]"></i><span>Install App</span>
+          class="hidden btn-gold min-h-[34px] px-2.5 rounded-full font-mono text-[9.5px] uppercase items-center gap-1">
+          <i class="fa-solid fa-download text-[10px]"></i><span class="hidden sm:inline">Install</span>
         </button>
 
         <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Quality (Ultra / Balanced / Lite)"
-          class="hidden sm:inline-flex liquid-btn min-h-[36px] px-3 rounded-full font-mono text-[10px] font-bold uppercase items-center gap-1.5" data-no-translate>
+          class="hidden md:inline-flex liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10px] font-bold uppercase items-center gap-1.5" data-no-translate>
           <i class="fa-solid fa-gauge-high text-[#38BDF8] text-[11px]"></i>
           <span id="perfTierLabel">AUTO</span>
         </button>
 
-        <button onclick="openHelpModal()" type="button"
-          class="liquid-btn min-h-[36px] px-3 rounded-full font-mono text-[10.5px] font-bold uppercase inline-flex items-center gap-1.5">
+        <button onclick="openHelpModal()" type="button" aria-label="Help and Support"
+          class="liquid-btn min-h-[34px] min-w-[34px] px-2 sm:px-3 rounded-full font-mono text-[10px] font-bold uppercase inline-flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-headset text-[11px] text-[#38BDF8]"></i>
-          <span>Help</span>
+          <span class="hidden sm:inline">Help</span>
         </button>
 
-        <button onclick="openLangModal()" type="button"
-          class="liquid-btn min-h-[36px] px-3 rounded-full font-mono text-[10.5px] font-bold uppercase inline-flex items-center gap-1.5">
+        <button onclick="openLangModal()" type="button" aria-label="App Language"
+          class="liquid-btn min-h-[34px] min-w-[34px] px-2 sm:px-3 rounded-full font-mono text-[10px] font-bold uppercase inline-flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-earth-asia text-[11px] text-[#C4B5FD]"></i>
-          <span id="hdrLangCode">Lang</span>
+          <span id="hdrLangCode" class="hidden sm:inline">Lang</span>
         </button>
 
-        <button onclick="openAccountsModal()" type="button"
-          class="liquid-btn min-h-[36px] px-3 rounded-full font-mono text-[10.5px] font-bold uppercase inline-flex items-center gap-1.5">
+        <button onclick="openAccountsModal()" type="button" aria-label="Saved Accounts"
+          class="liquid-btn min-h-[34px] min-w-[34px] px-2 sm:px-3 rounded-full font-mono text-[10px] font-bold uppercase inline-flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-users-gear text-[11px] text-[#FBBF24]"></i>
-          <span>Accounts</span>
+          <span class="hidden sm:inline">Accounts</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- =========================================================
-       4. FREE FIRE / BGMI FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY
-          Activates Automatically When a Saved Account Exists on This Device!
-          Shows Full-Screen Trailer Video + Verified Agent Plate + Instant 1-Tap Launch.
-       ========================================================= -->
+  <!-- 4. FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY (RETURNING AGENTS ONLY) -->
   <section id="tapToEnterLobby" onclick="handleTapAnywhereLobby(event)" role="button" tabindex="0" aria-label="Tap anywhere to enter the Tournyx Arena">
-    <!-- Top Brand Identity Floating Cleanly Over Live Trailer -->
     <div class="my-auto flex flex-col items-center text-center pointer-events-none px-4">
-      <div class="tx-logo-emblem w-[88px] h-[88px] sm:w-[104px] sm:h-[104px] mb-4">
+      <div class="tx-logo-emblem w-[84px] h-[84px] sm:w-[100px] sm:h-[100px] mb-4">
         <div class="tx-logo-emblem-inner">
           <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports">
         </div>
@@ -901,14 +899,12 @@
       </p>
     </div>
 
-    <!-- Bottom Game Dock: Agent Plate + Pulsing "TAP ANYWHERE TO ENTER ARENA" Bar + Switch Controls -->
-    <div class="w-full max-w-md mx-auto flex flex-col items-center gap-3.5 pb-2">
-      <!-- Verified Agent Identity Plate -->
+    <div class="w-full max-w-md mx-auto flex flex-col items-center gap-3 pb-2">
       <div class="w-full glass-card rounded-2xl p-3.5 border border-[#10B981]/45 flex items-center justify-between gap-3 shadow-2xl">
         <div class="flex items-center gap-3 min-w-0">
           <div class="relative flex-shrink-0">
             <img id="lobbyAgentAvatar" src="https://api.dicebear.com/7.x/adventurer/svg?seed=Player" alt="Agent Avatar"
-              class="w-12 h-12 rounded-2xl object-cover border-2 border-[#10B981] bg-[#080A14]">
+              class="w-11 h-11 rounded-2xl object-cover border-2 border-[#10B981] bg-[#080A14]">
             <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#10B981] border-2 border-[#080A14] flex items-center justify-center">
               <i class="fa-solid fa-bolt text-[8px] text-[#050508]"></i>
             </span>
@@ -928,16 +924,14 @@
         </div>
       </div>
 
-      <!-- Pulsing Game-Style Tap Prompt -->
       <div class="tx-tap-prompt-bar text-center">
-        <span id="lobbyTapLabel" class="relative z-10 font-orbitron text-xs sm:text-sm font-black tracking-[0.18em] text-white uppercase inline-flex items-center gap-2.5">
+        <span id="lobbyTapLabel" class="relative z-10 font-orbitron text-xs sm:text-sm font-black tracking-[0.16em] text-white uppercase inline-flex items-center gap-2.5">
           <i class="fa-solid fa-bolt text-[#FBBF24]"></i>
           <span>TAP ANYWHERE TO ENTER ARENA</span>
           <i class="fa-solid fa-chevron-right text-[#38BDF8] text-xs"></i>
         </span>
       </div>
 
-      <!-- Secondary Non-Propagating Controls (Does NOT Trigger Tap-to-Enter) -->
       <div class="flex items-center justify-center gap-2.5 pt-0.5" onclick="event.stopPropagation();">
         <button onclick="switchToManualLoginFromLobby(event)" type="button"
           class="liquid-btn min-h-[38px] px-4 rounded-full font-mono text-[10.5px] font-bold uppercase inline-flex items-center gap-1.5">
@@ -950,15 +944,11 @@
       </div>
     </div>
   </section>
-<!-- === END PART 2 / PASTE PART 3 BELOW === -->
-    <!-- =========================================================
-       5. MAIN RESPONSIVE AUTH WORKSPACE
-          (Auto-Hidden While Full-Screen "Tap Anywhere" Lobby Is Active;
-           Visible for New Visitors, Manual Login, & Switch Account)
-       ========================================================= -->
-  <main id="mainUiContainer" class="relative z-20 flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-2 pb-10 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 items-center justify-center">
 
-    <!-- LEFT COLUMN (Desktop >= 1024px): 100% REAL-TIME ARENA TELEMETRY (ZERO DEMO DATA, ZERO DUPLICATE HOST LINKS) -->
+  <!-- 5. MAIN SINGLE-SCREEN MOBILE / 2-COLUMN DESKTOP AUTH WORKSPACE -->
+  <main id="mainUiContainer" class="relative z-20 flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-1 pb-4 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 items-center justify-center">
+
+    <!-- LEFT COLUMN (Desktop >= 1024px): LIVE ARENA TELEMETRY -->
     <section class="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between pr-2 space-y-6">
       <div class="inline-flex items-center gap-2.5 self-start px-3.5 py-1.5 rounded-full glass-inset border border-[#38BDF8]/35">
         <span class="px-2 py-0.5 rounded-full bg-[#10B981] text-[#050508] font-mono text-[10px] font-black uppercase">100% SKILL-BASED</span>
@@ -975,23 +965,21 @@
         </p>
       </div>
 
-      <!-- Real-Time Live Platform Counts (Hydrated Live From Supabase) -->
       <div class="grid grid-cols-3 gap-3 max-w-xl">
-        <div class="glass-card rounded-2xl p-3.5 space-y-0.5 border border-white/12">
+        <div class="glass-card rounded-2xl p-3.5 space-y-0.5">
           <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Verified Athletes</span>
           <strong id="liveStatsPlayers" class="font-orbitron text-xl font-black text-white block" data-no-translate>--</strong>
         </div>
-        <div class="glass-card rounded-2xl p-3.5 space-y-0.5 border border-white/12">
+        <div class="glass-card rounded-2xl p-3.5 space-y-0.5">
           <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Active Clans</span>
           <strong id="liveStatsClans" class="font-orbitron text-xl font-black text-[#38BDF8] block" data-no-translate>--</strong>
         </div>
-        <div class="glass-card rounded-2xl p-3.5 space-y-0.5 border border-white/12">
+        <div class="glass-card rounded-2xl p-3.5 space-y-0.5">
           <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Open Lobbies</span>
           <strong id="liveStatsLobbies" class="font-orbitron text-xl font-black text-[#10B981] block" data-no-translate>--</strong>
         </div>
       </div>
 
-      <!-- 100% Real-Time Live Arena Cups From Supabase (Zero Showcase / Demo Cards) -->
       <div class="space-y-2.5 max-w-2xl">
         <div class="flex items-center justify-between">
           <span class="font-mono text-[11px] font-bold text-[#FBBF24] uppercase tracking-wider inline-flex items-center gap-2">
@@ -1015,62 +1003,39 @@
       </div>
     </section>
 
-    <!-- RIGHT COLUMN: KINETIC 3D-TILT AUTH TERMINAL -->
-    <section class="w-full max-w-[468px] mx-auto lg:col-span-6 xl:col-span-5 flex flex-col justify-center space-y-3">
+    <!-- RIGHT COLUMN: COMPACT SINGLE-SCREEN LIQUID GLASS AUTH TERMINAL -->
+    <section class="w-full max-w-[440px] mx-auto lg:col-span-6 xl:col-span-5 flex flex-col justify-center space-y-2.5">
 
-      <!-- ANIMATED DEDICATED-APP GAMING BANNER (Shown Inside Dedicated Mobile & Desktop Apps) -->
-      <div id="appPromoBanner" class="hidden tx-app-promo-banner">
-        <div class="flex items-center justify-between gap-3 relative z-10">
-          <div class="min-w-0">
-            <span id="appBannerBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#10B981]/20 border border-[#10B981]/45 font-mono text-[9px] font-bold text-[#10B981] uppercase">
-              <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-ping"></span> LIVE ARENA READY
-            </span>
-            <h3 id="appBannerTitle" class="font-display text-sm font-extrabold text-white mt-1 truncate">India's Skill-Based Esports Hub</h3>
-            <p id="appBannerSub" class="font-body text-[11px] text-[#CBD5E1] truncate">Verified Scrims • HD Clan Voice • Fast UPI Payouts</p>
-          </div>
-          <div class="flex items-center gap-1 flex-shrink-0" id="appBannerDots">
-            <span class="w-4 h-1.5 rounded-full bg-[#38BDF8]"></span>
-            <span class="w-1.5 h-1.5 rounded-full bg-white/25"></span>
-            <span class="w-1.5 h-1.5 rounded-full bg-white/25"></span>
-          </div>
-        </div>
-      </div>
-
-      <!-- RETURN TO 1-TAP LOBBY PILL (Visible Only If User Clicked "Switch Account" From Tap Lobby) -->
+      <!-- RETURN TO 1-TAP LOBBY PILL (Visible Only If Saved Account Exists & User Switched) -->
       <button id="btnReturnToTapLobby" onclick="showTapAnywhereLobby()" type="button"
-        class="hidden liquid-btn w-full min-h-[42px] px-4 rounded-2xl font-mono text-[11px] font-bold text-[#10B981] uppercase items-center justify-between gap-2">
+        class="hidden liquid-btn w-full min-h-[38px] px-3.5 rounded-2xl font-mono text-[10.5px] font-bold text-[#10B981] uppercase items-center justify-between gap-2">
         <span class="inline-flex items-center gap-2"><i class="fa-solid fa-bolt"></i><span>Return to 1-Tap Quick Entry</span></span>
         <i class="fa-solid fa-chevron-right text-xs text-[#38BDF8]"></i>
       </button>
 
-      <!-- EXACT UNCLIPPED LOGO EMBLEM & IDENTITY HEADER -->
-      <div class="flex flex-col items-center justify-center text-center pt-0.5">
-        <div class="relative mb-2.5">
-          <div class="tx-logo-emblem w-16 h-16 sm:w-[70px] sm:h-[70px]">
+      <!-- COMPACT BRAND IDENTITY HEADER -->
+      <div id="txLoginBrandHeader" class="flex flex-col items-center justify-center text-center">
+        <div class="relative mb-1.5">
+          <div class="tx-logo-emblem w-12 h-12 sm:w-16 sm:h-16">
             <div class="tx-logo-emblem-inner">
               <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports Logo">
             </div>
           </div>
-          <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#10B981] text-[#050508] flex items-center justify-center text-[9.5px] font-black border-2 border-[#050508]" title="Server Auth Firewall Active">
+          <span class="absolute -bottom-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#10B981] text-[#050508] flex items-center justify-center text-[8.5px] font-black border-2 border-[#050508]" title="Server Auth Firewall Active">
             <i class="fa-solid fa-shield-halved"></i>
           </span>
         </div>
 
-        <h1 class="font-orbitron text-xl sm:text-2xl tracking-wider uppercase text-white font-black leading-none" data-no-translate>
+        <h1 class="font-orbitron text-lg sm:text-2xl tracking-wider uppercase text-white font-black leading-none" data-no-translate>
           TOURNYX <span class="text-[#38BDF8]">ESPORTS</span>
         </h1>
-        <p class="font-mono text-[9.5px] tracking-[0.2em] text-[#CBD5E1] uppercase mt-1">
+        <p class="font-mono text-[9px] sm:text-[9.5px] tracking-[0.2em] text-[#CBD5E1] uppercase mt-1">
           POWER YOUR PLAY • OWN THE ARENA
         </p>
       </div>
 
-      <!-- MAIN KINETIC LIQUID GLASS AUTH TERMINAL -->
-      <div id="mainAuthCard" class="tx-arena-card w-full glass-card rounded-3xl p-4 sm:p-5 pb-6 overflow-hidden">
-        <!-- Tactical HUD Corner Brackets & Kinetic Beam -->
-        <span class="tx-hud-corner tl" aria-hidden="true"></span>
-        <span class="tx-hud-corner tr" aria-hidden="true"></span>
-        <span class="tx-hud-corner bl" aria-hidden="true"></span>
-        <span class="tx-hud-corner br" aria-hidden="true"></span>
+      <!-- MAIN LIQUID GLASS AUTH CARD (NO AIM-SCOPE CORNERS!) -->
+      <div id="mainAuthCard" class="tx-arena-card w-full glass-card rounded-3xl p-4 sm:p-5 overflow-hidden">
         <div id="cardTopAccent" class="tx-kinetic-beam" aria-hidden="true"></div>
 
         <!-- REGIONAL FAIR-PLAY GPS LOCK OVERLAY -->
@@ -1095,71 +1060,69 @@
         </div>
 
         <!-- SERVER-ENFORCED BRUTE-FORCE FIREWALL BANNER -->
-        <div id="securityLockoutBanner" class="hidden mb-3.5 p-3 rounded-2xl bg-[#F43F5E]/15 border border-[#F43F5E]/60 flex items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-xl bg-[#F43F5E]/20 border border-[#F43F5E]/50 flex items-center justify-center text-[#FB7185] flex-shrink-0">
+        <div id="securityLockoutBanner" class="hidden mb-3 p-2.5 rounded-2xl bg-[#F43F5E]/15 border border-[#F43F5E]/60 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-xl bg-[#F43F5E]/20 border border-[#F43F5E]/50 flex items-center justify-center text-[#FB7185] flex-shrink-0">
               <i class="fa-solid fa-shield-halved text-xs"></i>
             </div>
             <div class="min-w-0">
-              <div class="font-orbitron text-[10px] font-black text-[#FDA4AF] uppercase tracking-wider">FIREWALL LOCK ACTIVE</div>
-              <div class="font-mono text-[10px] text-[#FECDD3] truncate">Too many failed attempts. Cooling down...</div>
+              <div class="font-orbitron text-[9.5px] font-black text-[#FDA4AF] uppercase tracking-wider">FIREWALL LOCK ACTIVE</div>
+              <div class="font-mono text-[9.5px] text-[#FECDD3] truncate">Too many failed attempts. Cooling down...</div>
             </div>
           </div>
-          <span id="lockoutCountdownBadge" class="px-2.5 py-1 rounded-full bg-[#F43F5E] text-white font-mono text-xs font-black flex-shrink-0" data-no-translate>45s</span>
+          <span id="lockoutCountdownBadge" class="px-2 py-0.5 rounded-full bg-[#F43F5E] text-white font-mono text-[11px] font-black flex-shrink-0" data-no-translate>45s</span>
         </div>
 
-        <!-- CONDITIONAL 2-TAB DEFAULT SWITCHER (LOGIN | ORGANIZER • CREATE ID REVEALS FOR WEB SIGNUP) -->
-        <div class="p-1 glass-inset rounded-full grid grid-cols-2 gap-1 mb-3.5 relative z-10" id="authTabSwitcher">
+        <!-- 2-TAB DEFAULT SWITCHER (LOGIN | ORGANIZER • CREATE ID OPENS GPU STUDIO) -->
+        <div class="p-1 glass-inset rounded-full grid grid-cols-2 gap-1 mb-2.5 relative z-10" id="authTabSwitcher">
           <button id="tabBtnLogin" onclick="switchAuthTab('login')" type="button"
-            class="min-h-[40px] px-2 text-center rounded-full font-mono text-[11px] sm:text-xs font-extrabold tracking-wider uppercase transition-all bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white shadow whitespace-nowrap">
+            class="min-h-[38px] px-2 text-center rounded-full font-mono text-[11px] font-extrabold tracking-wider uppercase transition-all bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white shadow whitespace-nowrap">
             <i class="fa-solid fa-right-to-bracket mr-1"></i><span>Login</span>
           </button>
 
           <button id="tabBtnOrg" onclick="switchAuthTab('organizer')" type="button"
-            class="min-h-[40px] px-2 text-center rounded-full font-mono text-[11px] sm:text-xs font-bold tracking-wider uppercase transition-all text-[#FBBF24] hover:text-white whitespace-nowrap">
+            class="min-h-[38px] px-2 text-center rounded-full font-mono text-[11px] font-bold tracking-wider uppercase transition-all text-[#FBBF24] hover:text-white whitespace-nowrap">
             <i class="fa-solid fa-crown mr-1"></i><span>Organizer</span>
           </button>
 
           <button id="tabBtnSignup" onclick="switchAuthTab('signup')" type="button" style="display: none;"
-            class="min-h-[40px] px-2 text-center rounded-full font-mono text-[11px] sm:text-xs font-bold tracking-wider uppercase transition-all text-[#10B981] hover:text-white whitespace-nowrap">
+            class="min-h-[38px] px-2 text-center rounded-full font-mono text-[11px] font-bold tracking-wider uppercase transition-all text-[#10B981] hover:text-white whitespace-nowrap">
             <i class="fa-solid fa-user-plus mr-1"></i><span>Create ID</span>
           </button>
         </div>
 
-        <!-- GLOBAL 18+ DPDP ACT & FAIR PLAY TERMS GATE -->
-        <label id="termsGateContainer" onclick="doHaptic()" class="flex items-start gap-2.5 mb-3.5 px-3 py-2.5 rounded-2xl glass-inset cursor-pointer select-none relative z-10">
+        <!-- COMPACT 18+ DPDP ACT & FAIR PLAY TERMS GATE -->
+        <label id="termsGateContainer" onclick="doHaptic()" class="flex items-start gap-2 mb-2.5 px-2.5 py-2 rounded-xl glass-inset cursor-pointer select-none relative z-10">
           <input type="checkbox" id="masterTerms" checked class="peer sr-only">
           <div class="w-4 h-4 mt-0.5 rounded border border-white/30 bg-[#080A14] peer-checked:bg-[#10B981] peer-checked:border-[#10B981] flex items-center justify-center transition-all flex-shrink-0">
             <i class="fa-solid fa-check text-[#050508] text-[10px] font-black opacity-0 peer-checked:opacity-100 transition-opacity"></i>
           </div>
-          <span class="font-body text-[11px] text-[#CBD5E1] leading-snug">
-            I confirm I am 18+ years old (or have parental consent) and accept the
+          <span class="font-body text-[10.5px] text-[#CBD5E1] leading-snug">
+            I am 18+ (or have parental consent) &amp; accept the
             <a href="terms.html" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="text-[#38BDF8] underline font-semibold hover:text-white">DPDP Act &amp; Skill Fair-Play Terms</a>.
           </span>
         </label>
 
-        <!-- =========================================================
-             VIEW 1: HARDENED PLAYER LOGIN
-             ========================================================= -->
+        <!-- VIEW 1: HARDENED PLAYER LOGIN (FIXED ICON CLEARANCE + COMPACT FIT) -->
         <div id="viewLogin" class="block relative z-10">
-          <form id="playerLoginForm" class="flex flex-col gap-3" autocomplete="on">
+          <form id="playerLoginForm" class="flex flex-col gap-2.5" autocomplete="on">
             <input type="text" name="tx_bot_trap" id="txBotTrapLogin" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
 
             <div>
-              <label class="font-mono text-[10px] text-[#94A3B8] tracking-widest uppercase mb-1 flex items-center justify-between" for="loginEmail">
+              <label class="font-mono text-[9.5px] text-[#94A3B8] tracking-widest uppercase mb-1 flex items-center justify-between" for="loginEmail">
                 <span>Player Identifier / Email</span>
-                <span id="attemptCounterLabel" class="text-[#38BDF8] text-[9.5px]" data-no-translate>SHIELD: ACTIVE</span>
+                <span id="attemptCounterLabel" class="text-[#38BDF8] text-[9px]" data-no-translate>SHIELD: ACTIVE</span>
               </label>
               <div class="relative flex items-center">
-                <i class="fa-solid fa-envelope text-[#64748B] text-xs absolute left-3.5 pointer-events-none"></i>
+                <i class="fa-solid fa-envelope text-[#64748B] text-xs absolute left-3.5 pointer-events-none z-10"></i>
                 <input type="text" name="email" id="loginEmail" required placeholder="Email, IGN, Username or Phone"
-                  class="tx-input pl-10">
+                  class="tx-input tx-input-icon-left">
               </div>
             </div>
 
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label class="font-mono text-[10px] text-[#94A3B8] tracking-widest uppercase" for="loginPwd">Password</label>
+                <label class="font-mono text-[9.5px] text-[#94A3B8] tracking-widest uppercase" for="loginPwd">Password</label>
                 <div class="flex items-center gap-2">
                   <span id="capsLockHintLogin" class="hidden px-2 py-0.5 rounded bg-[#F59E0B]/20 text-[#FBBF24] font-mono text-[9px] font-bold uppercase">CAPS ON</span>
                   <button onclick="openModal('forgotPwdModal')" type="button" class="font-mono text-[10px] text-[#38BDF8] hover:text-white transition-colors">
@@ -1168,35 +1131,35 @@
                 </div>
               </div>
               <div class="relative flex items-center">
-                <i class="fa-solid fa-lock text-[#64748B] text-xs absolute left-3.5 pointer-events-none"></i>
+                <i class="fa-solid fa-lock text-[#64748B] text-xs absolute left-3.5 pointer-events-none z-10"></i>
                 <input type="password" name="password" id="loginPwd" required placeholder="Enter your password"
-                  class="tx-input pl-10 pr-11">
+                  class="tx-input tx-input-icon-left tx-input-icon-right">
                 <button type="button" onclick="togglePwd('loginPwd', this)" aria-label="Show or Hide Password"
-                  class="absolute right-3 text-[#94A3B8] hover:text-white p-1.5 rounded-full transition-colors">
+                  class="absolute right-2.5 text-[#94A3B8] hover:text-white p-1.5 rounded-full transition-colors z-10">
                   <i class="fa-solid fa-eye text-xs"></i>
                 </button>
               </div>
             </div>
 
             <button type="submit" id="btnLogin"
-              class="btn-primary w-full min-h-[48px] mt-1 py-3 px-6 rounded-2xl font-orbitron text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer">
+              class="btn-primary w-full min-h-[44px] mt-0.5 py-2.5 px-6 rounded-2xl font-orbitron text-xs tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer">
               <span>Enter Battleground</span>
               <i class="fa-solid fa-arrow-right text-xs"></i>
             </button>
           </form>
 
           <!-- Divider -->
-          <div class="relative flex items-center justify-center my-4">
+          <div class="relative flex items-center justify-center my-3">
             <div class="w-full h-[1px] bg-white/[0.10]"></div>
-            <span class="absolute px-3 bg-[#0D101E] font-mono text-[9.5px] tracking-widest text-[#94A3B8] uppercase">
+            <span class="absolute px-3 bg-[#0D101E] font-mono text-[9px] tracking-widest text-[#94A3B8] uppercase">
               Or Authenticate Via
             </span>
           </div>
 
-          <!-- 4-Provider Native-Safe OAuth Grid (Google, Discord, Facebook, Apple) -->
+          <!-- 4-Provider Native-Safe OAuth Grid -->
           <div class="grid grid-cols-2 gap-2">
             <button onclick="launchGoogleOAuthDirect()" type="button"
-              class="liquid-btn min-h-[44px] px-3.5 rounded-2xl flex items-center justify-center gap-2 font-mono text-[11px] font-bold tracking-wider">
+              class="liquid-btn min-h-[40px] px-3 rounded-xl flex items-center justify-center gap-2 font-mono text-[10.5px] font-bold tracking-wider">
               <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
@@ -1207,7 +1170,7 @@
             </button>
 
             <button onclick="launchDiscordOAuthDirect()" type="button"
-              class="liquid-btn min-h-[44px] px-3.5 rounded-2xl flex items-center justify-center gap-2 font-mono text-[11px] font-bold tracking-wider">
+              class="liquid-btn min-h-[40px] px-3 rounded-xl flex items-center justify-center gap-2 font-mono text-[10.5px] font-bold tracking-wider">
               <svg class="w-4 h-4 fill-[#5865F2] flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"></path>
               </svg>
@@ -1215,32 +1178,29 @@
             </button>
 
             <button onclick="launchFacebookOAuthDirect()" type="button"
-              class="liquid-btn min-h-[44px] px-3.5 rounded-2xl flex items-center justify-center gap-2 font-mono text-[11px] font-bold tracking-wider">
-              <i class="fa-brands fa-facebook text-[#1877F2] text-base flex-shrink-0"></i>
+              class="liquid-btn min-h-[40px] px-3 rounded-xl flex items-center justify-center gap-2 font-mono text-[10.5px] font-bold tracking-wider">
+              <i class="fa-brands fa-facebook text-[#1877F2] text-sm flex-shrink-0"></i>
               <span data-no-translate>FACEBOOK</span>
             </button>
 
             <button onclick="launchAppleOAuthDirect()" type="button"
-              class="liquid-btn min-h-[44px] px-3.5 rounded-2xl flex items-center justify-center gap-2 font-mono text-[11px] font-bold tracking-wider">
-              <i class="fa-brands fa-apple text-white text-base flex-shrink-0"></i>
+              class="liquid-btn min-h-[40px] px-3 rounded-xl flex items-center justify-center gap-2 font-mono text-[10.5px] font-bold tracking-wider">
+              <i class="fa-brands fa-apple text-white text-sm flex-shrink-0"></i>
               <span data-no-translate>APPLE</span>
             </button>
           </div>
 
-          <!-- Sign-Up Trigger (Dedicated Apps Launch Passing-Clouds -> Benefits -> 5-Step Animated Wizard!) -->
-          <div class="mt-4 pt-3.5 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-            <span class="text-[#94A3B8]">New to Tournyx?</span>
+          <!-- Launch GPU-Accelerated Animated Create ID Studio -->
+          <div class="mt-3 pt-2.5 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+            <span class="text-[#94A3B8] text-[11px]">New to Tournyx?</span>
             <button onclick="handleSignupTrigger()" type="button"
-              class="btn-emerald min-h-[40px] px-4 rounded-full font-display text-xs inline-flex items-center gap-1.5">
+              class="btn-emerald min-h-[38px] px-4 rounded-full font-display text-[11.5px] inline-flex items-center gap-1.5">
               <span>Create Free Player ID →</span>
             </button>
           </div>
         </div>
 
-        <!-- =========================================================
-             VIEW 2: FAST WEB SIGN-UP FORM (WITH LIVE IGN SUGGESTIONS,
-             PASSWORD ENTROPY METER, +91 OTP & GPS AUTO-FILLED STATE+CITY)
-             ========================================================= -->
+        <!-- VIEW 2: QUICK FALLBACK SIGN-UP FORM (FIXED ICON PADDING) -->
         <div id="viewSignup" class="hidden relative z-10">
           <div class="flex items-center justify-between gap-2 mb-3">
             <div>
@@ -1249,7 +1209,7 @@
             </div>
 
             <div class="flex items-center gap-1.5">
-              <button onclick="launchAppOnboardingFlow(false)" type="button" title="Guided Animated Setup"
+              <button onclick="launchAppOnboardingFlow(true)" type="button" title="Animated Create ID Studio"
                 class="liquid-btn min-h-[34px] px-2.5 rounded-full font-mono text-[10px] text-[#38BDF8] font-bold">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
               </button>
@@ -1266,7 +1226,6 @@
             </div>
           </div>
 
-          <!-- OAuth Verified Linked Banner -->
           <div id="googleLinkedBanner" class="hidden mb-3 p-2.5 rounded-2xl bg-[#10B981]/12 border border-[#10B981]/50 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <div class="w-7 h-7 rounded-full bg-[#10B981]/20 border border-[#10B981] flex items-center justify-center flex-shrink-0 text-[#10B981]">
@@ -1277,9 +1236,7 @@
                 <div id="googleLinkedEmailDisplay" class="font-mono text-xs text-white font-bold truncate" data-no-translate></div>
               </div>
             </div>
-            <button onclick="disableGoogleSignupMode()" type="button" class="liquid-btn px-2.5 py-1 rounded-full text-[9.5px] font-mono flex-shrink-0">
-              Switch
-            </button>
+            <button onclick="disableGoogleSignupMode()" type="button" class="liquid-btn px-2.5 py-1 rounded-full text-[9.5px] font-mono flex-shrink-0">Switch</button>
           </div>
 
           <form id="playerSignupForm" class="space-y-2.5">
@@ -1288,17 +1245,17 @@
             <div id="emailPasswordSection" class="space-y-2.5">
               <div class="space-y-1">
                 <div class="relative flex items-center">
-                  <i class="fa-solid fa-envelope text-[#64748B] text-xs absolute left-3.5 pointer-events-none"></i>
-                  <input type="email" name="email" id="regEmail" placeholder="Email Address" required oninput="onSignupEmailInput(this.value)" class="tx-input pl-9 text-xs">
+                  <i class="fa-solid fa-envelope text-[#64748B] text-xs absolute left-3.5 pointer-events-none z-10"></i>
+                  <input type="email" name="email" id="regEmail" placeholder="Email Address" required oninput="onSignupEmailInput(this.value)" class="tx-input tx-input-icon-left text-xs">
                 </div>
                 <div id="emailAvailHint" class="hidden font-mono text-[10px] px-1"></div>
               </div>
 
               <div id="regPwdWrapper" class="space-y-1.5">
                 <div class="relative flex items-center">
-                  <i class="fa-solid fa-lock text-[#64748B] text-xs absolute left-3.5 pointer-events-none"></i>
-                  <input type="password" name="password" id="regPwd" placeholder="Create Strong Password (6+ chars)" required oninput="evaluatePasswordStrength(this.value, 'pwdStrengthBar', 'pwdStrengthLabel')" class="tx-input pl-9 pr-10 text-xs">
-                  <button type="button" onclick="togglePwd('regPwd', this)" aria-label="Toggle Password" class="absolute right-3 text-[#94A3B8] hover:text-white">
+                  <i class="fa-solid fa-lock text-[#64748B] text-xs absolute left-3.5 pointer-events-none z-10"></i>
+                  <input type="password" name="password" id="regPwd" placeholder="Create Strong Password (6+ chars)" required oninput="evaluatePasswordStrength(this.value, 'pwdStrengthBar', 'pwdStrengthLabel')" class="tx-input tx-input-icon-left tx-input-icon-right text-xs">
+                  <button type="button" onclick="togglePwd('regPwd', this)" aria-label="Toggle Password" class="absolute right-3 text-[#94A3B8] hover:text-white z-10">
                     <i class="fa-solid fa-eye text-xs"></i>
                   </button>
                 </div>
@@ -1311,7 +1268,6 @@
               </div>
             </div>
 
-            <!-- WhatsApp +91 OTP Verification (45s Cooldown + Auto-Verify on 6 Digits) -->
             <div class="p-3 rounded-2xl glass-inset border border-white/12 space-y-2">
               <div class="flex items-center justify-between">
                 <label class="font-mono text-[9.5px] text-[#FBBF24] uppercase font-bold" for="regPhone">
@@ -1322,8 +1278,8 @@
 
               <div class="flex gap-2">
                 <div class="relative flex-1 flex items-center">
-                  <i class="fa-solid fa-phone text-[#38BDF8] text-xs absolute left-3.5 pointer-events-none"></i>
-                  <input type="tel" name="phone" id="regPhone" value="+91 " maxlength="14" placeholder="+91 9876543210" required class="tx-input pl-9 font-mono text-xs">
+                  <i class="fa-solid fa-phone text-[#38BDF8] text-xs absolute left-3.5 pointer-events-none z-10"></i>
+                  <input type="tel" name="phone" id="regPhone" value="+91 " maxlength="14" placeholder="+91 9876543210" required class="tx-input tx-input-icon-left font-mono text-xs">
                 </div>
                 <button type="button" id="btnSendPhoneOtp" onclick="sendPhoneOtp('web')"
                   class="btn-gold min-h-[44px] px-3.5 rounded-xl font-mono text-[10px] uppercase whitespace-nowrap">
@@ -1333,10 +1289,10 @@
 
               <div id="phoneOtpGroup" class="hidden pt-1 flex-col gap-1.5">
                 <div class="relative flex items-center">
-                  <i class="fa-solid fa-shield-halved text-[#10B981] text-xs absolute left-3.5 pointer-events-none"></i>
+                  <i class="fa-solid fa-shield-halved text-[#10B981] text-xs absolute left-3.5 pointer-events-none z-10"></i>
                   <input type="text" id="regPhoneOtp" maxlength="6" inputmode="numeric" placeholder="Enter 6-Digit OTP"
                     oninput="onOtpInputTyped(this, 'web')"
-                    class="tx-input pl-9 pr-24 font-mono text-xs tracking-widest border-[#10B981]/50">
+                    class="tx-input tx-input-icon-left pr-24 font-mono text-xs tracking-widest border-[#10B981]/50">
                   <button type="button" id="btnVerifyPhoneOtp" onclick="verifyPhoneOtp('web')"
                     class="btn-emerald absolute right-1.5 min-h-[34px] px-3 rounded-lg font-mono text-[10px] uppercase">
                     Verify
@@ -1351,7 +1307,6 @@
               </div>
             </div>
 
-            <!-- Primary Game & Full Name -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <select name="game" id="regGame" required onchange="updateGameUidHint(this.value, 'regUid', 'uidFormatHint')" class="tx-input text-xs">
                 <option value="" disabled selected>Primary Game</option>
@@ -1364,7 +1319,6 @@
               <input type="text" name="username" id="regUser" placeholder="Full / Display Name" required maxlength="40" class="tx-input text-xs">
             </div>
 
-            <!-- Live IGN + Suggestions & Game UID -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="space-y-1">
                 <input type="text" name="ign" id="regIgn" placeholder="In-Game Name (IGN)" required maxlength="28" oninput="onIgnAvailabilityInput(this.value, 'ignAvailHint', 'ignSuggestionsBox', 'regIgn')" class="tx-input font-mono text-xs">
@@ -1379,7 +1333,6 @@
 
             <div id="ignSuggestionsBox" class="hidden flex-wrap items-center gap-1.5 p-2 rounded-xl glass-inset"></div>
 
-            <!-- Fuzzy GPS Auto-Filled State & City/District -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <select name="state" id="regState" onchange="handleStateChange('regState','regCity','customLocationRow')" required class="tx-input text-xs"></select>
               <select name="city" id="regCity" onchange="handleCityChange('regCity','customLocationRow')" disabled required class="tx-input text-xs disabled:opacity-50">
@@ -1395,19 +1348,16 @@
             <input type="text" name="referral" id="refInput" placeholder="Referral / Clan Invite Code (Optional)" class="tx-input font-mono text-xs uppercase">
 
             <button type="submit" id="btnSignup"
-              class="btn-emerald w-full min-h-[48px] mt-1 rounded-2xl font-orbitron text-xs sm:text-sm uppercase flex items-center justify-center gap-2">
+              class="btn-emerald w-full min-h-[46px] mt-1 rounded-2xl font-orbitron text-xs uppercase flex items-center justify-center gap-2">
               <i class="fa-solid fa-rocket"></i>
               <span>Complete &amp; Enter Arena</span>
             </button>
           </form>
         </div>
 
-        <!-- =========================================================
-             VIEW 3: VERIFIED ORGANIZER STUDIO PORTAL
-             (Single Dedicated Entry Point for Hosts — Zero Duplicates Elsewhere!)
-             ========================================================= -->
+        <!-- VIEW 3: VERIFIED ORGANIZER STUDIO PORTAL -->
         <div id="viewOrganizer" class="hidden relative z-10">
-          <div class="mb-3.5 p-3 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/40 flex items-center justify-between gap-2">
+          <div class="mb-3 p-3 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/40 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-[#F59E0B]/20 flex items-center justify-center text-[#FBBF24] flex-shrink-0">
                 <i class="fa-solid fa-crown text-sm"></i>
@@ -1422,40 +1372,40 @@
             </a>
           </div>
 
-          <form id="organizerLoginForm" class="flex flex-col gap-3">
+          <form id="organizerLoginForm" class="flex flex-col gap-2.5">
             <div>
-              <label class="font-mono text-[10px] text-[#FBBF24] tracking-widest uppercase mb-1 block" for="orgEmail">
+              <label class="font-mono text-[9.5px] text-[#FBBF24] tracking-widest uppercase mb-1 block" for="orgEmail">
                 Professional Email / Organizer ID
               </label>
               <div class="relative flex items-center">
-                <i class="fa-solid fa-id-badge text-[#FBBF24] text-xs absolute left-3.5 pointer-events-none"></i>
+                <i class="fa-solid fa-id-badge text-[#FBBF24] text-xs absolute left-3.5 pointer-events-none z-10"></i>
                 <input type="email" name="email" id="orgEmail" required placeholder="organizer@tournyx.in"
-                  class="tx-input pl-10 border-[#F59E0B]/35 focus:border-[#FBBF24]">
+                  class="tx-input tx-input-icon-left border-[#F59E0B]/35 focus:border-[#FBBF24]">
               </div>
             </div>
 
             <div>
-              <label class="font-mono text-[10px] text-[#FBBF24] tracking-widest uppercase mb-1 block" for="orgPwd">
+              <label class="font-mono text-[9.5px] text-[#FBBF24] tracking-widest uppercase mb-1 block" for="orgPwd">
                 Organizer Access Key
               </label>
               <div class="relative flex items-center">
-                <i class="fa-solid fa-key text-[#FBBF24] text-xs absolute left-3.5 pointer-events-none"></i>
+                <i class="fa-solid fa-key text-[#FBBF24] text-xs absolute left-3.5 pointer-events-none z-10"></i>
                 <input type="password" name="password" id="orgPwd" required placeholder="Enter access key"
-                  class="tx-input pl-10 pr-11 border-[#F59E0B]/35 focus:border-[#FBBF24]">
-                <button type="button" onclick="togglePwd('orgPwd', this)" aria-label="Show or Hide Key" class="absolute right-3 text-[#94A3B8] hover:text-[#FBBF24] p-1.5">
+                  class="tx-input tx-input-icon-left tx-input-icon-right border-[#F59E0B]/35 focus:border-[#FBBF24]">
+                <button type="button" onclick="togglePwd('orgPwd', this)" aria-label="Show or Hide Key" class="absolute right-2.5 text-[#94A3B8] hover:text-[#FBBF24] p-1.5 z-10">
                   <i class="fa-solid fa-eye text-xs"></i>
                 </button>
               </div>
             </div>
 
             <button type="submit" id="btnOrgLogin"
-              class="btn-gold w-full min-h-[48px] mt-1 rounded-2xl font-orbitron text-xs sm:text-sm uppercase flex items-center justify-center gap-2 cursor-pointer">
+              class="btn-gold w-full min-h-[44px] mt-1 rounded-2xl font-orbitron text-xs uppercase flex items-center justify-center gap-2 cursor-pointer">
               <span>Verify &amp; Launch Studio</span>
               <i class="fa-solid fa-bolt"></i>
             </button>
           </form>
 
-          <div class="mt-4 pt-3 border-t border-white/[0.08] flex items-center justify-center">
+          <div class="mt-3.5 pt-2.5 border-t border-white/[0.08] flex items-center justify-center">
             <button onclick="openModal('orgStatusModal')" type="button" class="font-mono text-[11px] text-[#CBD5E1] hover:text-[#38BDF8] underline">
               Check Host Application Status
             </button>
@@ -1465,38 +1415,37 @@
     </section>
   </main>
 
-  <!-- 6. INSTITUTIONAL FOOTER -->
-  <footer id="pageFooter" class="relative z-20 w-full max-w-[1280px] mx-auto px-4 py-3 pb-safe flex flex-col sm:flex-row items-center justify-between gap-2 text-center border-t border-white/[0.07]">
-    <div class="font-mono text-[10px] text-[#10B981] inline-flex items-center gap-1.5">
+  <!-- 6. COMPACT INSTITUTIONAL FOOTER -->
+  <footer id="pageFooter" class="relative z-20 w-full max-w-[1280px] mx-auto px-4 py-2 pb-safe flex flex-col sm:flex-row items-center justify-between gap-1 text-center border-t border-white/[0.06]">
+    <div class="font-mono text-[9.5px] text-[#10B981] inline-flex items-center gap-1.5">
       <i class="fa-solid fa-shield-halved"></i><span>Server-Hardened Auth Firewall Active</span>
     </div>
-    <div class="font-mono text-[10px] text-[#94A3B8] tracking-wider uppercase" data-no-translate>
-      © 2026 TOURNYX ESPORTS PVT LTD • SKILL-BASED INDIA
-    </div>
-    <div class="font-mono text-[10px] text-[#94A3B8] tracking-widest uppercase" data-no-translate>
-      POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES
+    <div class="font-mono text-[9px] sm:text-[10px] text-[#94A3B8] tracking-wider uppercase" data-no-translate>
+      © 2026 TOURNYX ESPORTS • POWERED BY <strong class="font-orbitron text-white">QUVA</strong>
     </div>
   </footer>
-<!-- === END PART 3 / PASTE PART 4 BELOW === -->
-    <!-- =========================================================
-       7. PASSING-CLOUDS GPU GAME TRANSITION CURTAIN
-       ========================================================= -->
+
+  <!-- 7. PASSING-CLOUDS GPU TRANSITION CURTAIN -->
   <div id="appCloudCurtain" aria-hidden="true">
     <div class="tx-cloud-bank c1"></div>
     <div class="tx-cloud-bank c2"></div>
     <div class="tx-cloud-bank c3"></div>
   </div>
 
-  <!-- =========================================================
-       8. DEDICATED APP CINEMATIC ONBOARDING STAGE
-          Phase A: Official Unclipped Emblem & 3-Slide Visual Benefits (Next / Skip)
-          Phase B: 5-Step Interactive Animated Sign-Up Wizard -> Direct Home Entry
-       ========================================================= -->
-  <section id="appOnboardingStage" class="pt-safe pb-safe" role="dialog" aria-modal="true" aria-label="Tournyx Esports Guided Onboarding">
-    <!-- Top Onboarding Bar -->
-    <div class="w-full max-w-xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-shrink-0">
+  <!-- 8. GPU-ACCELERATED ANIMATED CREATE ID STUDIO (ZERO AIM BRACKETS + AURORA MESH) -->
+  <section id="appOnboardingStage" class="pt-safe pb-safe" role="dialog" aria-modal="true" aria-label="Tournyx Esports Create Player ID Studio">
+    <!-- Animated GPU Nebula & Particle Mesh -->
+    <div class="tx-createid-aurora-bg" aria-hidden="true">
+      <div class="tx-nebula-orb o1"></div>
+      <div class="tx-nebula-orb o2"></div>
+      <div class="tx-nebula-orb o3"></div>
+    </div>
+    <canvas id="txCreateIdCanvas" aria-hidden="true"></canvas>
+
+    <!-- Top Create ID Bar -->
+    <div class="relative z-10 w-full max-w-xl mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-3 flex-shrink-0">
       <button id="appOnbBackBtn" onclick="appOnboardingBack()" type="button"
-        class="liquid-btn min-h-[40px] px-3.5 rounded-full font-mono text-[11px] font-bold uppercase inline-flex items-center gap-1.5">
+        class="liquid-btn min-h-[38px] px-3.5 rounded-full font-mono text-[10.5px] font-bold uppercase inline-flex items-center gap-1.5">
         <i class="fa-solid fa-arrow-left text-[#38BDF8]"></i><span>Back</span>
       </button>
 
@@ -1504,100 +1453,59 @@
         <div class="w-7 h-7 rounded-lg overflow-hidden border border-white/20 bg-[#080A14]">
           <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="" class="w-full h-full object-cover">
         </div>
-        <span id="appOnbStageLabel" class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase tracking-wider">TOURNYX BRIEFING</span>
+        <span id="appOnbStageLabel" class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase tracking-wider">CREATE PLAYER ID</span>
       </div>
 
-      <button id="appOnbSkipBtn" onclick="skipBenefitsToWizard()" type="button"
-        class="liquid-btn min-h-[40px] px-3.5 rounded-full font-mono text-[11px] font-bold text-[#FBBF24] uppercase">
-        Skip
+      <button id="appOnbTourBtn" onclick="toggleBenefitsPreview()" type="button"
+        class="liquid-btn min-h-[38px] px-3 rounded-full font-mono text-[10px] font-bold text-[#FBBF24] uppercase">
+        Perks
       </button>
     </div>
 
-    <!-- Centered Animated Stage -->
-    <div class="flex-1 w-full max-w-xl mx-auto px-4 py-4 flex flex-col justify-center">
+    <!-- Centered Animated Create ID Stage -->
+    <div class="relative z-10 flex-1 w-full max-w-xl mx-auto px-4 py-3 flex flex-col justify-center">
 
-      <!-- PHASE A: VISUAL TOURNYX BENEFITS SHOWCASE (3 GAME-FEEL SLIDES) -->
-      <div id="appBenefitsPhase" class="space-y-6 text-center">
-        <!-- Exact Unclipped Official Emblem -->
+      <!-- OPTIONAL PHASE A: BENEFITS SHOWCASE -->
+      <div id="appBenefitsPhase" class="hidden space-y-5 text-center">
         <div class="flex justify-center">
-          <div class="tx-logo-emblem w-[96px] h-[96px] sm:w-[108px] sm:h-[108px]">
+          <div class="tx-logo-emblem w-[88px] h-[88px]">
             <div class="tx-logo-emblem-inner">
               <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports">
             </div>
           </div>
         </div>
 
-        <!-- Slide Card -->
-        <div id="appBenefitSlideBox" class="glass-card rounded-3xl p-6 space-y-4 border border-[#8B5CF6]/40 relative overflow-hidden">
-          <span class="tx-hud-corner tl" aria-hidden="true"></span>
-          <span class="tx-hud-corner tr" aria-hidden="true"></span>
-          <span class="tx-hud-corner bl" aria-hidden="true"></span>
-          <span class="tx-hud-corner br" aria-hidden="true"></span>
-
+        <div id="appBenefitSlideBox" class="glass-card rounded-3xl p-6 space-y-4 relative overflow-hidden">
+          <div class="tx-kinetic-beam" aria-hidden="true"></div>
           <div id="appBenefitBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/16 border border-[#10B981]/45 font-mono text-[10px] font-bold text-[#10B981] uppercase">
             <i class="fa-solid fa-trophy"></i> 100% Skill-Based Arena
           </div>
-
-          <div id="appBenefitIconWrap" class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[#8B5CF6]/25 to-[#38BDF8]/25 border border-white/20 flex items-center justify-center text-3xl text-[#38BDF8]">
+          <div id="appBenefitIconWrap" class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#8B5CF6]/25 to-[#38BDF8]/25 border border-white/20 flex items-center justify-center text-2xl text-[#38BDF8]">
             <i class="fa-solid fa-trophy"></i>
           </div>
-
-          <div class="space-y-2">
-            <h2 id="appBenefitTitle" class="font-display text-2xl font-extrabold text-white leading-tight">
-              Compete Daily &amp; Win Real Rewards
-            </h2>
-            <p id="appBenefitDesc" class="font-body text-sm text-[#CBD5E1] leading-relaxed">
-              Play verified Free Fire MAX, BGMI, CODM &amp; Valorant tournaments and daily scrims with escrow-protected UPI payouts.
+          <div class="space-y-1.5">
+            <h2 id="appBenefitTitle" class="font-display text-xl font-extrabold text-white leading-tight">Compete Daily &amp; Win Real Rewards</h2>
+            <p id="appBenefitDesc" class="font-body text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+              Play verified Free Fire MAX, BGMI, CODM &amp; Valorant tournaments with escrow-protected UPI payouts.
             </p>
           </div>
-
-          <!-- 3 Compact Benefit Feature Pills -->
-          <div id="appBenefitBullets" class="grid grid-cols-3 gap-2 pt-1 text-left">
-            <div class="p-2.5 rounded-xl glass-inset text-center">
-              <i class="fa-solid fa-key text-[#FBBF24] text-sm mb-1 block"></i>
-              <span class="font-mono text-[9.5px] text-white font-bold block">Room Vault</span>
-            </div>
-            <div class="p-2.5 rounded-xl glass-inset text-center">
-              <i class="fa-solid fa-headset text-[#10B981] text-sm mb-1 block"></i>
-              <span class="font-mono text-[9.5px] text-white font-bold block">HD Voice</span>
-            </div>
-            <div class="p-2.5 rounded-xl glass-inset text-center">
-              <i class="fa-solid fa-clapperboard text-[#FB7185] text-sm mb-1 block"></i>
-              <span class="font-mono text-[9.5px] text-white font-bold block">Earn Reels</span>
-            </div>
-          </div>
+          <div id="appBenefitBullets" class="grid grid-cols-3 gap-2 pt-1 text-left"></div>
         </div>
 
-        <!-- Slide Dots & Next / Skip / Existing Login Controls -->
-        <div class="space-y-4">
-          <div id="appBenefitDots" class="flex items-center justify-center gap-2">
-            <span class="w-7 h-2 rounded-full bg-[#38BDF8] transition-all"></span>
-            <span class="w-2 h-2 rounded-full bg-white/25 transition-all"></span>
-            <span class="w-2 h-2 rounded-full bg-white/25 transition-all"></span>
-          </div>
-
+        <div class="space-y-3">
+          <div id="appBenefitDots" class="flex items-center justify-center gap-2"></div>
           <div class="flex items-center gap-2.5">
-            <button onclick="skipBenefitsToWizard()" type="button"
-              class="liquid-btn min-h-[50px] px-5 rounded-2xl font-display text-xs font-bold uppercase">
-              Skip
-            </button>
-            <button id="btnBenefitNext" onclick="advanceBenefitSlide()" type="button"
-              class="btn-primary flex-1 min-h-[50px] rounded-2xl font-orbitron text-xs sm:text-sm uppercase inline-flex items-center justify-center gap-2">
+            <button onclick="skipBenefitsToWizard()" type="button" class="liquid-btn min-h-[46px] px-5 rounded-2xl font-display text-xs font-bold uppercase">Start Setup</button>
+            <button id="btnBenefitNext" onclick="advanceBenefitSlide()" type="button" class="btn-primary flex-1 min-h-[46px] rounded-2xl font-orbitron text-xs uppercase inline-flex items-center justify-center gap-2">
               <span>Next</span><i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
-
-          <button onclick="closeAppOnboardingStage()" type="button"
-            class="font-mono text-[11px] text-[#94A3B8] hover:text-[#38BDF8] transition-colors">
-            Already have a Tournyx account? <span class="text-white underline font-bold">Sign In</span>
-          </button>
         </div>
       </div>
 
-      <!-- PHASE B: 5-STEP INTERACTIVE ANIMATED SIGN-UP WIZARD -->
-      <div id="appWizardPhase" class="hidden space-y-5">
-        <!-- Step Progress Rail -->
-        <div class="space-y-2">
+      <!-- PHASE B (DEFAULT): GPU-ANIMATED 5-STEP CREATE PLAYER ID WIZARD -->
+      <div id="appWizardPhase" class="space-y-4">
+        <div class="space-y-1.5">
           <div class="flex items-center justify-between font-mono text-[10.5px] text-[#94A3B8]">
             <span id="wizStepCounter" class="text-[#38BDF8] font-bold uppercase">STEP 1 OF 5</span>
             <span id="wizStepPercent" class="text-[#10B981] font-bold" data-no-translate>20%</span>
@@ -1607,8 +1515,7 @@
           </div>
         </div>
 
-        <!-- OAuth Verified Pill (If User Arrived via Google/Discord/Facebook/Apple) -->
-        <div id="wizOAuthPill" class="hidden p-3 rounded-2xl bg-[#10B981]/14 border border-[#10B981]/45 flex items-center justify-between gap-2">
+        <div id="wizOAuthPill" class="hidden p-2.5 rounded-2xl bg-[#10B981]/14 border border-[#10B981]/45 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <i class="fa-solid fa-circle-check text-[#10B981]"></i>
             <span class="font-mono text-[10.5px] text-white truncate" id="wizOAuthEmailText" data-no-translate>Verified OAuth</span>
@@ -1616,42 +1523,41 @@
           <span class="px-2 py-0.5 rounded-full bg-[#10B981]/20 font-mono text-[9px] font-bold text-[#10B981] uppercase">VERIFIED</span>
         </div>
 
-        <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5 border border-white/15 relative overflow-hidden">
-          <span class="tx-hud-corner tl" aria-hidden="true"></span>
-          <span class="tx-hud-corner tr" aria-hidden="true"></span>
+        <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
+          <div class="tx-kinetic-beam" aria-hidden="true"></div>
 
-          <!-- STEP 1: CHOOSE YOUR MAIN GAME -->
+          <!-- STEP 1: CHOOSE MAIN GAME (STAGGERED GPU CARDS) -->
           <div id="wizStep1" class="tx-wiz-step is-active space-y-4">
-            <div class="space-y-1">
-              <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Battleground Selection</span>
-              <h2 class="font-display text-xl font-extrabold text-white">Which game do you dominate?</h2>
-              <p class="font-body text-xs text-[#94A3B8]">We personalize your arena lobbies, scrim rooms, and UID rules around your main game.</p>
+            <div class="tx-stagger-item space-y-1" style="--si:0;">
+              <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Arena Calibration</span>
+              <h2 class="font-display text-xl font-extrabold text-white">Choose your primary esports title</h2>
+              <p class="font-body text-xs text-[#94A3B8]">Personalizes your scrim rooms, leaderboards, and UID verification.</p>
             </div>
 
             <div class="grid grid-cols-2 gap-3" id="wizGameCards">
-              <button type="button" onclick="pickWizardGame('Free Fire MAX', this)" data-wgame="Free Fire MAX"
-                class="wiz-game-card glass-inset hover:border-[#F59E0B] p-4 rounded-2xl text-left space-y-2 transition-all">
+              <button type="button" onclick="pickWizardGame('Free Fire MAX')" data-wgame="Free Fire MAX"
+                class="wiz-game-card tx-stagger-item glass-inset hover:border-[#F59E0B] p-4 rounded-2xl text-left space-y-2" style="--si:1;">
                 <div class="w-10 h-10 rounded-xl bg-[#F59E0B]/18 text-[#FBBF24] flex items-center justify-center text-lg"><i class="fa-solid fa-fire"></i></div>
                 <div class="font-display text-sm font-extrabold text-white" data-no-translate>Free Fire MAX</div>
                 <div class="font-mono text-[10px] text-[#94A3B8]">BR &amp; 4v4 CS Cups</div>
               </button>
 
-              <button type="button" onclick="pickWizardGame('BGMI', this)" data-wgame="BGMI"
-                class="wiz-game-card glass-inset hover:border-[#38BDF8] p-4 rounded-2xl text-left space-y-2 transition-all">
+              <button type="button" onclick="pickWizardGame('BGMI')" data-wgame="BGMI"
+                class="wiz-game-card tx-stagger-item glass-inset hover:border-[#38BDF8] p-4 rounded-2xl text-left space-y-2" style="--si:2;">
                 <div class="w-10 h-10 rounded-xl bg-[#38BDF8]/18 text-[#38BDF8] flex items-center justify-center text-lg"><i class="fa-solid fa-trophy"></i></div>
                 <div class="font-display text-sm font-extrabold text-white" data-no-translate>BGMI</div>
                 <div class="font-mono text-[10px] text-[#94A3B8]">Classic &amp; TDM Scrims</div>
               </button>
 
-              <button type="button" onclick="pickWizardGame('CODM', this)" data-wgame="CODM"
-                class="wiz-game-card glass-inset hover:border-[#10B981] p-4 rounded-2xl text-left space-y-2 transition-all">
+              <button type="button" onclick="pickWizardGame('CODM')" data-wgame="CODM"
+                class="wiz-game-card tx-stagger-item glass-inset hover:border-[#10B981] p-4 rounded-2xl text-left space-y-2" style="--si:3;">
                 <div class="w-10 h-10 rounded-xl bg-[#10B981]/18 text-[#10B981] flex items-center justify-center text-lg"><i class="fa-solid fa-crosshairs"></i></div>
                 <div class="font-display text-sm font-extrabold text-white" data-no-translate>CODM</div>
                 <div class="font-mono text-[10px] text-[#94A3B8]">MP &amp; BR Ranked</div>
               </button>
 
-              <button type="button" onclick="pickWizardGame('Valorant', this)" data-wgame="Valorant"
-                class="wiz-game-card glass-inset hover:border-[#F43F5E] p-4 rounded-2xl text-left space-y-2 transition-all">
+              <button type="button" onclick="pickWizardGame('Valorant')" data-wgame="Valorant"
+                class="wiz-game-card tx-stagger-item glass-inset hover:border-[#F43F5E] p-4 rounded-2xl text-left space-y-2" style="--si:4;">
                 <div class="w-10 h-10 rounded-xl bg-[#F43F5E]/18 text-[#FB7185] flex items-center justify-center text-lg"><i class="fa-solid fa-bolt"></i></div>
                 <div class="font-display text-sm font-extrabold text-white" data-no-translate>Valorant</div>
                 <div class="font-mono text-[10px] text-[#94A3B8]">5v5 Tactical Arena</div>
@@ -1659,21 +1565,21 @@
             </div>
           </div>
 
-          <!-- STEP 2: DISPLAY NAME & UNIQUE IGN (WITH INTERACTIVE PRO TAG SUGGESTIONS) -->
+          <!-- STEP 2: DISPLAY NAME & UNIQUE IGN -->
           <div id="wizStep2" class="tx-wiz-step space-y-4">
-            <div class="space-y-1">
+            <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#38BDF8] uppercase">Player Identity</span>
-              <h2 class="font-display text-xl font-extrabold text-white">What should opponents call you?</h2>
-              <p class="font-body text-xs text-[#94A3B8]">Your In-Game Name (IGN) appears on leaderboards, Room IDs, and Clan rosters.</p>
+              <h2 class="font-display text-xl font-extrabold text-white">Craft your Pro Athlete Tag</h2>
+              <p class="font-body text-xs text-[#94A3B8]">Your IGN appears on leaderboards, Room Vaults, and Clan rosters.</p>
             </div>
 
             <div class="space-y-3">
-              <div>
+              <div class="tx-stagger-item" style="--si:1;">
                 <label class="font-mono text-[10px] text-[#94A3B8] uppercase block mb-1" for="wizName">Full / Display Name *</label>
                 <input type="text" id="wizName" maxlength="40" placeholder="e.g. Arjun Kumar" oninput="generateQuickIgnIdeas(this.value)" class="tx-input">
               </div>
 
-              <div>
+              <div class="tx-stagger-item" style="--si:2;">
                 <div class="flex items-center justify-between mb-1">
                   <label class="font-mono text-[10px] text-[#FBBF24] uppercase" for="wizIgn">In-Game Name (IGN) *</label>
                   <span id="wizIgnAvailHint" class="font-mono text-[10px] text-[#94A3B8]"></span>
@@ -1683,7 +1589,7 @@
                   class="tx-input font-mono">
               </div>
 
-              <div class="space-y-1.5">
+              <div class="tx-stagger-item space-y-1.5" style="--si:3;">
                 <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">Tap a Pro Tag Suggestion</span>
                 <div id="wizIgnSuggestions" class="flex flex-wrap gap-1.5"></div>
               </div>
@@ -1692,14 +1598,14 @@
 
           <!-- STEP 3: GAME UID & GPS AUTO-FILLED STATE + CITY -->
           <div id="wizStep3" class="tx-wiz-step space-y-4">
-            <div class="space-y-1">
+            <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#10B981] uppercase">Game ID &amp; Regional Server</span>
-              <h2 class="font-display text-xl font-extrabold text-white">Link your Game UID &amp; Home Region</h2>
-              <p class="font-body text-xs text-[#94A3B8]">Used for automated AI scoreboard verification and State / District clan rankings.</p>
+              <h2 class="font-display text-xl font-extrabold text-white">Link your Game UID &amp; Region</h2>
+              <p class="font-body text-xs text-[#94A3B8]">Used for automated scoreboard verification and State / District rankings.</p>
             </div>
 
             <div class="space-y-3">
-              <div>
+              <div class="tx-stagger-item" style="--si:1;">
                 <div class="flex items-center justify-between mb-1">
                   <label class="font-mono text-[10px] text-[#38BDF8] uppercase" for="wizUid">Game UID *</label>
                   <span id="wizUidHint" class="font-mono text-[9.5px] text-[#94A3B8]">8–12 digits</span>
@@ -1707,7 +1613,7 @@
                 <input type="text" id="wizUid" maxlength="22" placeholder="Paste your in-game UID" class="tx-input font-mono">
               </div>
 
-              <div class="p-3 rounded-2xl glass-inset border border-[#38BDF8]/30 space-y-2.5">
+              <div class="tx-stagger-item p-3 rounded-2xl glass-inset border border-[#38BDF8]/30 space-y-2.5" style="--si:2;">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-mono text-[10px] font-bold text-[#38BDF8] uppercase">
                     <i class="fa-solid fa-location-dot mr-1"></i>Home State &amp; City
@@ -1732,13 +1638,13 @@
 
           <!-- STEP 4: +91 WHATSAPP OTP SECURITY CHECK -->
           <div id="wizStep4" class="tx-wiz-step space-y-4">
-            <div class="space-y-1">
+            <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Anti-Smurf Shield</span>
               <h2 class="font-display text-xl font-extrabold text-white">Verify your +91 WhatsApp Number</h2>
               <p class="font-body text-xs text-[#94A3B8]">1 number = 1 verified esports athlete. Keeps lobbies fair &amp; hacker-free.</p>
             </div>
 
-            <div class="p-4 rounded-2xl glass-inset border border-white/12 space-y-3">
+            <div class="tx-stagger-item p-4 rounded-2xl glass-inset border border-white/12 space-y-3" style="--si:1;">
               <div class="flex items-center justify-between">
                 <span class="font-mono text-[10px] text-[#10B981] font-bold uppercase"><i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp OTP</span>
                 <span id="wizPhoneStatus" class="font-mono text-[10px] text-[#94A3B8] uppercase">Unverified</span>
@@ -1768,27 +1674,27 @@
             </div>
           </div>
 
-          <!-- STEP 5: ACCOUNT SECURITY (EMAIL + PASSWORD) & DIRECT HOME LAUNCH -->
+          <!-- STEP 5: ACCOUNT SECURITY & DIRECT HOME LAUNCH -->
           <div id="wizStep5" class="tx-wiz-step space-y-4">
-            <div class="space-y-1">
+            <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#10B981] uppercase">Final Lock-In</span>
               <h2 class="font-display text-xl font-extrabold text-white">Secure your Tournyx Account</h2>
-              <p class="font-body text-xs text-[#94A3B8]">Once completed, we deploy you straight into the Tournyx Home Arena.</p>
+              <p class="font-body text-xs text-[#94A3B8]">Once activated, we deploy you straight into the Tournyx Home Arena.</p>
             </div>
 
             <div id="wizEmailPwdFields" class="space-y-3">
-              <div>
+              <div class="tx-stagger-item" style="--si:1;">
                 <label class="font-mono text-[10px] text-[#94A3B8] uppercase block mb-1" for="wizEmail">Email Address *</label>
                 <input type="email" id="wizEmail" placeholder="player@tournyx.in" oninput="onSignupEmailInput(this.value, 'wizEmailHint')" class="tx-input">
                 <div id="wizEmailHint" class="hidden font-mono text-[10px] mt-1 px-1"></div>
               </div>
 
-              <div id="wizPwdGroup" class="space-y-1.5">
+              <div id="wizPwdGroup" class="tx-stagger-item space-y-1.5" style="--si:2;">
                 <label class="font-mono text-[10px] text-[#94A3B8] uppercase block" for="wizPwd">Create Password (6+ chars) *</label>
                 <div class="relative flex items-center">
                   <input type="password" id="wizPwd" placeholder="Create strong password"
-                    oninput="evaluatePasswordStrength(this.value, 'wizPwdBar', 'wizPwdLbl')" class="tx-input pr-10">
-                  <button type="button" onclick="togglePwd('wizPwd', this)" aria-label="Show Password" class="absolute right-3 text-[#94A3B8] hover:text-white">
+                    oninput="evaluatePasswordStrength(this.value, 'wizPwdBar', 'wizPwdLbl')" class="tx-input tx-input-icon-right">
+                  <button type="button" onclick="togglePwd('wizPwd', this)" aria-label="Show Password" class="absolute right-3 text-[#94A3B8] hover:text-white z-10">
                     <i class="fa-solid fa-eye text-xs"></i>
                   </button>
                 </div>
@@ -1801,24 +1707,24 @@
               </div>
             </div>
 
-            <div>
+            <div class="tx-stagger-item" style="--si:3;">
               <label class="font-mono text-[10px] text-[#94A3B8] uppercase block mb-1" for="wizReferral">Referral / Clan Code (Optional)</label>
               <input type="text" id="wizReferral" placeholder="TRNX-XXXX" class="tx-input font-mono uppercase">
             </div>
           </div>
 
           <!-- Wizard Action Footer -->
-          <div class="pt-2 flex items-center gap-2.5">
+          <div class="pt-1 flex items-center gap-2.5">
             <button id="btnWizPrev" onclick="wizardPrevStep()" type="button"
-              class="hidden liquid-btn min-h-[48px] px-5 rounded-2xl font-display text-xs font-bold uppercase">
+              class="hidden liquid-btn min-h-[46px] px-5 rounded-2xl font-display text-xs font-bold uppercase">
               Back
             </button>
             <button id="btnWizNext" onclick="wizardNextStep()" type="button"
-              class="btn-primary flex-1 min-h-[48px] rounded-2xl font-orbitron text-xs sm:text-sm uppercase inline-flex items-center justify-center gap-2">
+              class="btn-primary flex-1 min-h-[46px] rounded-2xl font-orbitron text-xs uppercase inline-flex items-center justify-center gap-2">
               <span>Continue</span><i class="fa-solid fa-arrow-right"></i>
             </button>
             <button id="btnWizFinish" onclick="submitWizardSignup()" type="button"
-              class="hidden btn-emerald flex-1 min-h-[48px] rounded-2xl font-orbitron text-xs sm:text-sm uppercase inline-flex items-center justify-center gap-2">
+              class="hidden btn-emerald flex-1 min-h-[46px] rounded-2xl font-orbitron text-xs uppercase inline-flex items-center justify-center gap-2">
               <i class="fa-solid fa-rocket"></i><span>Complete &amp; Enter Arena</span>
             </button>
           </div>
@@ -1826,24 +1732,21 @@
       </div>
     </div>
   </section>
-
-  <!-- =========================================================
-       9. SMOOTH GAME-FEEL "ENTERING THE ARENA" TRANSITION
-          (Zero Progress Bar • Emblem First -> Staggered Text -> Smooth Fade Out)
-       ========================================================= -->
+<!-- === END PART 2A / PASTE PART 2B DIRECTLY BELOW THIS LINE === -->
+  <!-- 9. SMOOTH GAME-FEEL "ENTERING THE ARENA" TRANSITION (CLEANED — ZERO ORPHANED PROGRESS BAR) -->
   <div id="arenaWarpOverlay" role="status" aria-live="polite" aria-label="Entering the Tournyx Arena">
     <canvas id="arenaWarpCanvas" aria-hidden="true"></canvas>
     <div class="tx-warp-vignette" aria-hidden="true"></div>
 
     <div class="relative z-10 flex flex-col items-center text-center px-6 max-w-md w-full space-y-5">
-      <div class="tx-warp-emblem-in tx-logo-emblem w-[108px] h-[108px] sm:w-[120px] sm:h-[120px]">
+      <div class="tx-warp-emblem-in tx-logo-emblem w-[104px] h-[104px] sm:w-[118px] sm:h-[118px]">
         <div class="tx-logo-emblem-inner">
           <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports">
         </div>
       </div>
 
       <div class="space-y-2">
-        <div id="warpGreeting" class="tx-warp-text-in font-mono text-xs font-bold text-[#10B981] uppercase tracking-[0.26em]" data-no-translate>
+        <div id="warpGreeting" class="tx-warp-text-in font-mono text-xs font-bold text-[#10B981] uppercase tracking-[0.24em]" data-no-translate>
           LOGIN VERIFIED
         </div>
         <h2 class="tx-warp-text-in font-orbitron text-2xl sm:text-3xl font-black text-white tracking-[0.14em] uppercase drop-shadow-[0_0_24px_rgba(56,189,248,0.55)]">
@@ -1856,21 +1759,7 @@
     </div>
   </div>
 
-      <div class="w-full max-w-xs space-y-1.5">
-        <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden border border-white/15">
-          <div id="warpProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#38BDF8] to-[#10B981] transition-all duration-300"></div>
-        </div>
-        <div class="flex justify-between font-mono text-[9.5px] text-[#94A3B8] uppercase" data-no-translate>
-          <span>IN-SOUTH-1</span>
-          <span id="warpPctText" class="text-[#FBBF24] font-bold">0%</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       10. ALL 5 HARDENED MODALS + HIGH-CONTRAST TOAST
-       ========================================================= -->
+  <!-- 10. ALL 5 HARDENED MODALS + HIGH-CONTRAST TOAST -->
 
   <!-- MODAL A: 1-TAP DIRECT-RESUME MANAGE ACCOUNTS MODAL -->
   <div class="modal-overlay" id="accountsModal" role="dialog" aria-modal="true" aria-label="Manage Saved Accounts">
@@ -1901,16 +1790,16 @@
         <button onclick="closeModals()" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
       </div>
       <div class="px-4 pt-3 pb-2 flex-shrink-0">
-        <div class="relative">
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-[#64748B]"></i>
-          <input id="langSearchInput" type="search" oninput="renderLanguageList(this.value)" placeholder="Search Tanglish, Hinglish, Tamil, Hindi..." class="tx-input pl-9 text-xs">
+        <div class="relative flex items-center">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-xs text-[#64748B] pointer-events-none z-10"></i>
+          <input id="langSearchInput" type="search" oninput="renderLanguageList(this.value)" placeholder="Search Tanglish, Hinglish, Tamil, Hindi..." class="tx-input tx-input-icon-left text-xs">
         </div>
       </div>
       <div id="langListArea" class="p-4 pt-2 space-y-3 overflow-y-auto max-h-[54vh]"></div>
     </div>
   </div>
 
-  <!-- MODAL C: UPGRADED HELP & SUPPORT DESK (CREATE + LIVE TRACK TICKET) -->
+  <!-- MODAL C: HELP & SUPPORT DESK (CREATE + LIVE TRACK TICKET) -->
   <div class="modal-overlay" id="helpModal" role="dialog" aria-modal="true" aria-label="Tournyx Player Support Desk">
     <div class="modal-card">
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
@@ -2049,10 +1938,8 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#94A3B8] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 4 / PASTE PART 5 BELOW === -->
-    <!-- =========================================================
-       11. TOURNYX v10.0 AAA ESPORTS AUTH & GPU MOTION ENGINE
-       ========================================================= -->
+
+  <!-- 11. TOURNYX v11.0 ESPORTS AUTH, GPU CREATE-ID MESH & SHELL-SAFE LAUNCH ENGINE -->
   <script>
     (() => {
       "use strict";
@@ -2065,7 +1952,6 @@
       const SAVED_ACCOUNTS_KEY = "tournyx_saved_agents_v9";
       const BOOT_TS = Date.now();
 
-      // Core Runtime State
       let supabaseClient = null;
       let isSupabaseReady = false;
       let oauthCallbackProcessed = false;
@@ -2087,23 +1973,25 @@
       let deferredPwaPrompt = null;
       let lockoutInterval = null;
       let particleRafId = null;
+      let createIdRafId = null;
       let warpRafId = null;
-      let appBannerTimer = null;
       let ignCheckTimer = null;
       let emailCheckTimer = null;
       let inFlight = new Set();
 
-      // Dedicated App Onboarding State
       let isOnboardingOpen = false;
-      let onboardingMode = "benefits";
+      let onboardingMode = "wizard";
       let benefitSlideIdx = 0;
       let wizardStep = 1;
       let wizardSelectedGame = "";
 
       const isDedicatedApp = () => Boolean(window.__TX_IS_DEDICATED_APP);
+      const getTopBridge = () => {
+        try { return window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge || null; } catch (e) { return null; }
+      };
 
       // ============================================================================
-      // 1. DEVICE FINGERPRINT, UTILITIES, 3-TIER GPU ENGINE & TRAILER CONTROLLER
+      // 1. DEVICE FINGERPRINT, GAME ENGINE TELEMETRY, 3-TIER GPU & EMBERS
       // ============================================================================
       function getOrCreateDeviceFp() {
         try {
@@ -2130,14 +2018,31 @@
         return "Tournyx Device";
       }
 
+      function hydrateGameEngineBoostBadge() {
+        const pill = document.getElementById("hdrBoostPill");
+        const txt = document.getElementById("hdrBoostText");
+        if (!pill || !txt) return;
+        try {
+          const ab = getTopBridge();
+          if (ab?.getGameEngineBoostInfo) {
+            const info = JSON.parse(ab.getGameEngineBoostInfo() || "{}");
+            const hz = Number(info.refreshRate) || 60;
+            txt.textContent = hz >= 90 ? `${hz}HZ BOOST` : "GAME ENGINE";
+            pill.classList.remove("hidden");
+            pill.classList.add("inline-flex");
+          }
+        } catch (e) {}
+      }
+
       function doHaptic(style = "light") {
+        if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
         try {
           if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
           if (window.Capacitor?.Plugins?.Haptics?.impact) {
             window.Capacitor.Plugins.Haptics.impact({ style: style === "heavy" ? "HEAVY" : "LIGHT" });
             return;
           }
-          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? [18, 30, 18] : 10);
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? [18, 28, 18] : 9);
         } catch (e) {}
       }
 
@@ -2158,7 +2063,7 @@
         const el = document.getElementById("webTitleSplash");
         if (!el) return;
         el.classList.add("is-done");
-        setTimeout(() => { el.style.display = "none"; }, 560);
+        setTimeout(() => { el.style.display = "none"; }, 480);
         syncTrailerVideoPlayback();
       }
 
@@ -2193,6 +2098,7 @@
         if (lbl) lbl.textContent = tier.toUpperCase();
         syncTrailerVideoPlayback();
         initAmbientEmbers();
+        if (isOnboardingOpen) startCreateIdMeshCanvas();
         if (notify) showToast(`Graphics mode set to ${tier.toUpperCase()}`, true);
       }
 
@@ -2221,9 +2127,9 @@
         const embers = Array.from({ length: count }, (_, i) => ({
           x: Math.random() * w,
           y: Math.random() * h,
-          r: Math.random() * 1.9 + 0.6,
-          vx: (Math.random() - 0.5) * 0.36,
-          vy: -Math.random() * 0.48 - 0.12,
+          r: Math.random() * 1.8 + 0.6,
+          vx: (Math.random() - 0.5) * 0.34,
+          vy: -Math.random() * 0.45 - 0.12,
           c: colors[i % colors.length],
           a: Math.random() * 0.45 + 0.22
         }));
@@ -2234,7 +2140,7 @@
           if (document.documentElement.getAttribute("data-perf-tier") === "lite") {
             canvas.style.display = "none"; particleRafId = null; return;
           }
-          if (ts - lastTs >= minDelta && !document.hidden) {
+          if (ts - lastTs >= minDelta && !document.hidden && !isOnboardingOpen) {
             lastTs = ts;
             if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
               w = canvas.width = window.innerWidth;
@@ -2258,7 +2164,90 @@
         particleRafId = requestAnimationFrame(draw);
       }
 
-      // Subtle Desktop 3D GPU Perspective Tilt on Auth Card (Ultra Tier Only)
+      // GPU-Accelerated Interactive Neon Mesh Canvas for Create ID Studio
+      function stopCreateIdMeshCanvas() {
+        if (createIdRafId) {
+          cancelAnimationFrame(createIdRafId);
+          createIdRafId = null;
+        }
+      }
+
+      function startCreateIdMeshCanvas() {
+        stopCreateIdMeshCanvas();
+        const canvas = document.getElementById("txCreateIdCanvas");
+        if (!canvas) return;
+        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+        if (tier === "lite" || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+          canvas.style.display = "none";
+          return;
+        }
+        canvas.style.display = "block";
+        const ctx = canvas.getContext("2d");
+        let w = (canvas.width = window.innerWidth);
+        let h = (canvas.height = window.innerHeight);
+
+        const nodeCount = tier === "ultra" ? (w < 768 ? 28 : 44) : (w < 768 ? 16 : 24);
+        const palette = ["#8B5CF6", "#38BDF8", "#10B981", "#FBBF24"];
+        const nodes = Array.from({ length: nodeCount }, (_, i) => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.55,
+          vy: (Math.random() - 0.5) * 0.55,
+          r: Math.random() * 2 + 1.1,
+          c: palette[i % palette.length]
+        }));
+
+        let lastTs = 0;
+        const minDelta = tier === "ultra" ? 16 : 30;
+        const linkDistSq = 120 * 120;
+
+        function tick(ts) {
+          if (!isOnboardingOpen || document.documentElement.getAttribute("data-perf-tier") === "lite") {
+            createIdRafId = null;
+            return;
+          }
+          if (ts - lastTs >= minDelta && !document.hidden) {
+            lastTs = ts;
+            if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+              w = canvas.width = window.innerWidth;
+              h = canvas.height = window.innerHeight;
+            }
+            ctx.clearRect(0, 0, w, h);
+
+            for (let i = 0; i < nodes.length; i++) {
+              const a = nodes[i];
+              a.x += a.vx; a.y += a.vy;
+              if (a.x < 0 || a.x > w) a.vx *= -1;
+              if (a.y < 0 || a.y > h) a.vy *= -1;
+
+              for (let j = i + 1; j < nodes.length; j++) {
+                const b = nodes[j];
+                const dx = a.x - b.x;
+                const dy = a.y - b.y;
+                const d2 = dx * dx + dy * dy;
+                if (d2 < linkDistSq) {
+                  ctx.beginPath();
+                  ctx.moveTo(a.x, a.y);
+                  ctx.lineTo(b.x, b.y);
+                  ctx.strokeStyle = "rgba(56, 189, 248, " + ((1 - d2 / linkDistSq) * 0.22).toFixed(3) + ")";
+                  ctx.lineWidth = 1;
+                  ctx.stroke();
+                }
+              }
+
+              ctx.beginPath();
+              ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+              ctx.fillStyle = a.c;
+              ctx.globalAlpha = 0.72;
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+          }
+          createIdRafId = requestAnimationFrame(tick);
+        }
+        createIdRafId = requestAnimationFrame(tick);
+      }
+
       function initDesktopCard3DTilt() {
         const card = document.getElementById("mainAuthCard");
         if (!card || window.matchMedia?.("(pointer: coarse)")?.matches) return;
@@ -2267,7 +2256,7 @@
           const rect = card.getBoundingClientRect();
           const x = (e.clientX - rect.left) / rect.width - 0.5;
           const y = (e.clientY - rect.top) / rect.height - 0.5;
-          card.style.transform = `perspective(1100px) rotateX(${(-y * 4.5).toFixed(2)}deg) rotateY(${(x * 5.2).toFixed(2)}deg)`;
+          card.style.transform = `perspective(1100px) rotateX(${(-y * 4.2).toFixed(2)}deg) rotateY(${(x * 4.8).toFixed(2)}deg)`;
         });
         card.addEventListener("pointerleave", () => {
           card.style.transform = "perspective(1100px) rotateX(0deg) rotateY(0deg)";
@@ -2361,10 +2350,10 @@
         return true;
       }
 
-      function isHumanDwellOk() { return (Date.now() - BOOT_TS) >= 600; }
+      function isHumanDwellOk() { return (Date.now() - BOOT_TS) >= 450; }
 
       // ============================================================================
-      // 2. COMPLETE INDIA DIRECTORY + FUZZY GPS AUTO-FILL (STATE + CITY/DISTRICT!)
+      // 2. INDIA DIRECTORY & FUZZY GPS AUTO-FILL
       // ============================================================================
       const STATE_ABBR_MAP = {
         "ANDHRA PRADESH": "AP", "ARUNACHAL PRADESH": "AR", "ASSAM": "AS", "BIHAR": "BR",
@@ -2526,7 +2515,7 @@
       function requestUserGeolocation(userTriggered = false) {
         if (userTriggered) doHaptic();
         const cityText = document.getElementById("geoCityText");
-        if (cityText) cityText.textContent = "LOCATING...";
+        if (cityText) cityText.textContent = "LOCATING";
 
         if (!navigator.geolocation) {
           isLocationGranted = false;
@@ -2565,12 +2554,12 @@
               userGeoLocation.state = "";
               isLocationGranted = true;
               setCardGeoLock(false);
-              if (cityText) cityText.textContent = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+              if (cityText) cityText.textContent = "INDIA";
             }
           },
           () => {
             isLocationGranted = false;
-            if (cityText) cityText.textContent = "GPS LOCKED";
+            if (cityText) cityText.textContent = "ENABLE GPS";
             setCardGeoLock(true);
             if (userTriggered) showToast("Location permission is required for Regional Fair-Play routing.");
           },
@@ -2588,7 +2577,7 @@
       }
 
       // ============================================================================
-      // 3. REAL-TIME ARENA TELEMETRY & LIVE OPEN TOURNAMENTS (ZERO DEMO CARDS)
+      // 3. REAL-TIME ARENA TELEMETRY & LIVE OPEN LOBBIES
       // ============================================================================
       async function measureRealPing() {
         const pingEl = document.getElementById("live-ping");
@@ -2641,7 +2630,7 @@
               <div class="col-span-2 glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
                 <div>
                   <div class="font-display text-sm font-bold text-white">No Live Lobbies Open Right Now</div>
-                  <p class="font-body text-xs text-[#94A3B8] mt-0.5">Sign in to start a 4v4 clan scrim or receive instant push alerts for upcoming cups.</p>
+                  <p class="font-body text-xs text-[#94A3B8] mt-0.5">Sign in to start a 4v4 clan scrim or get push alerts for upcoming cups.</p>
                 </div>
                 <span class="px-3 py-1 rounded-full bg-white/[0.06] font-mono text-[10px] text-[#38BDF8] font-bold uppercase flex-shrink-0">Standby</span>
               </div>
@@ -2677,8 +2666,7 @@
       }
 
       // ============================================================================
-      // 4. FREE FIRE / BGMI FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY
-      //    & 1-TAP CRYPTOGRAPHIC DEVICE RESUME VAULT
+      // 4. TAP-ANYWHERE LOBBY & 1-TAP RESUME VAULT (SWITCH-ID LOOP FIXED!)
       // ============================================================================
       function loadSavedDeviceAccounts() {
         let list = [];
@@ -2687,10 +2675,9 @@
           if (Array.isArray(raw)) list = raw.filter((a) => a && a.email);
         } catch (e) {}
 
-        // Seamless bridge for existing users already stored in localStorage.tournyx_user
         try {
           const active = JSON.parse(localStorage.getItem("tournyx_user") || "null");
-          if (active && active.email) {
+          if (active && active.email && String(active.email).toLowerCase() !== "guest@tournyx.com") {
             const em = String(active.email).trim().toLowerCase();
             if (!list.some((a) => a.email === em)) {
               list.unshift({
@@ -2701,14 +2688,12 @@
                 city: active.city || "",
                 state: active.state || "",
                 resumeToken: "",
-                legacyActive: true,
                 lastUsed: Date.now()
               });
             }
           }
         } catch (e) {}
 
-        // Also import tournyx_recent_accounts if present
         try {
           const legacy = JSON.parse(localStorage.getItem("tournyx_recent_accounts") || "[]");
           if (Array.isArray(legacy)) {
@@ -2820,12 +2805,6 @@
         await resumeSavedAccountDirectly(primary.email);
       }
 
-      /**
-       * TRUE 1-TAP AUTOMATIC DIRECT LOGIN:
-       * 1) If device holds a cryptographic resumeToken -> verifies via tx_auth_resume_device RPC -> Warp Entry to index.html!
-       * 2) If user has a live Supabase Auth JWT matching this email (e.g. OAuth / legacy session) -> mints token via tx_auth_oauth_sync -> Warp Entry!
-       * 3) Otherwise (pre-v9 password account with no token yet) -> opens password field with 1-line prompt to verify once and lock in 1-Tap forever.
-       */
       async function resumeSavedAccountDirectly(email) {
         doHaptic("heavy");
         if (inFlight.has("resume")) return;
@@ -2845,7 +2824,6 @@
         if (tapLbl) tapLbl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[#38BDF8]"></i> <span>VERIFYING SESSION...</span>`;
 
         try {
-          // Path A: Cryptographic 1-Tap Device Token
           if (acc.resumeToken) {
             const { data: res, error } = await supabaseClient.rpc("tx_auth_resume_device", {
               p_email: cleanEmail,
@@ -2861,7 +2839,6 @@
             }
           }
 
-          // Path B: Active Verified Supabase Auth JWT (OAuth or Supabase Session Upgrade -> Mints 1-Tap Token)
           const { data: sessData } = await supabaseClient.auth.getSession().catch(() => ({ data: null }));
           const jwtEmail = String(sessData?.session?.user?.email || "").trim().toLowerCase();
           if (jwtEmail && jwtEmail === cleanEmail) {
@@ -2879,13 +2856,12 @@
             }
           }
 
-          // Path C: Legacy account needs 1-time password confirmation to mint cryptographic 1-Tap token
           hideTapAnywhereLobby(false);
           switchAuthTab("login");
           const inp = document.getElementById("loginEmail");
           if (inp) inp.value = cleanEmail;
           document.getElementById("loginPwd")?.focus();
-          showToast("Verify your password once to activate 1-Tap Instant Arena Entry.");
+          showToast("Verify your password once to lock in 1-Tap Arena Entry.");
         } catch (err) {
           showToast("Could not connect. Check your network and tap again.");
         } finally {
@@ -3112,7 +3088,7 @@
       }
 
       // ============================================================================
-      // 6. DEDICATED APP PASSING-CLOUDS + BENEFITS SHOWCASE + 5-STEP WIZARD
+      // 6. GPU-ACCELERATED ANIMATED CREATE ID STUDIO (BOTH APP & WEB)
       // ============================================================================
       const BENEFIT_SLIDES = [
         {
@@ -3131,7 +3107,7 @@
           desc: "Talk with zero-lag Opus squad voice that keeps running in the background while you game, plus live 4v4 clan challenges.",
           bullets: [
             { icon: "fa-microphone", color: "#10B981", label: "BG Voice" },
-            { icon: "fa-display", color: "#38BDF8", label: "4K Share" },
+            { icon: "fa-display", color: "#38BDF8", label: "QoS Share" },
             { icon: "fa-ranking-star", color: "#FBBF24", label: "State Ranks" }
           ]
         },
@@ -3147,32 +3123,6 @@
         }
       ];
 
-      function initDedicatedAppPromoBanner() {
-        const banner = document.getElementById("appPromoBanner");
-        if (!banner || !isDedicatedApp()) return;
-        banner.classList.remove("hidden");
-        const slides = [
-          { badge: "LIVE ARENA READY", title: "India's Skill-Based Esports Hub", sub: "Verified Scrims • HD Clan Voice • Instant UPI Payouts" },
-          { badge: "BACKGROUND VOICE", title: "Zero-Lag Squad Comms While Gaming", sub: "Switch to BGMI or FF MAX with active loudspeaker voice" },
-          { badge: "CREATOR VAULT", title: "Upload 1080p Clutches & Unlock Rewards", sub: "Earn TX Points per 1,000 verified views on Clutch Reels" }
-        ];
-        let idx = 0;
-        const paint = () => {
-          const s = slides[idx];
-          document.getElementById("appBannerBadge").innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-ping"></span> ${escapeHtml(s.badge)}`;
-          document.getElementById("appBannerTitle").textContent = s.title;
-          document.getElementById("appBannerSub").textContent = s.sub;
-          document.getElementById("appBannerDots").innerHTML = slides.map((_, i) =>
-            `<span class="h-1.5 rounded-full transition-all ${i === idx ? "w-4 bg-[#38BDF8]" : "w-1.5 bg-white/25"}"></span>`
-          ).join("");
-        };
-        paint();
-        clearInterval(appBannerTimer);
-        appBannerTimer = setInterval(() => {
-          if (!document.hidden && !isOnboardingOpen && !isTapLobbyVisible) { idx = (idx + 1) % slides.length; paint(); }
-        }, 4200);
-      }
-
       function playPassingCloudsTransition(onMidpoint) {
         const curtain = document.getElementById("appCloudCurtain");
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
@@ -3183,23 +3133,18 @@
         curtain.classList.remove("is-active");
         void curtain.offsetWidth;
         curtain.classList.add("is-active");
-        setTimeout(() => onMidpoint?.(), 430);
-        setTimeout(() => curtain.classList.remove("is-active"), 1260);
+        setTimeout(() => onMidpoint?.(), 360);
+        setTimeout(() => curtain.classList.remove("is-active"), 1080);
       }
 
       function handleSignupTrigger() {
         doHaptic();
         if (!verifyLocationUnlocked() || !verifyTermsChecked()) return;
-        if (isDedicatedApp()) {
-          launchAppOnboardingFlow(false);
-        } else {
-          revealCreateIdTab();
-          switchAuthTab("signup");
-          applyGeoAutoFillAllForms(false);
-        }
+        // Opens the GPU-accelerated animated Create ID Studio directly on Step 1!
+        launchAppOnboardingFlow(true);
       }
 
-      function launchAppOnboardingFlow(jumpStraightToWizard = false) {
+      function launchAppOnboardingFlow(jumpStraightToWizard = true) {
         doHaptic();
         playPassingCloudsTransition(() => {
           isOnboardingOpen = true;
@@ -3207,6 +3152,7 @@
           document.getElementById("appOnboardingStage").classList.add("is-open");
           applyGeoAutoFillAllForms(false);
           if (!document.getElementById("wizIgnSuggestions").children.length) generateQuickIgnIdeas(googleAuthenticatedName || "Clutch");
+          startCreateIdMeshCanvas();
 
           if (jumpStraightToWizard) {
             enterWizardPhase(1);
@@ -3215,11 +3161,28 @@
             benefitSlideIdx = 0;
             document.getElementById("appBenefitsPhase").classList.remove("hidden");
             document.getElementById("appWizardPhase").classList.add("hidden");
-            document.getElementById("appOnbSkipBtn").classList.remove("hidden");
-            document.getElementById("appOnbStageLabel").textContent = "TOURNYX BRIEFING";
+            document.getElementById("appOnbStageLabel").textContent = "ARENA PERKS";
+            const tourBtn = document.getElementById("appOnbTourBtn");
+            if (tourBtn) tourBtn.textContent = "Setup";
             renderBenefitSlide();
           }
         });
+      }
+
+      function toggleBenefitsPreview() {
+        doHaptic();
+        if (onboardingMode === "benefits") {
+          enterWizardPhase(wizardStep || 1);
+        } else {
+          onboardingMode = "benefits";
+          benefitSlideIdx = 0;
+          document.getElementById("appWizardPhase").classList.add("hidden");
+          document.getElementById("appBenefitsPhase").classList.remove("hidden");
+          document.getElementById("appOnbStageLabel").textContent = "ARENA PERKS";
+          const tourBtn = document.getElementById("appOnbTourBtn");
+          if (tourBtn) tourBtn.textContent = "Setup";
+          renderBenefitSlide();
+        }
       }
 
       function renderBenefitSlide() {
@@ -3260,8 +3223,9 @@
         onboardingMode = "wizard";
         document.getElementById("appBenefitsPhase").classList.add("hidden");
         document.getElementById("appWizardPhase").classList.remove("hidden");
-        document.getElementById("appOnbSkipBtn").classList.add("hidden");
         document.getElementById("appOnbStageLabel").textContent = "CREATE PLAYER ID";
+        const tourBtn = document.getElementById("appOnbTourBtn");
+        if (tourBtn) tourBtn.textContent = "Perks";
 
         const oauthPill = document.getElementById("wizOAuthPill");
         if (isGoogleSignupMode && googleAuthenticatedEmail) {
@@ -3296,12 +3260,10 @@
       }
 
       function pickWizardGame(gameName) {
-        doHaptic();
+        doHaptic("light");
         wizardSelectedGame = gameName;
         document.querySelectorAll(".wiz-game-card").forEach((c) => {
-          const active = c.dataset.wgame === gameName;
-          c.style.borderColor = active ? "#38BDF8" : "";
-          c.style.boxShadow = active ? "0 0 20px rgba(56, 189, 248, 0.30)" : "";
+          c.classList.toggle("is-picked", c.dataset.wgame === gameName);
         });
         updateGameUidHint(gameName, "wizUid", "wizUidHint");
       }
@@ -3330,29 +3292,27 @@
 
       function closeAppOnboardingStage() {
         isOnboardingOpen = false;
+        stopCreateIdMeshCanvas();
         document.getElementById("appOnboardingStage").classList.remove("is-open");
         document.body.classList.remove("modal-open");
       }
 
       function appOnboardingBack() {
         doHaptic();
-        if (onboardingMode === "wizard") {
-          if (wizardStep > 1) { setWizardStep(wizardStep - 1); return; }
-          if (!isGoogleSignupMode) {
-            onboardingMode = "benefits";
-            document.getElementById("appWizardPhase").classList.add("hidden");
-            document.getElementById("appBenefitsPhase").classList.remove("hidden");
-            document.getElementById("appOnbSkipBtn").classList.remove("hidden");
-            return;
-          }
+        if (onboardingMode === "benefits") {
+          enterWizardPhase(wizardStep || 1);
+          return;
+        }
+        if (wizardStep > 1) {
+          setWizardStep(wizardStep - 1);
+          return;
         }
         closeAppOnboardingStage();
       }
 
       // ============================================================================
-      // 7. ACCELERATED WARP-SPEED "ENTERING THE ARENA" GAMING LAUNCH SEQUENCE
+      // 7. SMOOTH WARP ENTRY & SHELL AUTH HANDOFF (ELIMINATES SWITCH-ID LOGIN LOOP!)
       // ============================================================================
-      // Smooth, Minimal-Speed Game-Feel Cosmic Drift (No Harsh Fast Bullet Lines!)
       function startWarpStarfieldCanvas() {
         const canvas = document.getElementById("arenaWarpCanvas");
         if (!canvas) return;
@@ -3383,15 +3343,13 @@
           ctx.fillStyle = "rgba(4, 5, 10, 0.24)";
           ctx.fillRect(0, 0, w, h);
 
-          // Gentle ambient radar pulse ring behind logo
-          pulseR = (pulseR + 1.15) % Math.max(w, h) * 0.55;
+          pulseR = (pulseR + 1.15) % (Math.max(w, h) * 0.55);
           ctx.beginPath();
           ctx.arc(cx, cy, Math.max(36, pulseR), 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(56, 189, 248, 0.10)";
           ctx.lineWidth = 1.5;
           ctx.stroke();
 
-          // Smooth gentle ease (caps at minimal 7.2 instead of harsh 58!)
           speed = Math.min(7.2, speed + 0.08);
 
           for (const s of stars) {
@@ -3452,8 +3410,13 @@
         delete cleanProfile.password;
         delete cleanProfile.password_hash;
 
-        localStorage.setItem("tournyx_user", JSON.stringify(cleanProfile));
-        localStorage.setItem("tournyx_userData", JSON.stringify(cleanProfile));
+        const serialized = JSON.stringify(cleanProfile);
+        localStorage.setItem("tournyx_user", serialized);
+        localStorage.setItem("tournyx_userData", serialized);
+        try {
+          const cap = window.Capacitor || window.top?.Capacitor;
+          cap?.Plugins?.Preferences?.set?.({ key: "tournyx_user", value: serialized });
+        } catch (e) {}
         syncPushLoginPostAuth(cleanProfile.email);
 
         const overlay = document.getElementById("arenaWarpOverlay");
@@ -3470,30 +3433,38 @@
 
         setTimeout(() => {
           if (lbl) lbl.textContent = "DEPLOYING TO LOBBY...";
-        }, 580);
+        }, 520);
 
-        // Smooth fade-out dissolve BEFORE redirect (canvas keeps gliding until pagehide — never freezes!)
         setTimeout(() => {
           overlay?.classList.add("is-exiting");
-        }, 1020);
+        }, 900);
 
         setTimeout(() => {
-          if (window.parent && window.parent !== window && window.parent.TournyxShell?.navigate) {
-            window.parent.TournyxShell.navigate(targetUrl || REDIRECT_URL);
-          } else {
-            window.location.replace(targetUrl || REDIRECT_URL);
+          const dest = targetUrl || REDIRECT_URL;
+          // Dedicated Shell: cleanly exit Auth Mode, wipe old user keep-alive frames & launch Home
+          if (window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage({ type: "TX_AUTH_SUCCESS", profile: cleanProfile, targetUrl: dest }, window.location.origin);
+              return;
+            } catch (e) {}
+            if (window.parent.TournyxShell?.navigate) {
+              window.parent.TournyxShell.navigate(dest, { force: true });
+              return;
+            }
           }
-        }, 1380);
+          window.location.replace(dest);
+        }, 1220);
       }
+
       // ============================================================================
-      // 8. SERVER-HARDENED LOGIN, SIGNUP, ORGANIZER & 4-PROVIDER OAUTH ENGINE
+      // 8. SERVER-HARDENED LOGIN, SIGNUP, ORGANIZER & 4-PROVIDER OAUTH
       // ============================================================================
       function revealCreateIdTab() {
         isCreateIdTabRevealed = true;
         const signupBtn = document.getElementById("tabBtnSignup");
         const switcher = document.getElementById("authTabSwitcher");
         if (signupBtn) signupBtn.style.display = "block";
-        if (switcher) switcher.className = "p-1 glass-inset rounded-full grid grid-cols-3 gap-1 mb-3.5 relative z-10";
+        if (switcher) switcher.className = "p-1 glass-inset rounded-full grid grid-cols-3 gap-1 mb-2.5 relative z-10";
       }
 
       function switchAuthTab(tab) {
@@ -3516,7 +3487,7 @@
           views[k]?.classList.toggle("block", k === tab);
         });
 
-        const base = "min-h-[40px] px-2 text-center rounded-full font-mono text-[11px] sm:text-xs font-bold tracking-wider uppercase transition-all whitespace-nowrap";
+        const base = "min-h-[38px] px-2 text-center rounded-full font-mono text-[11px] font-bold tracking-wider uppercase transition-all whitespace-nowrap";
         if (btns.login) btns.login.className = `${base} text-[#94A3B8] hover:text-white`;
         if (btns.organizer) btns.organizer.className = `${base} text-[#FBBF24] hover:text-white`;
         if (btns.signup) btns.signup.className = `${base} text-[#10B981] hover:text-white`;
@@ -3554,7 +3525,7 @@
               const lbl = document.getElementById("attemptCounterLabel");
               if (lbl) {
                 lbl.textContent = `ATTEMPTS: ${res.attempts}/4`;
-                lbl.className = res.attempts >= 2 ? "text-[#FB7185] text-[9.5px] font-bold" : "text-[#38BDF8] text-[9.5px]";
+                lbl.className = res.attempts >= 2 ? "text-[#FB7185] text-[9px] font-bold" : "text-[#38BDF8] text-[9px]";
               }
             }
             showToast(res?.error || "Incorrect credentials. Please try again.");
@@ -3656,11 +3627,12 @@
           sessionStorage.setItem("tx_oauth_pending", "1");
           showToast(`Connecting to ${labels[provider] || provider}...`, true);
 
-          if (isDedicatedApp() && (window.TournyxNative?.openOAuthUrl || window.Capacitor?.Plugins?.Browser?.open)) {
+          if (isDedicatedApp() && (window.TournyxNative?.openOAuthUrl || getTopBridge()?.openOAuthUrl || window.Capacitor?.Plugins?.Browser?.open)) {
             extraOpts.skipBrowserRedirect = true;
             const { data, error } = await supabaseClient.auth.signInWithOAuth({ provider, options: extraOpts });
             if (error || !data?.url) throw error || new Error("OAuth URL unavailable");
-            if (window.TournyxNative?.openOAuthUrl) window.TournyxNative.openOAuthUrl(data.url);
+            if (getTopBridge()?.openOAuthUrl) getTopBridge().openOAuthUrl(data.url);
+            else if (window.TournyxNative?.openOAuthUrl) window.TournyxNative.openOAuthUrl(data.url);
             else await window.Capacitor.Plugins.Browser.open({ url: data.url });
             return;
           }
@@ -3669,7 +3641,7 @@
           if (error) throw error;
         } catch (err) {
           sessionStorage.removeItem("tx_oauth_pending");
-          showToast(`${labels[provider] || provider} login was cancelled or is not enabled in Supabase Dashboard yet.`);
+          showToast(`${labels[provider] || provider} login was cancelled or is not enabled yet.`);
         } finally {
           setTimeout(() => inFlight.delete("oauth"), 1200);
         }
@@ -3719,8 +3691,7 @@
 
         hideTapAnywhereLobby(false);
         activateGoogleSignupMode(email, fullName, avatar);
-        if (isDedicatedApp()) launchAppOnboardingFlow(true);
-        else { revealCreateIdTab(); switchAuthTab("signup"); applyGeoAutoFillAllForms(false); }
+        launchAppOnboardingFlow(true);
         showToast("OAuth verified! Complete your esports profile to enter the Arena.", true);
       }
 
@@ -3880,7 +3851,7 @@
       }
 
       // ============================================================================
-      // 10. 24-LANGUAGE DEVICE PICKER & UPGRADED HELP DESK (CREATE + LIVE TRACK)
+      // 10. 24-LANGUAGE PICKER & HELP DESK
       // ============================================================================
       function openLangModal() {
         const inp = document.getElementById("langSearchInput");
@@ -4087,7 +4058,7 @@
       }
 
       // ============================================================================
-      // 11. SUPABASE INIT, FORM BINDING, TOUCH RETICLE & MASTER BOOT SEQUENCE
+      // 11. SUPABASE INIT, LISTENERS & DIRECT LOGIN + SIGN-UP FIRST LAUNCH
       // ============================================================================
       function initSupabaseEngine() {
         const hadOAuthHash = window.location.hash.includes("access_token=") ||
@@ -4164,23 +4135,12 @@
           document.getElementById("capsLockHintLogin")?.classList.toggle("hidden", !caps);
         });
 
-        // Keyboard Enter on Tap-Anywhere Lobby
         document.getElementById("tapToEnterLobby")?.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleTapAnywhereLobby(e); }
         });
 
-        // Crisp 28px Tactical Touch Reticle Burst + Video Autoplay Unlock
-        document.addEventListener("pointerdown", (e) => {
-          syncTrailerVideoPlayback();
-          if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
-          if (e.pointerType === "mouse" && e.button !== 0) return;
-          const tap = document.createElement("div");
-          tap.className = "hud-tap-fx";
-          tap.style.left = `${e.clientX}px`;
-          tap.style.top = `${e.clientY}px`;
-          document.body.appendChild(tap);
-          setTimeout(() => tap.remove(), 310);
-        }, { passive: true });
+        // Unlock trailer playback cleanly on first touch (zero distracting crosshair reticle!)
+        document.addEventListener("pointerdown", () => syncTrailerVideoPlayback(), { passive: true });
 
         document.addEventListener("click", (e) => {
           const ignBtn = e.target.closest("[data-pick-ign]");
@@ -4217,19 +4177,18 @@
           fetchRealTimeArenaTelemetry();
         });
         window.addEventListener("pagehide", () => {
-          clearInterval(appBannerTimer);
           if (particleRafId) cancelAnimationFrame(particleRafId);
+          stopCreateIdMeshCanvas();
           if (warpRafId) cancelAnimationFrame(warpRafId);
         });
       }
 
-      // Expose Every Verified Global Handler
       Object.assign(window, {
         dismissWebSplash, doHaptic, togglePwd, openModal, closeModals, hideToast, cyclePerfTier,
         requestUserGeolocation, handleStateChange, handleCityChange, updateGameUidHint,
         generateQuickIgnIdeas, onIgnAvailabilityInput, onSignupEmailInput, evaluatePasswordStrength,
         showTapAnywhereLobby, hideTapAnywhereLobby, handleTapAnywhereLobby, switchToManualLoginFromLobby, logoutFromTapLobby,
-        switchAuthTab, handleSignupTrigger, launchAppOnboardingFlow, appOnboardingBack, closeAppOnboardingStage,
+        switchAuthTab, handleSignupTrigger, launchAppOnboardingFlow, toggleBenefitsPreview, appOnboardingBack, closeAppOnboardingStage,
         skipBenefitsToWizard, advanceBenefitSlide, pickWizardGame, wizardPrevStep, wizardNextStep, submitWizardSignup,
         launchOAuthProvider, launchGoogleOAuthDirect, launchDiscordOAuthDirect, launchFacebookOAuthDirect, launchAppleOAuthDirect,
         handleGoogleOneTap, disableGoogleSignupMode,
@@ -4241,13 +4200,18 @@
       });
 
       window.addEventListener("DOMContentLoaded", () => {
+        // Tell shell immediately to hide bottom nav & enter full-screen auth mode
+        if (window.parent && window.parent !== window) {
+          try { window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin); } catch (e) {}
+        }
+
         const isOAuthReturn = initSupabaseEngine();
         applyPerfTier(detectHardwarePerfTier(), false);
+        hydrateGameEngineBoostBadge();
         initLocations();
         initPhoneFormatLock();
         bindFormsAndListeners();
         initDesktopCard3DTilt();
-        initDedicatedAppPromoBanner();
         enforceSecurityLockoutUI();
 
         if (window.TournyxI18n?.getLangMeta) {
@@ -4256,9 +4220,7 @@
           if (el && m.code !== "en") el.textContent = m.name;
         }
 
-        // Auto-dismiss AAA Web Title Splash after 1.45s (Already blocked in Dedicated Apps!)
-        if (!isDedicatedApp()) setTimeout(dismissWebSplash, 1450);
-
+        if (!isDedicatedApp()) setTimeout(dismissWebSplash, 1300);
         if (!navigator.onLine) document.getElementById("offlineBanner")?.classList.remove("hidden");
 
         requestUserGeolocation(false);
@@ -4268,6 +4230,7 @@
 
         const params = new URLSearchParams(window.location.search);
         const tabParam = params.get("tab");
+        const isSwitchMode = params.get("switch") === "1" || params.get("mode") === "login";
         const hasSavedAccount = Boolean(getPrimarySavedAccount());
 
         if (!isOAuthReturn) {
@@ -4276,17 +4239,20 @@
             switchAuthTab("organizer");
           } else if (tabParam === "signup") {
             hideTapAnywhereLobby(hasSavedAccount);
-            handleSignupTrigger();
+            launchAppOnboardingFlow(true);
+          } else if (isSwitchMode) {
+            // Came from "Switch ID" -> Show clean manual Login + Return to 1-Tap pill
+            hideTapAnywhereLobby(hasSavedAccount);
+            switchAuthTab("login");
           } else if (hasSavedAccount) {
-            // Returning Agent Detected -> Activate Full-Screen Free Fire / BGMI "TAP ANYWHERE TO ENTER ARENA" Lobby!
             showTapAnywhereLobby();
-          } else if (isDedicatedApp()) {
-            // Brand-New Dedicated App User -> Automatically Launch Animated Passing-Clouds -> Tournyx Benefits Showcase!
-            setTimeout(() => launchAppOnboardingFlow(false), 380);
+          } else {
+            // First-Time App Launch: Show Direct Login + Create Free Player ID Screen (NEVER auto-jumps to signup!)
+            hideTapAnywhereLobby(false);
+            switchAuthTab("login");
           }
         }
 
-        // Google One-Tap (Web Visitors Without Active Tap Lobby)
         if (!isDedicatedApp() && !hasSavedAccount && GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.startsWith("YOUR_")) {
           setTimeout(() => {
             try {
