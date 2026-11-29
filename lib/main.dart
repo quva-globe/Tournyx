@@ -52,10 +52,12 @@ Future<void> main() async {
       ConnectivityEngine.instance.init(),
     ]);
 
-    // Passive OneSignal Push Init (Zero Popup Spam on First Frame)
-    try {
-      OneSignal.initialize(TournyxConfig.oneSignalAppId);
-    } catch (_) {}
+    // Passive OneSignal Push Init (Mobile Only: Android & iOS)
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      try {
+        OneSignal.initialize(TournyxConfig.oneSignalAppId);
+      } catch (_) {}
+    }
 
     // Crash-Safe Release Error Widget
     ErrorWidget.builder = (FlutterErrorDetails details) {
