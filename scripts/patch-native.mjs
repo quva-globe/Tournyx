@@ -1370,13 +1370,15 @@ public class MainActivity extends BridgeActivity {
             imageReader = ImageReader.newInstance(captureWidth, captureHeight, PixelFormat.RGBA_8888, 2);
             imageReader.setOnImageAvailableListener(reader -> {
                 Image image = null;
+                boolean locked = false;
                 try {
                     image = reader.acquireLatestImage();
                     if (image == null) return;
                     long now = System.currentTimeMillis();
                     if (now - lastFrameSentMs < shareFrameIntervalMs) return;
-					if (shareFrameBusy) return;
+                    if (shareFrameBusy) return;
                     shareFrameBusy = true;
+                    locked = true;
                     lastFrameSentMs = now;
 
                     Image.Plane[] planes = image.getPlanes();
