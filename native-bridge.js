@@ -3,7 +3,7 @@
 
   if (window.location.pathname.toLowerCase().endsWith("app-shell.html")) return;
 
-  const APP_VERSION = "10.5.0";
+  const APP_VERSION = "11.0.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -57,6 +57,26 @@
     { id: "settings", label: "Settings", href: "settings.html", icon: "fa-sliders" }
   ];
 
+  const IGNORED_FIXED_IDS = new Set([
+    "tx-desktop-sidebar",
+    "tx-ptr-pill",
+    "tx-update-pill",
+    "tx-offline-pill",
+    "tx-common-loader",
+    "tx-animated-splash",
+    "tx-micro-rail",
+    "tx-secure-pay-bar",
+    "txPageSwitchLine",
+    "txPageSwitchPill",
+    "toast",
+    "customToast",
+    "offlineBanner",
+    "ambientParticlesCanvas",
+    "txParticlesCanvas",
+    "bgVideo",
+    "auroraWebNav"
+  ]);
+
   const topWin = (() => {
     try { return window.top || window; } catch (e) { return window; }
   })();
@@ -93,14 +113,37 @@
 
   // Boot top-level native launches inside persistent app-shell.html
   if (isNative && window.self === window.top && !sessionStorage.getItem("tx_shell_bypass")) {
-    const file = window.location.pathname.split("/").pop() || "index.html";
+    const rawFile = window.location.pathname.split("/").pop() || "index.html";
+    const file = rawFile.includes(".") ? rawFile : `${rawFile}.html`;
     const target = `${file}${window.location.search || ""}${window.location.hash || ""}`;
     window.location.replace(`app-shell.html?page=${encodeURIComponent(target)}`);
     return;
   }
 
+  // Self-Heal: If an iframe accidentally fell back to index.html on clean path "/reels", redirect cleanly to Reels tab
+  if (isInShell && /^\/reels\/?$/i.test(window.location.pathname || "")) {
+    const q = window.location.search || "";
+    shellApi.navigate(`reels.html${q}`, { force: true });
+    window.location.replace("index.html");
+    return;
+  }
+
   document.documentElement.dataset.txPlatform = platform;
   document.documentElement.dataset.txNative = isNative ? "true" : "false";
+
+  function getGameBoostInfo() {
+    try {
+      if (androidBridge?.getGameEngineBoostInfo) {
+        return JSON.parse(androidBridge.getGameEngineBoostInfo() || "{}");
+      }
+    } catch (e) {}
+    return { refreshRate: 60, gameMode: "STANDARD", hardwareAccelerated: true };
+  }
+
+  try {
+    const boost = getGameBoostInfo();
+    if (boost?.refreshRate) document.documentElement.dataset.txRefreshHz = String(boost.refreshRate);
+  } catch (e) {}
 
   function isLowDataMode() {
     return localStorage.getItem("tournyx_low_data") === "1" ||
@@ -133,7 +176,9 @@
   }
 
   function currentPageFile() {
-    return (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+    const seg = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+    if (!seg || seg === "/") return "index.html";
+    return seg.includes(".") ? seg : `${seg}.html`;
   }
 
   function isTrustedOrigin(origin) {
@@ -184,68 +229,16 @@
     };
   }
 
-  // =========================================================================
-  // 2. WEIGHTLESS 2.5px TOP AURORA MICRO-LOADER + TINY CREST PILL
-  // =========================================================================
-  let loaderAutoHideTimer = null;
-
-  function ensureLocalMicroLoader() {
-    if (!document.body || isInShell) return;
-    if (!document.getElementById("tx-micro-rail")) {
-      const rail = document.createElement("div");
-      rail.id = "tx-micro-rail";
-      rail.innerHTML = '<div id="tx-micro-rail-fill"></div>';
-      document.body.appendChild(rail);
-    }
-    if (!document.getElementById("tx-common-loader")) {
-      const pill = document.createElement("div");
-      pill.id = "tx-common-loader";
-      pill.setAttribute("role", "status");
-      pill.innerHTML = `
-        <img class="tx-micro-crest" src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="">
-        <span class="tx-micro-dot" aria-hidden="true"></span>
-        <span id="tx-loader-label" class="tx-burst-label">Syncing</span>
-      `;
-      document.body.appendChild(pill);
-    }
-  }
-
-  const TournyxLoader = {
-    bar() {},
-    show(label = "Syncing") {
-      if (isInShell) {
-        window.parent.postMessage({ type: "TX_LOADER", active: true, label: String(label || "Syncing") }, window.location.origin);
-        return;
-      }
-      ensureLocalMicroLoader();
-      document.getElementById("tx-micro-rail")?.classList.add("is-active");
-      const pill = document.getElementById("tx-common-loader");
-      const lbl = document.getElementById("tx-loader-label");
-      if (lbl) lbl.textContent = String(label || "Syncing");
-      if (pill) pill.classList.add("is-active");
-      clearTimeout(loaderAutoHideTimer);
-      loaderAutoHideTimer = setTimeout(() => this.hide(), 5000);
-    },
-    hide() {
-      if (isInShell) {
-        window.parent.postMessage({ type: "TX_LOADER", active: false }, window.location.origin);
-        return;
-      }
-      clearTimeout(loaderAutoHideTimer);
-      document.getElementById("tx-micro-rail")?.classList.remove("is-active");
-      document.getElementById("tx-common-loader")?.classList.remove("is-active");
-    }
-  };
-
+  // Backward-compatible no-op loader API (Zero Top Line Progress Bar!)
+  const TournyxLoader = { bar() {}, show() {}, hide() {} };
   window.TournyxLoader = TournyxLoader;
 
   // =========================================================================
-  // 3. DESKTOP-ONLY PERSISTENT LEFT SIDEBAR (NEVER MOUNTS ON MOBILE!)
+  // 2. DESKTOP-ONLY PERSISTENT LEFT SIDEBAR (NEVER MOUNTS ON MOBILE!)
   // =========================================================================
   function mountDesktopPersistentSidebar() {
     const page = currentPageFile();
     if (page === "login.html") return;
-    // Never mount on Android/iOS mobile OR narrow viewports OR pages that already ship #desktopSidebar
     if (isMobileNative || window.innerWidth < 1024) return;
     if (document.getElementById("desktopSidebar") || document.getElementById("tx-desktop-sidebar")) return;
 
@@ -315,7 +308,7 @@
   }
 
   // =========================================================================
-  // 4. DIRECT NATIVE ANDROID & iOS GEOLOCATION ENGINE
+  // 3. DIRECT NATIVE ANDROID & iOS GEOLOCATION ENGINE
   // =========================================================================
   const pendingLocationQueue = [];
 
@@ -415,148 +408,7 @@
   }
 
   // =========================================================================
-  // 5. PERSISTENT OFFLINE-FIRST SWR CACHE + ZERO-INTERNET FALLBACK + DATA METER
-  // =========================================================================
-  const SWR_PREFIX = "tx_swr_v10:";
-  const SWR_ONLINE_TTL_MS = 90 * 1000;
-  const SWR_OFFLINE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-  const SWR_MAX_ENTRIES = 32;
-  const SWR_MAX_BYTES = 180000;
-  let sessionDataBytes = 0;
-
-  function swrKeyHash(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return SWR_PREFIX + (h >>> 0).toString(36);
-  }
-
-  function clearSwrCache() {
-    try {
-      [sessionStorage, localStorage].forEach((store) => {
-        const keys = [];
-        for (let i = 0; i < store.length; i++) {
-          const k = store.key(i);
-          if (k && k.startsWith(SWR_PREFIX)) keys.push(k);
-        }
-        keys.forEach((k) => store.removeItem(k));
-      });
-    } catch (e) {}
-  }
-
-  function readSwr(key, allowStaleOffline = false) {
-    try {
-      const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
-      if (!raw) return null;
-      const p = JSON.parse(raw);
-      if (!p || typeof p.body !== "string") return null;
-      const maxAge = allowStaleOffline ? SWR_OFFLINE_TTL_MS : SWR_ONLINE_TTL_MS;
-      if (Date.now() - p.ts > maxAge) return null;
-      return p;
-    } catch (e) { return null; }
-  }
-
-  function writeSwr(key, body, ct) {
-    if (!body || body.length > SWR_MAX_BYTES) return;
-    sessionDataBytes += body.length;
-    const serialized = JSON.stringify({
-      ts: Date.now(),
-      ct: ct || "application/json; charset=utf-8",
-      body
-    });
-    try { sessionStorage.setItem(key, serialized); } catch (e) {}
-    try {
-      const keys = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(SWR_PREFIX)) keys.push(k);
-      }
-      if (keys.length >= SWR_MAX_ENTRIES) localStorage.removeItem(keys[0]);
-      localStorage.setItem(key, serialized);
-    } catch (e) {}
-  }
-
-  function maybeMirrorOfflineVaultMatches(urlStr, bodyText) {
-    if (!/registrations|matches|get_my_matches|get_my_strict_registered_matches|tournaments/i.test(urlStr)) return;
-    try {
-      const parsed = JSON.parse(bodyText);
-      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.alerts) ? parsed.alerts : []);
-      if (!list.length) return;
-      const sample = list[0];
-      if (sample && (sample.room_id !== undefined || sample.slot_number !== undefined || sample.match_id !== undefined)) {
-        localStorage.setItem("tournyx_offline_matches_v10", JSON.stringify(list.slice(0, 25)));
-      }
-    } catch (e) {}
-  }
-
-  if (isNative && typeof window.fetch === "function") {
-    const origFetch = window.fetch.bind(window);
-    window.fetch = function(input, init) {
-      const urlStr = typeof input === "string" ? input : (input?.url || "");
-      const method = String(init?.method || (typeof input !== "string" ? input?.method : "GET") || "GET").toUpperCase();
-
-      if (!urlStr.includes(SUPABASE_HOST) || !urlStr.includes("/rest/v1/")) return origFetch(input, init);
-
-      const isReadGet = method === "GET";
-      const isReadRpc = method === "POST" && /\/rest\/v1\/rpc\/get_[a-z0-9_]+/i.test(urlStr);
-
-      if (!isReadGet && !isReadRpc) {
-        clearSwrCache();
-        return origFetch(input, init);
-      }
-
-      const bodySig = isReadRpc && typeof init?.body === "string" ? init.body : "";
-      const cacheKey = swrKeyHash(`${method}|${urlStr}|${bodySig}`);
-      const forceFresh = sessionStorage.getItem("tx_force_fresh") === "1";
-
-      if (!navigator.onLine) {
-        const offlineHit = readSwr(cacheKey, true);
-        if (offlineHit) {
-          return Promise.resolve(new Response(offlineHit.body, {
-            status: 200,
-            headers: { "Content-Type": offlineHit.ct, "X-Tournyx-Cache": "OFFLINE-HIT" }
-          }));
-        }
-      }
-
-      const refreshInBg = () => origFetch(input, init).then((resp) => {
-        if (resp && resp.ok) {
-          resp.clone().text().then((txt) => {
-            writeSwr(cacheKey, txt, resp.headers.get("content-type"));
-            maybeMirrorOfflineVaultMatches(urlStr, txt);
-          }).catch(() => {});
-        }
-        return resp;
-      }).catch((err) => {
-        const fallback = readSwr(cacheKey, true);
-        if (fallback) {
-          emitShellToast("Weak Connection — Showing Saved Offline Cache", { warn: true, key: "swr_fallback" });
-          return new Response(fallback.body, {
-            status: 200,
-            headers: { "Content-Type": fallback.ct, "X-Tournyx-Cache": "ERROR-FALLBACK" }
-          });
-        }
-        throw err;
-      });
-
-      if (!forceFresh) {
-        const cached = readSwr(cacheKey, isLowDataMode());
-        if (cached) {
-          if (!isLowDataMode()) refreshInBg().catch(() => {});
-          return Promise.resolve(new Response(cached.body, {
-            status: 200,
-            headers: { "Content-Type": cached.ct, "X-Tournyx-Cache": "SWR-HIT" }
-          }));
-        }
-      }
-      return refreshInBg();
-    };
-  }
-
-  // =========================================================================
-  // 6. 1-TAP NATIVE OAUTH (CHROME CUSTOM TABS / ASWebAuth + AUTO FINALIZER)
+  // 4. 1-TAP NATIVE OAUTH (CHROME CUSTOM TABS / ASWebAuth + AUTO FINALIZER)
   // =========================================================================
   function installSupabaseOAuthHook() {
     if (!isNative) return;
@@ -575,7 +427,6 @@
           client.auth.signInWithOAuth = async function(credentials) {
             if (isCapacitor) {
               try {
-                TournyxLoader.show("Sign-In");
                 const opts = Object.assign({}, credentials?.options || {}, {
                   redirectTo: `${OAUTH_CALLBACK_URI}?source=app`,
                   skipBrowserRedirect: true
@@ -584,19 +435,14 @@
                 if (res?.data?.url) {
                   if (platform === "android" && androidBridge?.openOAuthUrl) {
                     androidBridge.openOAuthUrl(res.data.url);
-                    setTimeout(() => TournyxLoader.hide(), 900);
                   } else if (isInShell) {
                     window.parent.postMessage({ type: "TX_OPEN_OAUTH", url: res.data.url }, window.location.origin);
                   } else if (capObj?.Plugins?.Browser?.open) {
-                    await capObj.Plugins.Browser.open({ url: res.data.url, toolbarColor: "#050508" });
-                    setTimeout(() => TournyxLoader.hide(), 900);
+                    await capObj.Plugins.Browser.open({ url: res.data.url, toolbarColor: "#000000" });
                   }
-                } else {
-                  TournyxLoader.hide();
                 }
                 return res;
               } catch (err) {
-                TournyxLoader.hide();
                 return origOAuth(credentials);
               }
             }
@@ -618,17 +464,14 @@
 
           if (urlParams.get("native_oauth") === "1" && !client.auth.__txOAuthFinalized) {
             client.auth.__txOAuthFinalized = true;
-            const persistAndFinish = () => {
+            const persist = () => {
               const tok = localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
               if (tok) capObj?.Plugins?.Preferences?.set?.({ key: SUPABASE_AUTH_STORAGE_KEY, value: tok });
-              TournyxLoader.hide();
             };
             if (pkceCode && typeof client.auth.exchangeCodeForSession === "function") {
-              client.auth.exchangeCodeForSession(pkceCode).then(persistAndFinish).catch(() => TournyxLoader.hide());
+              client.auth.exchangeCodeForSession(pkceCode).then(persist).catch(() => {});
             } else if (accTok && refTok && typeof client.auth.setSession === "function") {
-              client.auth.setSession({ access_token: accTok, refresh_token: refTok }).then(persistAndFinish).catch(() => TournyxLoader.hide());
-            } else {
-              TournyxLoader.hide();
+              client.auth.setSession({ access_token: accTok, refresh_token: refTok }).then(persist).catch(() => {});
             }
           }
         }
@@ -652,7 +495,7 @@
   installSupabaseOAuthHook();
 
   // =========================================================================
-  // 7. ADAPTIVE LOW-LATENCY CLAN VOICE + SCREEN SHARE QoS + AUTO PRIVACY SHIELD
+  // 5. ADAPTIVE LOW-LATENCY CLAN VOICE + SCREEN SHARE QoS + AUTO PRIVACY SHIELD
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
@@ -928,7 +771,7 @@
   installNativeMediaAndVoiceBridge();
 
   // =========================================================================
-  // 8. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" NOTIFICATION ENGINE
+  // 6. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" NOTIFICATION ENGINE
   // =========================================================================
   let welcomeCheckRunning = false;
 
@@ -938,7 +781,6 @@
 
     const wbKey = `tx_welcome_back_ts_${email}`;
     const lastWb = Number(localStorage.getItem(wbKey) || 0);
-    // Fire once per fresh login / 6-hour return window so it never spams between tab clicks
     if (Date.now() - lastWb < 6 * 60 * 60 * 1000) return;
     localStorage.setItem(wbKey, String(Date.now()));
 
@@ -947,9 +789,7 @@
     const title = `Welcome back, ${ign}! ⚡`;
     const body = `Your Tournyx Arena is synced (${pts} PTS). Daily check-in & live cups are ready!`;
 
-    try {
-      androidBridge?.showWelcomeBackNotification?.(title, body);
-    } catch (e) {}
+    try { androidBridge?.showWelcomeBackNotification?.(title, body); } catch (e) {}
 
     emitShellToast(`Welcome back, ${ign}! Your arena & rewards are synced.`, {
       tag: "WELCOME BACK • TOURNYX ESPORTS",
@@ -1000,12 +840,10 @@
       }
 
       if (!isBrandNewUser) {
-        // Existing player logging in -> trigger Welcome Back notification!
         dispatchWelcomeBackNotification(user);
         return;
       }
 
-      // Brand-new signup -> trigger strictly one-time Multi-Channel Welcome Greeting
       localStorage.setItem(`tx_welcome_back_ts_${email}`, String(Date.now()));
       const ign = String(user.ign || user.username || "Athlete").trim() || "Athlete";
       const dossierId = String(user.invite_code || "TRNX-PRO").trim();
@@ -1051,9 +889,7 @@
   }
 
   // =========================================================================
-  // 9. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT (tickets.html & withdraw.html)
-  //    - Enables Android FLAG_SECURE Screenshot/Capture Protection
-  //    - Adds Encrypted Escrow Security Banner + Anti-Double-Tap Payment Lock
+  // 7. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT (tickets.html & withdraw.html)
   // =========================================================================
   function initSecurePaymentEnvironment() {
     const page = currentPageFile();
@@ -1076,7 +912,6 @@
       document.body.prepend(bar);
     }
 
-    // Double-Tap Transaction Lock on Pay / Withdraw Submit Buttons
     document.addEventListener("click", (e) => {
       const btn = e.target?.closest?.("button");
       if (!btn || btn.disabled) return;
@@ -1099,38 +934,257 @@
   }
 
   // =========================================================================
-  // 10. VIDEO OVERLAY SELF-HEAL BRIDGE & BULLETPROOF MODAL-ONLY DOCK CONTROLLER
-  //     - Fixes Audio-Only Invisible Video Overlay Bug
-  //     - Fixes Off-Screen Drawers Permanently Hiding Bottom Navigation
+  // 8. UNIFIED MODAL, EXPLORE TOURNAMENT DETAIL, CLAN DASHBOARD & BACK ENGINE
+  //    - Detects BOTH .active modals AND Tailwind fixed overlays (hidden removed)
+  //    - Auto-hides bottom dock on Explore tournament detail & Clan Dashboard
+  //    - Restores bottom dock IMMEDIATELY when closed or on hardware Back!
   // =========================================================================
-  function initVideoSelfHealAndModalDockController() {
-    if (!isNative) return;
+  function isTrulyOnScreenOverlay(el) {
+    if (!el || el.classList.contains("hidden")) return false;
+    if (el.id && IGNORED_FIXED_IDS.has(el.id)) return false;
+    const tag = el.tagName;
+    if (tag === "HEADER" || tag === "NAV" || tag === "SCRIPT" || tag === "STYLE") return false;
+    const st = window.getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.05 || st.pointerEvents === "none") {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width < 120 || r.height < 120) return false;
+    const onScreenX = r.right > 18 && r.left < window.innerWidth - 18;
+    const onScreenY = r.bottom > 18 && r.top < window.innerHeight - 18;
+    return onScreenX && onScreenY;
+  }
 
-    // A. Video Overlay Self-Heal: Ensures any opened video player is hoisted to body & visible
-    const ensureVideoOverlayVisible = (el) => {
-      if (!el) return;
-      if (el.parentElement !== document.body) {
-        document.body.appendChild(el);
+  function findVisibleFixedOverlays() {
+    const found = [];
+    const seen = new Set();
+
+    // 1. Explicit Active Modals, Sheets, Drawers & Video Players
+    const explicitSelectors = [
+      "#tx-yt-player-overlay.is-active",
+      "#appOnboardingStage.is-open",
+      "#commandDrawer.active",
+      ".command-drawer.active",
+      ".sheet-overlay.active",
+      ".modal.active",
+      ".modal.show",
+      ".modal-overlay.active",
+      ".auth-popup-overlay.active",
+      "#ultimateSystemModal.active",
+      "#theaterPlayerModal.active",
+      "#videoModal.active",
+      "#postVideoModal.active",
+      "#voiceRoomModal.active",
+      "#clanVoiceModal.active",
+      "[data-tx-modal='open']",
+      "[role='dialog'][aria-modal='true']"
+    ];
+
+    for (const sel of explicitSelectors) {
+      document.querySelectorAll(sel).forEach((el) => {
+        if (!seen.has(el) && isTrulyOnScreenOverlay(el)) {
+          seen.add(el);
+          found.push(el);
+        }
+      });
+    }
+
+    // 2. Catch Tailwind `fixed inset-0 z-50` Modals / Explore Tournament Detail Sheets (toggled by removing `.hidden`)
+    const candidateNodes = document.querySelectorAll(
+      'body > div, body > section, body > aside, [id*="Modal"], [id*="modal"], [id*="Sheet"], [id*="sheet"], [id*="Detail"], [id*="detail"], [id*="Drawer"], [id*="drawer"], [id*="Popup"], [id*="popup"]'
+    );
+    for (const el of candidateNodes) {
+      if (seen.has(el) || !isTrulyOnScreenOverlay(el)) continue;
+      const st = window.getComputedStyle(el);
+      if (st.position !== "fixed") continue;
+      const z = parseInt(st.zIndex, 10) || 0;
+      if (z < 35) continue;
+      const r = el.getBoundingClientRect();
+      // Must cover meaningful sheet/modal area (not a tiny floating badge or corner FAB)
+      if (r.width >= Math.min(260, window.innerWidth * 0.65) && r.height >= Math.min(200, window.innerHeight * 0.35)) {
+        seen.add(el);
+        found.push(el);
       }
-      el.style.position = "fixed";
-      el.style.inset = "0";
-      el.style.width = "100vw";
-      el.style.height = "100dvh";
-      el.style.zIndex = "99940";
-      el.style.display = "flex";
-      el.style.opacity = "1";
-      el.style.visibility = "visible";
-      el.style.pointerEvents = "auto";
+    }
+
+    return found;
+  }
+
+  function isInsideClanDashboard() {
+    if (currentPageFile() !== "clans.html") return false;
+    const isVis = (el) => {
+      if (!el || el.classList.contains("hidden")) return false;
+      const st = window.getComputedStyle(el);
+      return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) > 0.05 && el.getBoundingClientRect().height > 20;
     };
 
-    // Pause inline background feed videos when full player opens so audio never clashes
+    const explicitDash = document.querySelector("#clanDashboard, #clanDetailView, #activeClanView, #myClanWorkspace, [data-clan-dashboard]");
+    if (explicitDash && isVis(explicitDash)) return true;
+
+    // Detect visible "← MY CLANS" / "Back to Clans" header button or live Clan Workspace controls
+    const btns = document.querySelectorAll("button, a");
+    for (const b of btns) {
+      if (!isVis(b)) continue;
+      const txt = (b.textContent || "").trim().toLowerCase();
+      if (txt === "my clans" && b.querySelector(".fa-arrow-left, .fa-chevron-left")) return true;
+      if (txt.includes("back to clans") || txt.includes("← my clans")) return true;
+    }
+
+    const mainText = document.querySelector("main")?.textContent || "";
+    return Boolean(mainText.includes("Ready Check") && mainText.includes("Voice Room"));
+  }
+
+  function closeClanDashboardIfOpen() {
+    if (currentPageFile() !== "clans.html") return false;
+    const isVis = (el) => {
+      if (!el || el.classList.contains("hidden")) return false;
+      const st = window.getComputedStyle(el);
+      return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) > 0.05 && el.getBoundingClientRect().height > 8;
+    };
+
+    // 1. Minimize Voice Room first if open
+    const voiceCollapse = document.querySelector("#voiceRoomModal .fa-chevron-down, #clanVoiceModal .fa-chevron-down");
+    const voiceBtn = voiceCollapse?.closest?.("button");
+    if (voiceBtn && isVis(voiceBtn)) { voiceBtn.click(); return true; }
+
+    if (!isInsideClanDashboard()) return false;
+
+    const fnCandidates = ["closeClanDashboard", "backToClans", "showAllClans", "exitClanView", "leaveClanDashboard", "closeClanDetail", "switchToMyClans", "renderAllClans"];
+    for (const fn of fnCandidates) {
+      if (typeof window[fn] === "function") {
+        try { window[fn](); return true; } catch (e) {}
+      }
+    }
+
+    const directBtn = document.querySelector(
+      '#backToClansBtn, [data-action="back-to-clans"], [onclick*="showAllClans"], [onclick*="backToClans"], [onclick*="closeClan"], [onclick*="exitClan"]'
+    );
+    if (directBtn && isVis(directBtn)) { directBtn.click(); return true; }
+
+    const btns = Array.from(document.querySelectorAll("button, a"));
+    for (const btn of btns) {
+      if (!isVis(btn)) continue;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      if (txt === "my clans" || txt === "all clans" || txt === "discover clans" || txt.includes("back to clans") || txt.includes("← my clans")) {
+        btn.click();
+        return true;
+      }
+    }
+
+    window.location.href = "clans.html";
+    return true;
+  }
+
+  window.__txHandleClanBack = closeClanDashboardIfOpen;
+
+  // Global Page Back Handler Called First by app-shell.html Hardware Back Button
+  window.__txHandlePageBack = function() {
+    const page = currentPageFile();
+
+    // 1. Fullscreen Theater Video Player
+    const ytPlayer = document.getElementById("tx-yt-player-overlay");
+    if (ytPlayer?.classList.contains("is-active")) {
+      if (typeof window.TournyxVideoEngine?.close === "function") window.TournyxVideoEngine.close();
+      else ytPlayer.classList.remove("is-active");
+      return true;
+    }
+
+    // 2. Login Create ID Animated Studio
+    const onb = document.getElementById("appOnboardingStage");
+    if (onb?.classList.contains("is-open")) {
+      if (typeof window.appOnboardingBack === "function") window.appOnboardingBack();
+      else onb.classList.remove("is-open");
+      return true;
+    }
+
+    // 3. Slide-Out Command Drawer
+    const drawer = document.getElementById("commandDrawer");
+    if (drawer?.classList.contains("active")) {
+      if (typeof window.toggleCommandDrawer === "function") window.toggleCommandDrawer(false);
+      else drawer.classList.remove("active");
+      return true;
+    }
+
+    // 4. Close Any Visible Modal / Explore Tournament Detail Sheet / Popup
+    const overlays = findVisibleFixedOverlays();
+    if (overlays.length > 0) {
+      const top = overlays[overlays.length - 1];
+
+      if (top.id === "ultimateSystemModal" && typeof window.TournyxEngineAPI?.closeEngineModal === "function") {
+        window.TournyxEngineAPI.closeEngineModal();
+        return true;
+      }
+      if (top.id === "theaterPlayerModal" && typeof window.closeTheaterPlayer === "function") {
+        window.closeTheaterPlayer();
+        return true;
+      }
+      if (top.id && typeof window.closeModal === "function") {
+        try { window.closeModal(top.id); } catch (e) {}
+        if (!isTrulyOnScreenOverlay(top)) return true;
+      }
+      if (typeof window.closeModals === "function") {
+        try { window.closeModals(); } catch (e) {}
+        if (!isTrulyOnScreenOverlay(top)) return true;
+      }
+
+      // Explore-specific tournament detail close functions
+      if (page === "explore.html") {
+        const expFns = ["closeTournamentDetail", "closeTournamentModal", "closeEventModal", "closeDetails", "closeDetailModal", "closeMatchModal", "closeJoinModal"];
+        for (const fn of expFns) {
+          if (typeof window[fn] === "function") {
+            try { window[fn](); } catch (e) {}
+            if (!isTrulyOnScreenOverlay(top)) return true;
+          }
+        }
+      }
+
+      // Click the visible close / back button inside the topmost overlay
+      const closeBtn = top.querySelector(
+        'button[aria-label*="Close" i], button[aria-label*="Back" i], [onclick*="close" i], .fa-xmark, .fa-times, .fa-arrow-left, .fa-chevron-left'
+      )?.closest?.("button, a") || top.querySelector('button[aria-label*="Close" i]');
+      if (closeBtn) {
+        closeBtn.click();
+        return true;
+      }
+
+      // Clean fallback hide
+      top.classList.remove("active", "show", "is-active", "is-open");
+      top.classList.add("hidden");
+      document.body.classList.remove("modal-open");
+      return true;
+    }
+
+    // 5. Explore Inline Detail View (Non-Fixed Split View With Visible Back-to-Explore Button)
+    if (page === "explore.html") {
+      const backBtn = Array.from(document.querySelectorAll("button, a")).find((b) => {
+        const r = b.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return false;
+        const txt = (b.textContent || "").trim().toLowerCase();
+        return txt.includes("back to explore") || txt.includes("all tournaments") || txt === "← back";
+      });
+      if (backBtn) {
+        backBtn.click();
+        return true;
+      }
+    }
+
+    // 6. Clans Page -> Exit Clan Dashboard Back to My Clans List
+    if (page === "clans.html" && closeClanDashboardIfOpen()) {
+      return true;
+    }
+
+    return false;
+  };
+
+  function initOverlayAndDockSync() {
+    if (!isNative) return;
+
+    // Pause background feed videos whenever Theater Video Player plays
     document.addEventListener("play", (e) => {
       const playingEl = e.target;
       if (!playingEl || playingEl.tagName !== "VIDEO") return;
       const ytOverlay = document.getElementById("tx-yt-player-overlay");
       if (ytOverlay && ytOverlay.contains(playingEl)) {
-        ytOverlay.classList.add("is-active");
-        ensureVideoOverlayVisible(ytOverlay);
         document.querySelectorAll("video").forEach((v) => {
           if (v !== playingEl && !v.paused) {
             try { v.pause(); } catch (err) {}
@@ -1144,69 +1198,31 @@
     let lastOverlayHidden = null;
     let scanTimer = null;
 
-    // Strict On-Screen Geometry Check (Off-screen translateX(102%) drawers return FALSE!)
-    const isTrulyOnScreenOverlay = (el) => {
-      if (!el || el.classList.contains("hidden")) return false;
-      const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.05 || st.pointerEvents === "none") {
-        return false;
-      }
-      const r = el.getBoundingClientRect();
-      if (r.width < 60 || r.height < 60) return false;
-      const onScreenX = r.right > 16 && r.left < window.innerWidth - 16;
-      const onScreenY = r.bottom > 16 && r.top < window.innerHeight - 16;
-      return onScreenX && onScreenY;
-    };
-
-    const detectActiveModalOrKeyboard = () => {
-      // 1. Active editable input (virtual keyboard open)
+    const detectShouldHideDock = () => {
+      // 1. Virtual keyboard open on editable input
       const ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.readOnly && !ae.disabled) {
         const t = String(ae.type || "").toLowerCase();
         if (!["checkbox", "radio", "range", "button", "submit"].includes(t)) return true;
       }
 
-      // 2. Explicit active modals, drawers, sheets, video players & voice rooms
-      const activeSelectors = [
-        "#tx-yt-player-overlay.is-active",
-        "#commandDrawer.active",
-        ".command-drawer.active",
-        ".sheet-overlay.active",
-        ".modal.active",
-        ".modal.show",
-        ".auth-popup-overlay.active",
-        "#ultimateSystemModal.active",
-        "#theaterPlayerModal.active",
-        "#videoModal.active",
-        "#postVideoModal.active",
-        "#voiceRoomModal.active",
-        "#clanVoiceModal.active",
-        "[data-tx-modal='open']"
-      ];
+      // 2. Active Clan Dashboard workspace
+      if (isInsideClanDashboard()) return true;
 
-      for (const sel of activeSelectors) {
-        const el = document.querySelector(sel);
-        if (el && isTrulyOnScreenOverlay(el)) {
-          if (el.id === "tx-yt-player-overlay" || el.id === "theaterPlayerModal" || el.id === "videoModal") {
-            ensureVideoOverlayVisible(el);
-          }
-          return true;
-        }
-      }
-
-      return false;
+      // 3. Any visible on-screen Modal, Popup, Drawer, Video Player, or Explore Tournament Detail Sheet
+      return findVisibleFixedOverlays().length > 0;
     };
 
     const scheduleOverlayScan = () => {
       if (scanTimer) return;
       scanTimer = setTimeout(() => {
         scanTimer = null;
-        const hidden = detectActiveModalOrKeyboard();
+        const hidden = detectShouldHideDock();
         if (hidden !== lastOverlayHidden) {
           lastOverlayHidden = hidden;
           window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden }, window.location.origin);
         }
-      }, 60);
+      }, 65);
     };
 
     const obs = new MutationObserver(scheduleOverlayScan);
@@ -1219,61 +1235,71 @@
     document.addEventListener("focusin", scheduleOverlayScan, true);
     document.addEventListener("focusout", () => setTimeout(scheduleOverlayScan, 110), true);
     document.addEventListener("click", () => setTimeout(scheduleOverlayScan, 80), true);
+    window.addEventListener("message", (e) => {
+      if (e?.data?.type === "TX_TAB_ACTIVATED") setTimeout(scheduleOverlayScan, 60);
+    });
     scheduleOverlayScan();
   }
 
   // =========================================================================
-  // 11. FIXED MY CLAN DASHBOARD -> ALL CLANS / MY CLANS BACK HANDLER
+  // 9. HOME REEL TAP & PROFILE SWITCH-ID ROUTING INTERCEPTORS
+  //    - Fixes Home Reload + Vanished Festival Banner When Tapping a Reel!
+  //    - Fixes Switch ID Opening Inside Profile Frame!
   // =========================================================================
-  if (currentPageFile() === "clans.html") {
-    window.__txHandleClanBack = function() {
-      const isVis = (el) => {
-        if (!el || el.classList.contains("hidden")) return false;
-        const st = window.getComputedStyle(el);
-        return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) > 0 && el.getBoundingClientRect().height > 8;
-      };
+  function initNativeRouteInterceptors() {
+    if (!isInShell) return;
 
-      const voiceCollapse = document.querySelector("#voiceRoomModal .fa-chevron-down, #clanVoiceModal .fa-chevron-down");
-      const voiceBtn = voiceCollapse?.closest?.("button");
-      if (voiceBtn && isVis(voiceBtn)) { voiceBtn.click(); return true; }
+    const page = currentPageFile();
 
-      const mainText = (document.querySelector("main")?.textContent || document.body.textContent || "");
-      const insideClanWorkspace = Boolean(
-        (mainText.includes("Ready Check") && mainText.includes("Voice Room")) ||
-        (mainText.includes("RECRUIT") && mainText.includes("MEMBERS")) ||
-        isVis(document.querySelector("#clanDashboard, #clanDetailView, #activeClanView, #myClanWorkspace, [data-clan-dashboard]"))
-      );
-      if (!insideClanWorkspace) return false;
-
-      const fnCandidates = ["closeClanDashboard", "backToClans", "showAllClans", "exitClanView", "leaveClanDashboard", "closeClanDetail", "switchToMyClans", "renderAllClans"];
-      for (const fn of fnCandidates) {
-        if (typeof window[fn] === "function") {
-          try { window[fn](); return true; } catch (e) {}
+    // Fix Home Page Reel Taps (Prevents Raw window.location.href = '/reels?id=...' Reloading Home!)
+    if (page === "index.html") {
+      document.addEventListener("click", (e) => {
+        // 1. Tapping a Portrait Reel inside Arena Feed
+        const portraitBox = e.target?.closest?.(".tx-feed-portrait-box[data-open-post]");
+        if (portraitBox && !e.target.closest("a, button")) {
+          const rid = portraitBox.getAttribute("data-open-post");
+          if (rid) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            shellApi.navigate(`reels.html?id=${encodeURIComponent(rid)}`, { force: true });
+            return;
+          }
         }
-      }
 
-      const directBtn = document.querySelector(
-        '#backToClansBtn, [data-action="back-to-clans"], [onclick*="showAllClans"], [onclick*="backToClans"], [onclick*="closeClan"], [onclick*="exitClan"]'
-      );
-      if (directBtn && isVis(directBtn)) { directBtn.click(); return true; }
+        // 2. Tapping a Suggested Reel Card Title / 5s Gate / Already-Previewing Card
+        const sReelTap = e.target?.closest?.("[data-sreel-tap]");
+        if (sReelTap) {
+          const card = sReelTap.closest(".tx-reel-card-compact");
+          if (card && card.classList.contains("is-previewing")) {
+            const rid = sReelTap.getAttribute("data-sreel-tap");
+            if (rid) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              shellApi.navigate(`reels.html?id=${encodeURIComponent(rid)}`, { force: true });
+              return;
+            }
+          }
+        }
+      }, true);
+    }
 
-      const btns = Array.from(document.querySelectorAll("button, a"));
-      for (const btn of btns) {
-        if (!isVis(btn)) continue;
+    // Fix Profile "Switch ID" / "Switch Account" Button Routing Directly Into Full-Screen Auth Mode
+    if (page === "profile.html") {
+      document.addEventListener("click", (e) => {
+        const btn = e.target?.closest?.("button, a");
+        if (!btn) return;
         const txt = (btn.textContent || "").trim().toLowerCase();
-        if (txt === "my clans" || txt === "all clans" || txt === "discover clans" || txt.includes("back to clans")) {
-          btn.click();
-          return true;
+        if (txt === "switch id" || txt === "switch account") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          shellApi.navigate("login.html?switch=1", { force: true });
         }
-      }
-
-      window.location.href = "clans.html";
-      return true;
-    };
+      }, true);
+    }
   }
 
   // =========================================================================
-  // 12. EDGE-SWIPE TABS, PULL-TO-REFRESH, NATIVE FILE EXPORT & GAME LAUNCHER
+  // 10. EDGE-SWIPE TABS, PULL-TO-REFRESH (SKELETON), SHARE REWRITER & LAUNCHER
   // =========================================================================
   function initEdgeSwipeTabs() {
     if (!isInShell || !isMobileNative) return;
@@ -1294,7 +1320,10 @@
     };
 
     window.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1 || document.body.classList.contains("modal-open")) { eligible = false; return; }
+      if (e.touches.length !== 1 || document.body.classList.contains("modal-open") || findVisibleFixedOverlays().length > 0) {
+        eligible = false;
+        return;
+      }
       if (insideHorizontalScroller(e.target)) { eligible = false; return; }
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
@@ -1377,7 +1406,7 @@
     }
     if (resolved.external) { window.TournyxNative.openExternal(resolved.url); return; }
     if (shellApi) shellApi.navigate(resolved.url);
-    else { doNativeHaptic("light"); TournyxLoader.show("Syncing"); window.location.href = resolved.url; }
+    else { doNativeHaptic("light"); window.location.href = resolved.url; }
   }
 
   function launchGameNative(opts = {}) {
@@ -1433,8 +1462,7 @@
     platform,
     loader: TournyxLoader,
     haptic: doNativeHaptic,
-    clearCache: clearSwrCache,
-    getSessionDataMb: () => Number((sessionDataBytes / (1024 * 1024)).toFixed(2)),
+    getGameBoostInfo,
     getQoSConfig: computeAdaptiveQoSConfig,
     isLowDataMode,
     notifyWelcomeBack: dispatchWelcomeBackNotification,
@@ -1473,7 +1501,7 @@
         return;
       }
       if (isCapacitor && capObj?.Plugins?.Browser?.open) {
-        capObj.Plugins.Browser.open({ url, toolbarColor: "#050508" }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
+        capObj.Plugins.Browser.open({ url, toolbarColor: "#000000" }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
         return;
       }
       if (isTauri && (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__)?.invoke) {
@@ -1590,7 +1618,6 @@
     if (currentPageFile() !== "login.html") return;
     const sweep = () => {
       document.querySelectorAll("div, section").forEach((el) => {
-        if (el.id === "tx-common-loader") return;
         const txt = (el.textContent || "").toUpperCase();
         if (txt.includes("INITIALIZING TOURNYX") || txt.includes("SKIP INTRO")) {
           const st = window.getComputedStyle(el);
@@ -1615,7 +1642,10 @@
 
     let startY = 0, startX = 0, pullDist = 0, tracking = false;
     window.addEventListener("touchstart", (e) => {
-      if (window.scrollY > 1 || document.body.classList.contains("modal-open")) { tracking = false; return; }
+      if (window.scrollY > 1 || document.body.classList.contains("modal-open") || findVisibleFixedOverlays().length > 0) {
+        tracking = false;
+        return;
+      }
       startY = e.touches[0]?.clientY || 0;
       startX = e.touches[0]?.clientX || 0;
       pullDist = 0;
@@ -1644,11 +1674,14 @@
       tracking = false;
       if (pullDist >= 84) {
         doNativeHaptic("heavy");
-        clearSwrCache();
-        sessionStorage.setItem("tx_force_fresh", "1");
-        TournyxLoader.show("Refreshing");
         pill.classList.remove("is-visible");
-        setTimeout(() => window.location.reload(), 120);
+        if (window.TournyxCache?.refreshWithSkeleton) {
+          window.TournyxCache.refreshWithSkeleton();
+        } else {
+          document.body.classList.add("tx-refresh-skeleton");
+          sessionStorage.setItem("tx_force_fresh", "1");
+          setTimeout(() => window.location.reload(), 140);
+        }
       } else {
         pill.classList.remove("is-visible");
         pill.style.transform = "translate3d(-50%, -68px, 0)";
@@ -1689,17 +1722,19 @@
   window.addEventListener("DOMContentLoaded", () => {
     sessionStorage.removeItem("tx_force_fresh");
     const page = currentPageFile();
-    document.body.classList.add("is-native-app", `platform-${platform}`, "tx-page-entering");
+    const pageSlug = page.replace(/\.html$/i, "").replace(/[^a-z0-9_-]/gi, "");
+    document.body.classList.add("is-native-app", `platform-${platform}`, `tx-page-${pageSlug}`, "tx-page-entering");
     if (isMobileNative && page !== "login.html") {
       document.body.classList.add("tx-has-dock");
     }
-    setTimeout(() => document.body.classList.remove("tx-page-entering"), 180);
+    setTimeout(() => document.body.classList.remove("tx-page-entering"), 160);
 
     suppressDuplicateLoginSplash();
     hideWebAppPromoCards();
     mountDesktopPersistentSidebar();
     initSecurePaymentEnvironment();
-    initVideoSelfHealAndModalDockController();
+    initNativeRouteInterceptors();
+    initOverlayAndDockSync();
     initPullToRefresh();
     initEdgeSwipeTabs();
 
@@ -1720,6 +1755,4 @@
     setTimeout(maybeDispatchWelcomeAndWelcomeBack, 1200);
     setTimeout(checkAppUpdateSoft, 3600);
   });
-
-  window.addEventListener("pageshow", () => TournyxLoader.hide());
 })();
