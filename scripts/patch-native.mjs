@@ -619,7 +619,7 @@ public class MainActivity extends BridgeActivity {
     private ImageReader imageReader;
     private HandlerThread captureThread;
     private Handler captureHandler;
-    private volatile long lastFrameSentMs = 0L;
+   private volatile long lastFrameSentMs = 0L;
     private volatile int shareMaxShortSide = 420;
     private volatile long shareFrameIntervalMs = 175L;
     private volatile int shareJpegQuality = 42;
@@ -1405,10 +1405,7 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception ignored) {
                 } finally {
                     if (image != null) image.close();
-					} finally {
-                    if (image != null) image.close();
-                    shareFrameBusy = false;
-                }
+                    if (locked) shareFrameBusy = false;
                 }
             }, captureHandler);
 
@@ -1428,6 +1425,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void stopScreenShareInternal() {
+        shareFrameBusy = false;
         try { if (virtualDisplay != null) virtualDisplay.release(); } catch (Exception ignored) {}
         virtualDisplay = null;
         try { if (imageReader != null) imageReader.close(); } catch (Exception ignored) {}
