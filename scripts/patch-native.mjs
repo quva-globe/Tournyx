@@ -620,9 +620,10 @@ public class MainActivity extends BridgeActivity {
     private HandlerThread captureThread;
     private Handler captureHandler;
     private volatile long lastFrameSentMs = 0L;
-    private volatile int shareMaxShortSide = 480;
-    private volatile long shareFrameIntervalMs = 125L;
-    private volatile int shareJpegQuality = 48;
+    private volatile int shareMaxShortSide = 420;
+    private volatile long shareFrameIntervalMs = 175L;
+    private volatile int shareJpegQuality = 42;
+    private volatile boolean shareFrameBusy = false;
     private int captureWidth = 480;
     private int captureHeight = 854;
 
@@ -1252,9 +1253,9 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setScreenShareProfile(int maxShortSide, int frameIntervalMs, int jpegQuality) {
-            shareMaxShortSide = Math.max(320, Math.min(720, maxShortSide));
-            shareFrameIntervalMs = Math.max(75L, Math.min(350L, frameIntervalMs));
-            shareJpegQuality = Math.max(32, Math.min(70, jpegQuality));
+            shareMaxShortSide = Math.max(320, Math.min(480, maxShortSide));
+            shareFrameIntervalMs = Math.max(160L, Math.min(400L, frameIntervalMs));
+            shareJpegQuality = Math.max(30, Math.min(54, jpegQuality));
         }
 
         @JavascriptInterface
@@ -1334,7 +1335,7 @@ public class MainActivity extends BridgeActivity {
                 Intent svc = new Intent(this, TournyxVoiceService.class);
                 svc.setAction(TournyxVoiceService.ACTION_ENABLE_PROJECTION);
                 ContextCompat.startForegroundService(this, svc);
-                mainHandler.postDelayed(() -> startMediaProjectionCapture(resultCode, data), 220);
+                mainHandler.postDelayed(() -> startMediaProjectionCapture(resultCode, data), 480);
             } else {
                 dispatchJsEvent("tournyx:screen-share-denied", "{}");
             }
@@ -1374,6 +1375,8 @@ public class MainActivity extends BridgeActivity {
                     if (image == null) return;
                     long now = System.currentTimeMillis();
                     if (now - lastFrameSentMs < shareFrameIntervalMs) return;
+					if (shareFrameBusy) return;
+                    shareFrameBusy = true;
                     lastFrameSentMs = now;
 
                     Image.Plane[] planes = image.getPlanes();
@@ -1400,6 +1403,10 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception ignored) {
                 } finally {
                     if (image != null) image.close();
+					} finally {
+                    if (image != null) image.close();
+                    shareFrameBusy = false;
+                }
                 }
             }, captureHandler);
 
