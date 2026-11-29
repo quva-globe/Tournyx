@@ -3,16 +3,19 @@
 
   if (window.location.pathname.toLowerCase().endsWith("app-shell.html")) return;
 
-  const APP_VERSION = "8.0.0";
+  const APP_VERSION = "10.0.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
   const SUPABASE_HOST = "zuatrwfrejnwfnldqqgy.supabase.co";
+  const SUPABASE_URL = `https://${SUPABASE_HOST}`;
+  const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
   const SUPABASE_AUTH_STORAGE_KEY = "sb-zuatrwfrejnwfnldqqgy-auth-token";
 
   const KNOWN_PAGES = new Set([
     "index", "explore", "matches", "reels", "clans", "tournament",
-    "resolve", "tickets", "profile", "login", "giveaway", "offer",
+    "resolve", "tickets", "withdraw", "profile", "login", "giveaway", "offer",
     "refer", "premium", "settings", "notifications", "support",
     "about", "contact", "feedback", "leaderboard", "blogs",
     "discord", "instagram", "youtube", "privacy", "terms", "refund",
@@ -23,11 +26,21 @@
     "tournyx_user",
     SUPABASE_AUTH_STORAGE_KEY,
     "tournyx_perf_tier",
+    "tournyx_low_data",
     "tournyx_theme_config",
     "tournyx_psm",
+    "tournyx_offline_matches_v10",
     "tx_onboard_v6_done",
     "tx_perms_boot_v2"
   ];
+
+  const GAME_PACKAGES = {
+    freefiremax: "com.dts.freefiremax",
+    freefire: "com.dts.freefireth",
+    bgmi: "com.pubg.imobile",
+    codm: "com.activision.callofduty.shooter",
+    clashroyale: "com.supercell.clashroyale"
+  };
 
   const DESKTOP_SIDEBAR_ITEMS = [
     { id: "index", label: "Home Arena", href: "index.html", icon: "fa-house" },
@@ -37,6 +50,7 @@
     { id: "clans", label: "Clans & Voice", href: "clans.html", icon: "fa-shield-halved" },
     { id: "tournament", label: "Host Studio", href: "tournament.html", icon: "fa-satellite-dish" },
     { id: "tickets", label: "Tickets & Wallet", href: "tickets.html", icon: "fa-ticket" },
+    { id: "withdraw", label: "UPI Winnings", href: "withdraw.html", icon: "fa-wallet" },
     { id: "profile", label: "Player Profile", href: "profile.html", icon: "fa-user" },
     { id: "settings", label: "Settings", href: "settings.html", icon: "fa-sliders" }
   ];
@@ -86,6 +100,12 @@
   document.documentElement.dataset.txPlatform = platform;
   document.documentElement.dataset.txNative = isNative ? "true" : "false";
 
+  function isLowDataMode() {
+    return localStorage.getItem("tournyx_low_data") === "1" ||
+      Boolean(navigator.connection?.saveData) ||
+      !navigator.onLine;
+  }
+
   function syncPerfTier(tierOverride) {
     let t = tierOverride || localStorage.getItem("tournyx_perf_tier") ||
       (topWin?.document?.documentElement?.getAttribute("data-perf-tier")) || "";
@@ -123,11 +143,22 @@
   }
 
   function doNativeHaptic(style = "light") {
+    if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
     try {
       const h = capObj?.Plugins?.Haptics;
       if (h?.impact) { h.impact({ style: style === "heavy" ? "HEAVY" : "LIGHT" }); return; }
-      if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 22 : 9);
+      if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 20 : 8);
     } catch (e) {}
+  }
+
+  function emitShellToast(message, opts = {}) {
+    if (isInShell) {
+      window.parent.postMessage({ type: "TX_TOAST", message: String(message || ""), opts }, window.location.origin);
+      return;
+    }
+    if (typeof window.showToast === "function") {
+      window.showToast(String(message || ""), Boolean(opts.error || opts.warn));
+    }
   }
 
   // =========================================================================
@@ -152,45 +183,46 @@
   }
 
   // =========================================================================
-  // 2. UNIFIED 360° INWARD-ABSORBING LOADER (ZERO TOP LOADING LINE)
+  // 2. SLEEK MINUTE MICRO-LOADER (2.5px TOP AURORA + TINY CREST PILL)
   // =========================================================================
   let loaderAutoHideTimer = null;
 
-  function ensureLocalAbsorbLoader() {
+  function ensureLocalMicroLoader() {
     if (!document.body || isInShell) return;
+    if (!document.getElementById("tx-micro-rail")) {
+      const rail = document.createElement("div");
+      rail.id = "tx-micro-rail";
+      rail.innerHTML = '<div id="tx-micro-rail-fill"></div>';
+      document.body.appendChild(rail);
+    }
     if (!document.getElementById("tx-common-loader")) {
-      const ov = document.createElement("div");
-      ov.id = "tx-common-loader";
-      ov.setAttribute("role", "status");
-      const rays = Array.from({ length: 24 }, (_, i) => `<span class="tx-absorb-ray" style="--i:${i}"></span>`).join("");
-      ov.innerHTML = `
-        <div class="tx-absorb-stage">
-          <div class="tx-absorb-core-glow" aria-hidden="true"></div>
-          <div class="tx-absorb-ring" aria-hidden="true"></div>
-          <div class="tx-absorb-ring is-second" aria-hidden="true"></div>
-          <div class="tx-absorb-streams" aria-hidden="true">${rays}</div>
-          <img class="tx-absorb-logo" src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx">
-        </div>
-        <div id="tx-loader-label" class="tx-burst-label">Syncing Arena</div>
+      const pill = document.createElement("div");
+      pill.id = "tx-common-loader";
+      pill.setAttribute("role", "status");
+      pill.innerHTML = `
+        <img class="tx-micro-crest" src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="">
+        <span class="tx-micro-dot" aria-hidden="true"></span>
+        <span id="tx-loader-label" class="tx-burst-label">Syncing</span>
       `;
-      document.body.appendChild(ov);
+      document.body.appendChild(pill);
     }
   }
 
   const TournyxLoader = {
     bar() {},
-    show(label = "Syncing Arena") {
+    show(label = "Syncing") {
       if (isInShell) {
-        window.parent.postMessage({ type: "TX_LOADER", active: true, label: String(label || "Syncing Arena") }, window.location.origin);
+        window.parent.postMessage({ type: "TX_LOADER", active: true, label: String(label || "Syncing") }, window.location.origin);
         return;
       }
-      ensureLocalAbsorbLoader();
-      const ov = document.getElementById("tx-common-loader");
+      ensureLocalMicroLoader();
+      document.getElementById("tx-micro-rail")?.classList.add("is-active");
+      const pill = document.getElementById("tx-common-loader");
       const lbl = document.getElementById("tx-loader-label");
-      if (lbl) lbl.textContent = String(label || "Syncing Arena");
-      if (ov) ov.classList.add("is-active");
+      if (lbl) lbl.textContent = String(label || "Syncing");
+      if (pill) pill.classList.add("is-active");
       clearTimeout(loaderAutoHideTimer);
-      loaderAutoHideTimer = setTimeout(() => this.hide(), 7000);
+      loaderAutoHideTimer = setTimeout(() => this.hide(), 5500);
     },
     hide() {
       if (isInShell) {
@@ -198,6 +230,7 @@
         return;
       }
       clearTimeout(loaderAutoHideTimer);
+      document.getElementById("tx-micro-rail")?.classList.remove("is-active");
       document.getElementById("tx-common-loader")?.classList.remove("is-active");
     }
   };
@@ -214,6 +247,7 @@
 
     const activeId = page.replace(/\.html$/i, "") || "index";
     const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+    const lowDataOn = localStorage.getItem("tournyx_low_data") === "1";
     const kbdShortcut = platform === "macos" || /Mac/i.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
     const aside = document.createElement("aside");
@@ -239,12 +273,19 @@
           </a>
         `).join("")}
       </nav>
-      <div class="tx-sb-footer">
+      <div class="tx-sb-footer" style="display:flex;flex-direction:column;gap:8px;">
         <div class="tx-sb-tier-pill">
           <span><i class="fa-solid fa-gauge-high" style="color:#8B5CF6;margin-right:6px;"></i>Graphics</span>
           <button id="txSbTierCycle" type="button"
             style="background:rgba(139,92,246,0.22);border:1px solid rgba(139,92,246,0.45);color:#E2E8F0;font-size:10px;font-weight:800;text-transform:uppercase;padding:3px 8px;border-radius:8px;cursor:pointer;">
             ${escapeHtml(curTier)}
+          </button>
+        </div>
+        <div class="tx-sb-tier-pill">
+          <span><i class="fa-solid fa-wifi" style="color:#FBBF24;margin-right:6px;"></i>Low Data</span>
+          <button id="txSbLowDataToggle" type="button"
+            style="background:${lowDataOn ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)"};border:1px solid rgba(251,191,36,0.42);color:#FBBF24;font-size:10px;font-weight:800;text-transform:uppercase;padding:3px 8px;border-radius:8px;cursor:pointer;">
+            ${lowDataOn ? "ON" : "OFF"}
           </button>
         </div>
       </div>
@@ -260,6 +301,12 @@
       const next = order[(order.indexOf(now) + 1) % order.length];
       window.TournyxNative?.setPerfTier?.(next);
       e.currentTarget.textContent = next;
+    });
+    aside.querySelector("#txSbLowDataToggle")?.addEventListener("click", (e) => {
+      const next = localStorage.getItem("tournyx_low_data") !== "1";
+      window.TournyxNative?.setLowData?.(next);
+      e.currentTarget.textContent = next ? "ON" : "OFF";
+      e.currentTarget.style.background = next ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)";
     });
   }
 
@@ -290,7 +337,7 @@
     window.addEventListener("tournyx:native-location-error", (e) => {
       const d = e?.detail || {};
       const errObj = { code: Number(d.code) || 1, message: String(d.message || "Location permission required.") };
-      if (typeof window.showToast === "function" && d.message) window.showToast(d.message, true);
+      if (d.message) emitShellToast(d.message, { warn: true, key: "loc_err" });
       while (pendingLocationQueue.length > 0) {
         const item = pendingLocationQueue.shift();
         clearTimeout(item.timer);
@@ -364,12 +411,14 @@
   }
 
   // =========================================================================
-  // 5. TRANSPARENT SUPABASE SWR CACHE (ZERO BLANK SCREENS ON TAB SWITCH)
+  // 5. PERSISTENT OFFLINE-FIRST SWR CACHE + ZERO-INTERNET FALLBACK + DATA METER
   // =========================================================================
-  const SWR_PREFIX = "tx_swr_v8:";
-  const SWR_TTL_MS = 90 * 1000;
-  const SWR_MAX_ENTRIES = 28;
-  const SWR_MAX_BYTES = 160000;
+  const SWR_PREFIX = "tx_swr_v10:";
+  const SWR_ONLINE_TTL_MS = 90 * 1000;
+  const SWR_OFFLINE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // Survives 7 days offline!
+  const SWR_MAX_ENTRIES = 32;
+  const SWR_MAX_BYTES = 180000;
+  let sessionDataBytes = 0;
 
   function swrKeyHash(str) {
     let h = 2166136261;
@@ -382,37 +431,61 @@
 
   function clearSwrCache() {
     try {
-      const keys = [];
-      for (let i = 0; i < sessionStorage.length; i++) {
-        const k = sessionStorage.key(i);
-        if (k && k.startsWith(SWR_PREFIX)) keys.push(k);
-      }
-      keys.forEach((k) => sessionStorage.removeItem(k));
+      [sessionStorage, localStorage].forEach((store) => {
+        const keys = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (k && k.startsWith(SWR_PREFIX)) keys.push(k);
+        }
+        keys.forEach((k) => store.removeItem(k));
+      });
     } catch (e) {}
   }
 
-  function readSwr(key) {
+  function readSwr(key, allowStaleOffline = false) {
     try {
-      const raw = sessionStorage.getItem(key);
+      const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
       if (!raw) return null;
       const p = JSON.parse(raw);
       if (!p || typeof p.body !== "string") return null;
-      if (Date.now() - p.ts > SWR_TTL_MS) { sessionStorage.removeItem(key); return null; }
+      const maxAge = allowStaleOffline ? SWR_OFFLINE_TTL_MS : SWR_ONLINE_TTL_MS;
+      if (Date.now() - p.ts > maxAge) return null;
       return p;
     } catch (e) { return null; }
   }
 
   function writeSwr(key, body, ct) {
     if (!body || body.length > SWR_MAX_BYTES) return;
+    sessionDataBytes += body.length;
+    const serialized = JSON.stringify({
+      ts: Date.now(),
+      ct: ct || "application/json; charset=utf-8",
+      body
+    });
+    try {
+      sessionStorage.setItem(key, serialized);
+    } catch (e) {}
     try {
       const keys = [];
-      for (let i = 0; i < sessionStorage.length; i++) {
-        const k = sessionStorage.key(i);
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
         if (k && k.startsWith(SWR_PREFIX)) keys.push(k);
       }
-      if (keys.length >= SWR_MAX_ENTRIES) sessionStorage.removeItem(keys[0]);
-      sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), ct: ct || "application/json; charset=utf-8", body }));
-    } catch (e) { clearSwrCache(); }
+      if (keys.length >= SWR_MAX_ENTRIES) localStorage.removeItem(keys[0]);
+      localStorage.setItem(key, serialized);
+    } catch (e) {}
+  }
+
+  function maybeMirrorOfflineVaultMatches(urlStr, bodyText) {
+    if (!/registrations|matches|get_my_matches|tournaments/i.test(urlStr)) return;
+    try {
+      const parsed = JSON.parse(bodyText);
+      if (!Array.isArray(parsed) || parsed.length === 0) return;
+      const sample = parsed[0];
+      if (sample && (sample.room_id !== undefined || sample.slot_number !== undefined || sample.match_id !== undefined)) {
+        localStorage.setItem("tournyx_offline_matches_v10", JSON.stringify(parsed.slice(0, 25)));
+      }
+    } catch (e) {}
   }
 
   if (isNative && typeof window.fetch === "function") {
@@ -435,17 +508,41 @@
       const cacheKey = swrKeyHash(`${method}|${urlStr}|${bodySig}`);
       const forceFresh = sessionStorage.getItem("tx_force_fresh") === "1";
 
+      // Instant Zero-Data Offline Fallback
+      if (!navigator.onLine) {
+        const offlineHit = readSwr(cacheKey, true);
+        if (offlineHit) {
+          return Promise.resolve(new Response(offlineHit.body, {
+            status: 200,
+            headers: { "Content-Type": offlineHit.ct, "X-Tournyx-Cache": "OFFLINE-HIT" }
+          }));
+        }
+      }
+
       const refreshInBg = () => origFetch(input, init).then((resp) => {
         if (resp && resp.ok) {
-          resp.clone().text().then((txt) => writeSwr(cacheKey, txt, resp.headers.get("content-type"))).catch(() => {});
+          resp.clone().text().then((txt) => {
+            writeSwr(cacheKey, txt, resp.headers.get("content-type"));
+            maybeMirrorOfflineVaultMatches(urlStr, txt);
+          }).catch(() => {});
         }
         return resp;
+      }).catch((err) => {
+        const fallback = readSwr(cacheKey, true);
+        if (fallback) {
+          emitShellToast("Weak Connection — Showing Saved Offline Cache", { warn: true, key: "swr_fallback" });
+          return new Response(fallback.body, {
+            status: 200,
+            headers: { "Content-Type": fallback.ct, "X-Tournyx-Cache": "ERROR-FALLBACK" }
+          });
+        }
+        throw err;
       });
 
       if (!forceFresh) {
-        const cached = readSwr(cacheKey);
+        const cached = readSwr(cacheKey, isLowDataMode());
         if (cached) {
-          refreshInBg().catch(() => {});
+          if (!isLowDataMode()) refreshInBg().catch(() => {});
           return Promise.resolve(new Response(cached.body, {
             status: 200,
             headers: { "Content-Type": cached.ct, "X-Tournyx-Cache": "SWR-HIT" }
@@ -476,7 +573,7 @@
           client.auth.signInWithOAuth = async function(credentials) {
             if (isCapacitor) {
               try {
-                TournyxLoader.show("Opening Account Picker");
+                TournyxLoader.show("Sign-In");
                 const opts = Object.assign({}, credentials?.options || {}, {
                   redirectTo: `${OAUTH_CALLBACK_URI}?source=app`,
                   skipBrowserRedirect: true
@@ -511,7 +608,6 @@
             return origOAuth(credentials);
           };
 
-          // Finalize PKCE ?code= OR #access_token= handoff when returning from Chrome Custom Tabs
           const urlParams = new URLSearchParams(window.location.search);
           const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
           const pkceCode = urlParams.get("code");
@@ -554,7 +650,7 @@
   installSupabaseOAuthHook();
 
   // =========================================================================
-  // 7. TRUE TWO-WAY CLAN VOICE SYNC & ANDROID SCREEN SHARING (clans.html ONLY)
+  // 7. ADAPTIVE LOW-LATENCY CLAN VOICE + SCREEN SHARE QoS + AUTO PRIVACY SHIELD
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
@@ -564,14 +660,52 @@
   let screenCanvas = null;
   let screenCtx = null;
   let screenStream = null;
+  let isScreenSharingNow = false;
+
+  function computeAdaptiveQoSConfig() {
+    const conn = navigator.connection || {};
+    const eff = String(conn.effectiveType || "4g").toLowerCase();
+    const low = isLowDataMode() || eff === "2g" || eff === "slow-2g";
+    const isWifi = conn.type === "wifi" || conn.type === "ethernet";
+
+    // Low-latency audio prioritized; video capped so Free Fire MAX / BGMI ping never spikes
+    const profile = low
+      ? { maxShortSide: 360, frameIntervalMs: 220, jpegQuality: 38, maxBitrateKbps: 280, maxFps: 8 }
+      : (isWifi
+        ? { maxShortSide: 540, frameIntervalMs: 95, jpegQuality: 54, maxBitrateKbps: 1050, maxFps: 15 }
+        : { maxShortSide: 440, frameIntervalMs: 135, jpegQuality: 46, maxBitrateKbps: 550, maxFps: 11 });
+
+    return {
+      dscp: true,
+      audio: {
+        priority: "high",
+        codec: "opus",
+        maxBitrateKbps: low ? 20 : 32,
+        dtx: true,
+        fec: true,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      },
+      screenShare: profile
+    };
+  }
+
+  function applyAutoPrivacyShield(active) {
+    isScreenSharingNow = Boolean(active);
+    if (isScreenSharingNow) {
+      document.documentElement.classList.add("privacy-shield-on");
+    } else if (localStorage.getItem("tournyx_profile_privacy") !== "true") {
+      document.documentElement.classList.remove("privacy-shield-on");
+    }
+    if (shellApi) shellApi.setVoiceState({ sharing: isScreenSharingNow });
+  }
 
   function detectActiveRoomName() {
     try {
       const explicit = document.querySelector("[data-room-title], #voiceRoomTitle, #activeRoomTitle, .voice-room-title");
       const t1 = explicit?.textContent?.trim();
       if (t1 && t1.length >= 2) return t1.slice(0, 42);
-
-      // Detect active voice channel label (e.g., "Scrim Comms #1") inside Clan Voice modal or header
       const headings = document.querySelectorAll("#voiceRoomModal h2, #voiceRoomModal h3, #clanVoiceModal h2, #clanVoiceModal h3, .voice-room-header span");
       for (const h of headings) {
         const txt = (h.textContent || "").trim();
@@ -615,7 +749,8 @@
       active: isActive,
       roomName: detectActiveRoomName(),
       muted: isMuted,
-      speaker: localSpeakerOn
+      speaker: localSpeakerOn,
+      sharing: isScreenSharingNow
     };
 
     if (shellApi) shellApi.setVoiceState(payload);
@@ -635,9 +770,10 @@
     voiceHangupCooldownUntil = Date.now() + 5000;
     liveMicTracks.forEach((t) => { try { t.stop(); } catch (err) {} });
     liveMicTracks.clear();
+    applyAutoPrivacyShield(false);
     try { androidBridge?.stopScreenShare?.(); } catch (err) {}
     try { androidBridge?.stopVoiceService?.(); } catch (err) {}
-    if (shellApi) shellApi.setVoiceState({ active: false, muted: false });
+    if (shellApi) shellApi.setVoiceState({ active: false, muted: false, sharing: false });
   }
 
   function installNativeMediaAndVoiceBridge() {
@@ -648,7 +784,14 @@
       navigator.mediaDevices.__txGumWrapped = true;
 
       navigator.mediaDevices.getUserMedia = async function(constraints) {
-        const stream = await origGum(constraints);
+        // Inject clean voice echo/noise suppression defaults without breaking caller constraints
+        let finalConstraints = constraints;
+        if (constraints && constraints.audio === true) {
+          finalConstraints = Object.assign({}, constraints, {
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        }
+        const stream = await origGum(finalConstraints);
         if (constraints?.audio && stream && Date.now() >= voiceHangupCooldownUntil) {
           stream.getAudioTracks().forEach((track) => {
             liveMicTracks.add(track);
@@ -663,26 +806,35 @@
       };
     }
 
-    // Android MediaProjection Screen Sharing Polyfill
+    // Android Adaptive MediaProjection Screen Share (Never Spikes In-Game Ping!)
     if (platform === "android" && androidBridge?.requestScreenShare) {
       navigator.mediaDevices.getDisplayMedia = function() {
         return new Promise((resolve, reject) => {
+          if (!navigator.onLine) {
+            emitShellToast("Cannot start Screen Share while offline.", { error: true, key: "share_off" });
+            reject(new DOMException("Offline", "NetworkError"));
+            return;
+          }
           if (screenSharePending) {
             reject(new DOMException("Screen share already in progress", "AbortError"));
             return;
           }
-          screenSharePending = { resolve, reject };
+          const qos = computeAdaptiveQoSConfig().screenShare;
+          try {
+            androidBridge.setScreenShareProfile?.(qos.maxShortSide, qos.frameIntervalMs, qos.jpegQuality);
+          } catch (e) {}
+          screenSharePending = { resolve, reject, qos };
           androidBridge.requestScreenShare();
         });
       };
 
       window.addEventListener("tournyx:screen-share-ready", (e) => {
         if (!screenSharePending) return;
-        const { resolve, reject } = screenSharePending;
+        const { resolve, reject, qos } = screenSharePending;
         screenSharePending = null;
         try {
-          const w = Number(e?.detail?.width) || 540;
-          const h = Number(e?.detail?.height) || 960;
+          const w = Number(e?.detail?.width) || qos.maxShortSide;
+          const h = Number(e?.detail?.height) || Math.round(w * 1.77);
           screenCanvas = document.createElement("canvas");
           screenCanvas.width = w;
           screenCanvas.height = h;
@@ -690,11 +842,15 @@
           screenCtx.fillStyle = "#050508";
           screenCtx.fillRect(0, 0, w, h);
 
-          screenStream = screenCanvas.captureStream(12);
+          screenStream = screenCanvas.captureStream(qos.maxFps || 12);
+          applyAutoPrivacyShield(true);
+          emitShellToast(`Screen Share Live (${qos.maxBitrateKbps} kbps cap) • Privacy Shield ON`, { key: "share_live" });
+
           screenStream.getVideoTracks().forEach((vt) => {
             const origStop = vt.stop.bind(vt);
             vt.stop = function() {
               origStop();
+              applyAutoPrivacyShield(false);
               try { androidBridge.stopScreenShare(); } catch (err) {}
               screenStream = null; screenCanvas = null; screenCtx = null;
             };
@@ -707,6 +863,7 @@
         if (!screenSharePending) return;
         const { reject } = screenSharePending;
         screenSharePending = null;
+        applyAutoPrivacyShield(false);
         reject(new DOMException("Screen sharing permission denied", "NotAllowedError"));
       });
 
@@ -721,7 +878,6 @@
     }
 
     if (currentPageFile() === "clans.html") {
-      // Push In-App Mute / Speaker / Leave Clicks Live to Android Notification & Floating Pill
       document.addEventListener("click", (e) => {
         if (applyingNativeVoiceSync) return;
         const btn = e.target?.closest?.("button");
@@ -738,7 +894,6 @@
         }
       }, true);
 
-      // Receive Notification Shade / Floating Pill Actions -> Update clans.html UI & Audio in Lockstep
       window.addEventListener("message", (e) => {
         if (!isTrustedOrigin(e.origin)) return;
         const msg = e?.data;
@@ -750,10 +905,7 @@
             const wantMuted = Boolean(msg.state?.muted);
             const currentlyMuted = readInPageMuteState();
             const muteBtn = findVoiceControlButton("mute");
-            if (muteBtn && currentlyMuted !== wantMuted) {
-              muteBtn.click();
-            }
-            // Enforce track state even if page handler differs
+            if (muteBtn && currentlyMuted !== wantMuted) muteBtn.click();
             liveMicTracks.forEach((t) => { if (t.readyState === "live") t.enabled = !wantMuted; });
           } else if (msg.action === "speaker") {
             const wantSpeaker = Boolean(msg.state?.speaker);
@@ -777,15 +929,88 @@
   installNativeMediaAndVoiceBridge();
 
   // =========================================================================
-  // 8. YOUTUBE + INSTAGRAM HYBRID DOCK CONTROLLER (EXPLICIT OVERLAYS ONLY!)
-  //    - Fixes Bug Where Home Background Wrapper Hid Bottom Dock Permanently
-  //    - Scroll Down -> Dock Smoothly Hides; Scroll Up -> Dock Returns Immediately
+  // 8. IDEMPOTENT ONE-TIME NEW-USER WELCOME GREETING (IN-APP + PUSH + EMAIL + WA)
+  // =========================================================================
+  let welcomeCheckRunning = false;
+
+  async function maybeDispatchOneTimeWelcome() {
+    if (!isNative || !navigator.onLine || welcomeCheckRunning) return;
+    if (currentPageFile() === "login.html") return;
+
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
+    const email = String(user?.email || "").trim().toLowerCase();
+    if (!email || email === "guest@tournyx.com") return;
+
+    const localFlag = `tx_welcome_done_${email}`;
+    if (localStorage.getItem(localFlag) === "1") return;
+
+    welcomeCheckRunning = true;
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/tx_check_and_mark_welcome`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ p_email: email, p_force_check_only: false })
+      });
+
+      localStorage.setItem(localFlag, "1");
+      if (!rpcRes.ok) return;
+      const rpcData = await rpcRes.json().catch(() => ({}));
+      if (rpcData?.should_send !== true) return;
+
+      const ign = String(user.ign || user.username || "Athlete").trim() || "Athlete";
+      const dossierId = String(user.invite_code || "TRNX-PRO").trim();
+      const phone10 = String(user.phone || "").replace(/\D/g, "").slice(-10);
+
+      let emailSent = false;
+      let whatsappSent = false;
+      try {
+        const fnRes = await fetch(`${SUPABASE_URL}/functions/v1/tournyx-welcome-dispatcher`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ email, player_ign: ign, dossier_id: dossierId, phone: phone10 })
+        });
+        if (fnRes.ok) {
+          const fnBody = await fnRes.json().catch(() => ({}));
+          emailSent = Boolean(fnBody?.emailSent);
+          whatsappSent = Boolean(fnBody?.whatsappSent);
+        }
+      } catch (e) {}
+
+      try {
+        androidBridge?.showWelcomeNotification?.(
+          `Welcome to Tournyx Esports, ${ign}!`,
+          `Your Athlete Dossier (${dossierId}) is live. Tap to join your first ₹0 Daily Scrim.`
+        );
+      } catch (e) {}
+
+      if (isInShell) {
+        window.parent.postMessage({
+          type: "TX_SHOW_WELCOME",
+          info: { ign, dossierId, emailSent, whatsappSent }
+        }, window.location.origin);
+      }
+    } catch (e) {
+    } finally {
+      welcomeCheckRunning = false;
+    }
+  }
+
+  // =========================================================================
+  // 9. YOUTUBE + INSTAGRAM HYBRID DOCK CONTROLLER (EXPLICIT OVERLAYS ONLY!)
   // =========================================================================
   function initHybridDockAndScrollController() {
     if (!isInShell || !isMobileNative) return;
     const page = currentPageFile();
 
-    // A. Explicit-Only Interactive Overlay & Keyboard Observer (Zero False Positives on Home!)
     let lastOverlayHidden = null;
     let scanTimer = null;
 
@@ -798,14 +1023,11 @@
     };
 
     const detectExplicitOverlay = () => {
-      // 1. Mobile keyboard open on editable input
       const ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.readOnly && !ae.disabled) {
         const t = String(ae.type || "").toLowerCase();
         if (!["checkbox", "radio", "range", "button", "submit"].includes(t)) return true;
       }
-
-      // 2. Explicit modal-open class or known active drawers/modals/players/voice rooms
       if (document.body.classList.contains("modal-open")) return true;
 
       const explicitSelectors = [
@@ -821,8 +1043,6 @@
         if (el && isVisibleEl(el)) return true;
       }
 
-      // 3. Catch custom video / voice / modal overlays explicitly named modal/drawer/sheet/player/voice
-      //    (NEVER scans generic fixed background divs!)
       const namedOverlays = document.querySelectorAll(
         '[id*="Modal"], [id*="modal"], [id*="Drawer"], [id*="drawer"], [id*="VoiceRoom"], [id*="Player"]'
       );
@@ -830,9 +1050,7 @@
         if (el.id === "tx-common-loader" || el.id === "tx-animated-splash") continue;
         if (!isVisibleEl(el)) continue;
         const st = window.getComputedStyle(el);
-        if (st.position === "fixed" && (parseInt(st.zIndex, 10) || 0) >= 40) {
-          return true;
-        }
+        if (st.position === "fixed" && (parseInt(st.zIndex, 10) || 0) >= 40) return true;
       }
       return false;
     };
@@ -861,7 +1079,6 @@
     document.addEventListener("click", () => setTimeout(scheduleOverlayScan, 80), true);
     scheduleOverlayScan();
 
-    // B. YouTube-Style Smooth Scroll-Down Hide / Scroll-Up Reveal
     if (page !== "reels.html" && page !== "login.html") {
       let lastY = window.scrollY;
       let scrollHidden = false;
@@ -893,7 +1110,7 @@
   }
 
   // =========================================================================
-  // 9. FIXED MY CLAN DASHBOARD -> ALL CLANS / MY CLANS BACK HANDLER
+  // 10. FIXED MY CLAN DASHBOARD -> ALL CLANS / MY CLANS BACK HANDLER
   // =========================================================================
   if (currentPageFile() === "clans.html") {
     window.__txHandleClanBack = function() {
@@ -903,25 +1120,18 @@
         return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) > 0 && el.getBoundingClientRect().height > 8;
       };
 
-      // 1. If a Clan Voice Room modal is expanded, collapse/minimize it first
       const voiceCollapse = document.querySelector("#voiceRoomModal .fa-chevron-down, #clanVoiceModal .fa-chevron-down");
       const voiceBtn = voiceCollapse?.closest?.("button");
-      if (voiceBtn && isVis(voiceBtn)) {
-        voiceBtn.click();
-        return true;
-      }
+      if (voiceBtn && isVis(voiceBtn)) { voiceBtn.click(); return true; }
 
-      // 2. Detect if user is currently inside an individual Clan Dashboard (e.g., "avengers" with Voice Room / Ready Check / RECRUIT)
       const mainText = (document.querySelector("main")?.textContent || document.body.textContent || "");
       const insideClanWorkspace = Boolean(
         (mainText.includes("Ready Check") && mainText.includes("Voice Room")) ||
         (mainText.includes("RECRUIT") && mainText.includes("MEMBERS")) ||
         isVis(document.querySelector("#clanDashboard, #clanDetailView, #activeClanView, #myClanWorkspace, [data-clan-dashboard]"))
       );
-
       if (!insideClanWorkspace) return false;
 
-      // 3. Try explicit Clan Dashboard exit functions if defined on clans.html
       const fnCandidates = ["closeClanDashboard", "backToClans", "showAllClans", "exitClanView", "leaveClanDashboard", "closeClanDetail", "switchToMyClans", "renderAllClans"];
       for (const fn of fnCandidates) {
         if (typeof window[fn] === "function") {
@@ -929,38 +1139,28 @@
         }
       }
 
-      // 4. Click explicit back or "My Clans" / "All Clans" directory tab inside clans.html
       const directBtn = document.querySelector(
         '#backToClansBtn, [data-action="back-to-clans"], [onclick*="showAllClans"], [onclick*="backToClans"], [onclick*="closeClan"], [onclick*="exitClan"]'
       );
-      if (directBtn && isVis(directBtn)) {
-        directBtn.click();
-        return true;
-      }
+      if (directBtn && isVis(directBtn)) { directBtn.click(); return true; }
 
       const btns = Array.from(document.querySelectorAll("button, a"));
       for (const btn of btns) {
         if (!isVis(btn)) continue;
         const txt = (btn.textContent || "").trim().toLowerCase();
-        if (
-          txt === "my clans" ||
-          txt === "all clans" ||
-          txt === "discover clans" ||
-          txt.includes("back to clans")
-        ) {
+        if (txt === "my clans" || txt === "all clans" || txt === "discover clans" || txt.includes("back to clans")) {
           btn.click();
           return true;
         }
       }
 
-      // 5. Bulletproof Fallback: Reload clans.html base list cleanly so user NEVER jumps straight to Home
       window.location.href = "clans.html";
       return true;
     };
   }
 
   // =========================================================================
-  // 10. EDGE-SWIPE TABS, PULL-TO-REFRESH, SHARE REWRITER & CMD+K
+  // 11. EDGE-SWIPE TABS, PULL-TO-REFRESH, NATIVE FILE EXPORT & GAME LAUNCHER
   // =========================================================================
   function initEdgeSwipeTabs() {
     if (!isInShell || !isMobileNative) return;
@@ -1064,7 +1264,50 @@
     }
     if (resolved.external) { window.TournyxNative.openExternal(resolved.url); return; }
     if (shellApi) shellApi.navigate(resolved.url);
-    else { doNativeHaptic("light"); TournyxLoader.show("Loading Arena"); window.location.href = resolved.url; }
+    else { doNativeHaptic("light"); TournyxLoader.show("Syncing"); window.location.href = resolved.url; }
+  }
+
+  function launchGameNative(opts = {}) {
+    const game = String(opts.game || "Free Fire MAX");
+    const roomId = String(opts.roomId || opts.room_id || "").trim();
+    const roomPass = String(opts.roomPass || opts.room_pass || "").trim();
+    const slotLabel = String(opts.slotLabel || "").trim();
+    const ffEdition = String(opts.ffEdition || "max").toLowerCase();
+
+    doNativeHaptic("heavy");
+    if (roomId) {
+      try { navigator.clipboard?.writeText?.(roomId); } catch (e) {}
+    }
+    if (roomPass && androidBridge?.pinRoomPassword) {
+      try { androidBridge.pinRoomPassword(game, roomId, roomPass, slotLabel); } catch (e) {}
+    }
+
+    const g = game.toLowerCase();
+    let pkgKey = "freefiremax";
+    let scheme = "freefiremax://";
+    if (g.includes("bgmi") || g.includes("pubg")) { pkgKey = "bgmi"; scheme = "pubg://"; }
+    else if (g.includes("cod")) { pkgKey = "codm"; scheme = "cod://"; }
+    else if (g.includes("clash")) { pkgKey = "clashroyale"; scheme = "clashroyale://"; }
+    else if (g.includes("free fire") || g.includes("ff")) {
+      pkgKey = ffEdition === "std" ? "freefire" : "freefiremax";
+      scheme = ffEdition === "std" ? "freefireth://" : "freefiremax://";
+    }
+
+    if (platform === "android" && androidBridge?.launchGamePackage) {
+      let launched = Boolean(androidBridge.launchGamePackage(GAME_PACKAGES[pkgKey]));
+      if (!launched && (pkgKey === "freefiremax" || pkgKey === "freefire")) {
+        const alt = pkgKey === "freefiremax" ? GAME_PACKAGES.freefire : GAME_PACKAGES.freefiremax;
+        launched = Boolean(androidBridge.launchGamePackage(alt));
+      }
+      if (launched) {
+        emitShellToast(`Launching ${game} • Room ID copied & Pass pinned 60s`);
+        return true;
+      }
+    }
+
+    try { window.location.href = scheme; } catch (e) {}
+    emitShellToast(`Room ID (${roomId}) copied! Open ${game} (Pass pinned in status bar).`);
+    return false;
   }
 
   window.TournyxNative = {
@@ -1078,11 +1321,36 @@
     loader: TournyxLoader,
     haptic: doNativeHaptic,
     clearCache: clearSwrCache,
+    getSessionDataMb: () => Number((sessionDataBytes / (1024 * 1024)).toFixed(2)),
+    getQoSConfig: computeAdaptiveQoSConfig,
+    isLowDataMode,
+    setLowData(enabled) {
+      const val = enabled ? "1" : "0";
+      localStorage.setItem("tournyx_low_data", val);
+      emitShellToast(enabled ? "Low-Data Saver ON — Stream & media capped" : "Low-Data Saver OFF — Full HD arena", { warn: Boolean(enabled), key: "low_data_t" });
+    },
     setPerfTier(tier) {
       if (!["ultra", "balanced", "lite"].includes(tier)) return;
       localStorage.setItem("tournyx_perf_tier", tier);
       syncPerfTier(tier);
       shellApi?.setPerfTier?.(tier);
+    },
+    syncMatches(matches) {
+      if (Array.isArray(matches)) {
+        try { localStorage.setItem("tournyx_offline_matches_v10", JSON.stringify(matches.slice(0, 25))); } catch (e) {}
+      }
+    },
+    launchGame: launchGameNative,
+    openOfflineVault() {
+      if (isInShell) window.parent.postMessage({ type: "TX_OPEN_VAULT" }, window.location.origin);
+    },
+    saveFile(filename, dataUrlOrBase64, mimeType) {
+      if (platform === "android" && androidBridge?.saveBase64File) {
+        const ok = androidBridge.saveBase64File(filename || "Tournyx_File.png", dataUrlOrBase64 || "", mimeType || "application/octet-stream");
+        emitShellToast(ok ? `Saved ${filename} to Downloads/Tournyx` : "Could not save file.", { error: !ok });
+        return ok;
+      }
+      return false;
     },
     openExternal(url) {
       if (!url || !/^https?:\/\//i.test(url)) return;
@@ -1172,12 +1440,21 @@
     return;
   }
 
-  // Native Link & window.open Interception
+  // Native Link, UPI/Game Scheme & Data-URL PDF/PNG Download Interception
   document.addEventListener("click", (e) => {
     const anchor = e.target?.closest?.("a[href]");
     if (!anchor || e.defaultPrevented) return;
     const rawHref = anchor.getAttribute("href") || "";
-    if (/^(intent:|freefiremax:|freefireth:|pubg:|cod:|riotclient:|whatsapp:)/i.test(rawHref)) return;
+
+    // Native Downloads/Tournyx export for exported Resume PDFs, E-Certs & Entry Pass PNGs
+    if (anchor.hasAttribute("download") && rawHref.startsWith("data:") && platform === "android" && androidBridge?.saveBase64File) {
+      e.preventDefault();
+      const mimeMatch = rawHref.match(/^data:([^;]+);/i);
+      window.TournyxNative.saveFile(anchor.getAttribute("download") || "Tournyx_Document.png", rawHref, mimeMatch?.[1] || "image/png");
+      return;
+    }
+
+    if (/^(intent:|upi:|tez:|phonepe:|paytmmp:|bhim:|freefiremax:|freefireth:|pubg:|cod:|riotclient:|whatsapp:)/i.test(rawHref)) return;
     const resolved = resolveLocalNativeHref(rawHref);
     if (!resolved) return;
     e.preventDefault();
@@ -1256,7 +1533,7 @@
         doNativeHaptic("heavy");
         clearSwrCache();
         sessionStorage.setItem("tx_force_fresh", "1");
-        TournyxLoader.show("Refreshing Arena");
+        TournyxLoader.show("Refreshing");
         pill.classList.remove("is-visible");
         setTimeout(() => window.location.reload(), 120);
       } else {
@@ -1268,7 +1545,7 @@
   }
 
   async function checkAppUpdateSoft() {
-    if (sessionStorage.getItem("tx_update_checked") === "1") return;
+    if (sessionStorage.getItem("tx_update_checked") === "1" || !navigator.onLine) return;
     sessionStorage.setItem("tx_update_checked", "1");
     try {
       const res = await fetch(VERSION_CHECK_URL, { cache: "no-store" });
@@ -1303,7 +1580,7 @@
     if (isMobileNative && page !== "login.html" && page !== "reels.html") {
       document.body.classList.add("tx-has-dock");
     }
-    setTimeout(() => document.body.classList.remove("tx-page-entering"), 200);
+    setTimeout(() => document.body.classList.remove("tx-page-entering"), 180);
 
     suppressDuplicateLoginSplash();
     hideWebAppPromoCards();
@@ -1326,7 +1603,8 @@
       });
     }
 
-    setTimeout(checkAppUpdateSoft, 3500);
+    setTimeout(maybeDispatchOneTimeWelcome, 1400);
+    setTimeout(checkAppUpdateSoft, 3600);
   });
 
   window.addEventListener("pageshow", () => TournyxLoader.hide());
