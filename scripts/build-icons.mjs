@@ -59,10 +59,11 @@ async function resolveMasterLogo() {
 }
 
 /**
- * Edge-safe 512x512 transparent silhouette extractor.
- * - Preserves alpha untouched if source already has >6% real transparency.
- * - Otherwise strips ONLY the outer solid/near-black backdrop connected to the 4 corners,
- *   protecting dark-purple dragon mane pixels from being nibbled.
+ * Clean 512x512 frameless crest extractor:
+ * 1. Preserves alpha if source already has clean transparency.
+ * 2. Strips border-connected dark obsidian & dark-purple halo backdrop.
+ * 3. Runs 4-connected component filtering to erase detached floating purple arc islands
+ *    above/below the crest while keeping 100% of the metallic Dragon + TX silhouette intact.
  */
 async function prepareTransparentMaster(sourcePath, outPath) {
   const { data, info } = await sharp(sourcePath)
@@ -81,12 +82,11 @@ async function prepareTransparentMaster(sourcePath, outPath) {
     if (px[i * 4 + 3] < 20) transparentCount++;
   }
 
-  let cutoutBuf;
-  if (transparentCount / total > 0.06) {
-    cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
-  } else {
-    const corners = [
-      [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]
+  if (transparentCount / total <= 0.08) {
+    const anchors = [
+      [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3],
+      [Math.floor(w / 2), 2], [Math.floor(w / 2), h - 3],
+      [2, Math.floor(h / 2)], [w - 3, Math.floor(h / 2)]
     ].map(([ax, ay]) => {
       const o = (ay * w + ax) * 4;
       return [px[o], px[o + 1], px[o + 2]];
@@ -98,7 +98,7 @@ async function prepareTransparentMaster(sourcePath, outPath) {
     let head = 0;
     let tail = 0;
 
-    const isOuterBackdrop = (idx) => {
+    const isBackdropPixel = (idx) => {
       const o = idx * 4;
       const r = px[o], g = px[o + 1], b = px[o + 2], a = px[o + 3];
       if (a < 24) return true;
@@ -106,25 +106,23 @@ async function prepareTransparentMaster(sourcePath, outPath) {
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
 
-      // Protect saturated purple/violet/cyan logo pixels from ever being removed
-      if (sat > 38 && luma > 22) return false;
-
-      // Pure/near-black backdrop
-      if (luma < 20 && sat < 26) return true;
-
-      // Tight Euclidean match against outer 4 corners (dist <= 40)
-      for (let k = 0; k < corners.length; k++) {
-        const dr = r - corners[k][0];
-        const dg = g - corners[k][1];
-        const db = b - corners[k][2];
-        if ((dr * dr + dg * dg + db * db) <= 1600) return true;
+      // Anchor color match (dist <= 56)
+      for (let k = 0; k < anchors.length; k++) {
+        const dr = r - anchors[k][0];
+        const dg = g - anchors[k][1];
+        const db = b - anchors[k][2];
+        if ((dr * dr + dg * dg + db * db) <= 3136) return true;
       }
+
+      // Dark neutral or dark purple outer halo connected to border
+      if (luma < 36 && sat < 44) return true;
+      if (luma < 66 && g < 44 && b >= r - 10 && b > g + 8) return true;
       return false;
     };
 
     const seed = (x, y) => {
       const idx = y * w + x;
-      if (!visited[idx] && isOuterBackdrop(idx)) {
+      if (!visited[idx] && isBackdropPixel(idx)) {
         visited[idx] = 1;
         queue[tail++] = idx;
       }
@@ -140,35 +138,93 @@ async function prepareTransparentMaster(sourcePath, outPath) {
 
       const x = idx % w;
       const y = (idx - x) / w;
-      if (x > 0 && !visited[idx - 1] && isOuterBackdrop(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
-      if (x < w - 1 && !visited[idx + 1] && isOuterBackdrop(idx + 1)) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
-      if (y > 0 && !visited[idx - w] && isOuterBackdrop(idx - w)) { visited[idx - w] = 1; queue[tail++] = idx - w; }
-      if (y < h - 1 && !visited[idx + w] && isOuterBackdrop(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+      if (x > 0 && !visited[idx - 1] && isBackdropPixel(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+      if (x < w - 1 && !visited[idx + 1] && isBackdropPixel(idx + 1)) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+      if (y > 0 && !visited[idx - w] && isBackdropPixel(idx - w)) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+      if (y < h - 1 && !visited[idx + w] && isBackdropPixel(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
     }
 
-    // Gentle 1-pass anti-aliased edge smoothing strictly on dark fringe pixels
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const idx = y * w + x;
-        if (removed[idx]) continue;
-        if (removed[idx - 1] || removed[idx + 1] || removed[idx - w] || removed[idx + w]) {
-          const o = idx * 4;
-          const r = px[o], g = px[o + 1], b = px[o + 2];
-          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-          const sat = Math.max(r, g, b) - Math.min(r, g, b);
-          if (luma < 42 && sat < 30) {
-            px[o + 3] = Math.round(px[o + 3] * Math.max(0.35, luma / 42));
-          }
-        }
+    // Connected-component island cleanup: remove detached dark-purple arc artifacts above/below logo
+    const labels = new Int32Array(total);
+    const compSizes = [0];
+    const compLumaSum = [0];
+    const compGreenSum = [0];
+    const compQueue = new Int32Array(total);
+    let nextLabel = 1;
+    let largestSize = 0;
+
+    for (let i = 0; i < total; i++) {
+      if (px[i * 4 + 3] < 24 || labels[i] !== 0) continue;
+      const lbl = nextLabel++;
+      let qh = 0, qt = 0;
+      labels[i] = lbl;
+      compQueue[qt++] = i;
+      let count = 0;
+      let lSum = 0;
+      let gSum = 0;
+
+      while (qh < qt) {
+        const cur = compQueue[qh++];
+        const o = cur * 4;
+        count++;
+        lSum += 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+        gSum += px[o + 1];
+
+        const cx = cur % w;
+        const cy = (cur - cx) / w;
+        if (cx > 0 && labels[cur - 1] === 0 && px[(cur - 1) * 4 + 3] >= 24) { labels[cur - 1] = lbl; compQueue[qt++] = cur - 1; }
+        if (cx < w - 1 && labels[cur + 1] === 0 && px[(cur + 1) * 4 + 3] >= 24) { labels[cur + 1] = lbl; compQueue[qt++] = cur + 1; }
+        if (cy > 0 && labels[cur - w] === 0 && px[(cur - w) * 4 + 3] >= 24) { labels[cur - w] = lbl; compQueue[qt++] = cur - w; }
+        if (cy < h - 1 && labels[cur + w] === 0 && px[(cur + w) * 4 + 3] >= 24) { labels[cur + w] = lbl; compQueue[qt++] = cur + w; }
+      }
+
+      compSizes[lbl] = count;
+      compLumaSum[lbl] = lSum;
+      compGreenSum[lbl] = gSum;
+      if (count > largestSize) largestSize = count;
+    }
+
+    const dropComp = new Uint8Array(nextLabel);
+    for (let lbl = 1; lbl < nextLabel; lbl++) {
+      const sz = compSizes[lbl];
+      const avgLuma = compLumaSum[lbl] / Math.max(1, sz);
+      const avgGreen = compGreenSum[lbl] / Math.max(1, sz);
+      if (sz < largestSize * 0.015 || (sz < largestSize * 0.22 && avgLuma < 105 && avgGreen < 64)) {
+        dropComp[lbl] = 1;
       }
     }
 
-    cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
+    for (let i = 0; i < total; i++) {
+      const lbl = labels[i];
+      if (lbl > 0 && dropComp[lbl]) {
+        px[i * 4 + 3] = 0;
+        removed[i] = 1;
+      }
+    }
+
+    // 1-pass soft perimeter anti-aliasing strictly on dark fringe pixels
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        if (px[idx * 4 + 3] < 24) continue;
+        const touchesVoid =
+          px[(idx - 1) * 4 + 3] < 24 || px[(idx + 1) * 4 + 3] < 24 ||
+          px[(idx - w) * 4 + 3] < 24 || px[(idx + w) * 4 + 3] < 24;
+        if (!touchesVoid) continue;
+        const o = idx * 4;
+        const luma = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+        if (luma < 64) {
+          px[o + 3] = Math.round(px[o + 3] * Math.max(0.28, luma / 64));
+        }
+      }
+    }
   }
+
+  const cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
 
   let trimmedBuf = cutoutBuf;
   try {
-    trimmedBuf = await sharp(cutoutBuf).trim({ threshold: 8 }).png().toBuffer();
+    trimmedBuf = await sharp(cutoutBuf).trim({ threshold: 10 }).png().toBuffer();
   } catch (e) {}
 
   const centeredLogo = await sharp(trimmedBuf)
@@ -199,6 +255,35 @@ async function renderSquareIcon(logoPath, size, innerRatio, background, outPath,
   await pipeline.png().toFile(outPath);
 }
 
+// Premium Launcher Icon Backdrop (Obsidian + Subtle Center Radial Glow, Zero Ugly Artifacts)
+async function renderLauncherBadgeIcon(logoPath, size, innerRatio, outPath) {
+  const bgSvg = Buffer.from(`
+    <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="ig" cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stop-color="#1E1142"/>
+          <stop offset="68%" stop-color="#090A14"/>
+          <stop offset="100%" stop-color="#050508"/>
+        </radialGradient>
+      </defs>
+      <rect width="${size}" height="${size}" fill="url(#ig)"/>
+    </svg>
+  `);
+
+  const innerSize = Math.round(size * innerRatio);
+  const logoBuf = await sharp(logoPath)
+    .resize(innerSize, innerSize, { fit: "contain", background: BG_TRANS })
+    .png()
+    .toBuffer();
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  await sharp(bgSvg)
+    .composite([{ input: logoBuf, gravity: "center" }])
+    .flatten({ background: "#050508" })
+    .png()
+    .toFile(outPath);
+}
+
 function buildPngIcoBuffer(pngBuf, size = 48) {
   const header = Buffer.alloc(6);
   header.writeUInt16LE(0, 0);
@@ -224,9 +309,9 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     fs.copyFileSync(cleanTransparentPath, rootTransparentOut);
   }
 
-  await renderSquareIcon(cleanTransparentPath, 512, 0.86, BG_OBS, path.join(ROOT, "logo-full.png"), "#050508");
-  await renderSquareIcon(cleanTransparentPath, 512, 0.86, BG_OBS, path.join(ROOT, "favicon.png"), "#050508");
-  await renderSquareIcon(cleanTransparentPath, 180, 0.86, BG_OBS, path.join(ROOT, "apple-touch-icon.png"), "#050508");
+  await renderLauncherBadgeIcon(cleanTransparentPath, 512, 0.84, path.join(ROOT, "logo-full.png"));
+  await renderLauncherBadgeIcon(cleanTransparentPath, 512, 0.84, path.join(ROOT, "favicon.png"));
+  await renderLauncherBadgeIcon(cleanTransparentPath, 180, 0.84, path.join(ROOT, "apple-touch-icon.png"));
 
   const icoPng = await sharp(path.join(ROOT, "favicon.png")).resize(48, 48).png().toBuffer();
   fs.writeFileSync(path.join(ROOT, "favicon.ico"), buildPngIcoBuffer(icoPng, 48));
@@ -235,8 +320,8 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="g1" cx="50%" cy="46%" r="52%">
-          <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.50"/>
-          <stop offset="48%" stop-color="#38BDF8" stop-opacity="0.18"/>
+          <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.48"/>
+          <stop offset="48%" stop-color="#38BDF8" stop-opacity="0.16"/>
           <stop offset="100%" stop-color="#050508" stop-opacity="0"/>
         </radialGradient>
       </defs>
@@ -256,17 +341,17 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     .png()
     .toFile(path.join(ROOT, "og-banner.png"));
 
-  console.log("✅ Website icons & edge-safe crest generated.");
+  console.log("✅ Website icons, clean launcher crest & OG banner updated.");
 }
 
 async function generateSourceAssets(cleanTransparentPath) {
-  await renderSquareIcon(cleanTransparentPath, 1024, 0.84, BG_OBS, path.join(ASSETS_DIR, "icon-only.png"), "#050508");
-  await renderSquareIcon(cleanTransparentPath, 1024, 0.68, BG_TRANS, path.join(ASSETS_DIR, "icon-foreground.png"));
+  await renderLauncherBadgeIcon(cleanTransparentPath, 1024, 0.82, path.join(ASSETS_DIR, "icon-only.png"));
+  await renderSquareIcon(cleanTransparentPath, 1024, 0.64, BG_TRANS, path.join(ASSETS_DIR, "icon-foreground.png"));
   await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG_OBS } })
     .png()
     .toFile(path.join(ASSETS_DIR, "icon-background.png"));
   await renderSquareIcon(cleanTransparentPath, 2732, 0.24, BG_PURE_BLACK, path.join(ASSETS_DIR, "splash.png"), "#000000");
-  console.log("✅ Master 1024px icons & pure-black splash built in assets/.");
+  console.log("✅ Clean 1024px icons & pure-black splash built in assets/.");
 }
 
 async function writeAndroidIcons(cleanTransparentPath) {
@@ -288,16 +373,16 @@ async function writeAndroidIcons(cleanTransparentPath) {
         if (f.endsWith(".webp")) fs.unlinkSync(path.join(outDir, f));
       }
     }
-    await renderSquareIcon(cleanTransparentPath, d.legacy, 0.84, BG_OBS, path.join(outDir, "ic_launcher.png"), "#050508");
-    await renderSquareIcon(cleanTransparentPath, d.legacy, 0.80, BG_OBS, path.join(outDir, "ic_launcher_round.png"), "#050508");
-    await renderSquareIcon(cleanTransparentPath, d.fg, 0.68, BG_TRANS, path.join(outDir, "ic_launcher_foreground.png"));
+    await renderLauncherBadgeIcon(cleanTransparentPath, d.legacy, 0.82, path.join(outDir, "ic_launcher.png"));
+    await renderLauncherBadgeIcon(cleanTransparentPath, d.legacy, 0.78, path.join(outDir, "ic_launcher_round.png"));
+    await renderSquareIcon(cleanTransparentPath, d.fg, 0.64, BG_TRANS, path.join(outDir, "ic_launcher_foreground.png"));
   }
 
   const valuesDir = path.join(resDir, "values");
   fs.mkdirSync(valuesDir, { recursive: true });
   fs.writeFileSync(
     path.join(valuesDir, "ic_launcher_background.xml"),
-    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#050508</color>\n</resources>\n',
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#090A14</color>\n</resources>\n',
     "utf8"
   );
 
@@ -329,7 +414,7 @@ async function writeIOSIcons(cleanTransparentPath) {
   const iconSetDir = path.join(ROOT, "ios", "App", "App", "Assets.xcassets", "AppIcon.appiconset");
   if (!fs.existsSync(iconSetDir)) throw new Error("iOS AppIcon.appiconset not found.");
 
-  await renderSquareIcon(cleanTransparentPath, 1024, 0.84, BG_OBS, path.join(iconSetDir, "AppIcon-512@2x.png"), "#050508");
+  await renderLauncherBadgeIcon(cleanTransparentPath, 1024, 0.82, path.join(iconSetDir, "AppIcon-512@2x.png"));
 
   const splashSetDir = path.join(ROOT, "ios", "App", "App", "Assets.xcassets", "Splash.imageset");
   if (fs.existsSync(splashSetDir)) {
