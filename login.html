@@ -3785,21 +3785,24 @@
           const { data: avail } = await supabaseClient.rpc("tx_check_handle_availability", { p_ign: "", p_email: "", p_phone: digits });
           if (avail?.ok && avail.phone_available === false) { shakeAuthCard(); showToast("Mobile number is already linked to another account."); return; }
 
-          const { data, error } = await supabaseClient.functions.invoke("tournyx-auth-gateway", { body: { action: "send_otp", phone: "91" + digits } });
-          if (error || !data?.ok) throw new Error(data?.error || "Failed to dispatch WhatsApp OTP.");
+          const { data, error } = await supabaseClient.functions.invoke("tournyx-auth-gateway", {
+            body: { action: "send_otp", phone: "91" + digits }
+          });
 
-          const grp = document.getElementById(els.group);
-          grp?.classList.remove("hidden"); grp?.classList.add("flex");
-          document.getElementById(els.otp)?.focus();
-          showToast("6-digit OTP sent to your WhatsApp!", true);
-          startOtpCooldown(ctx);
-        } catch (err) {
-          showToast(err?.message || "Failed to send WhatsApp OTP. Please retry.");
-        } finally {
-          inFlight.delete("sendOtp");
-          if (otpCooldownSec <= 0) btnReset(els.sendBtn);
-        }
-      }
+          if (error) {
+            let detail = error.message || "Edge Function error";
+            try {
+              if (error.context && typeof error.context.json === "function") {
+                const errBody = await error.context.json();
+                detail = errBody?.error || errBody?.message || detail;
+              }
+            } catch (e) {}
+            throw new Error(`OTP Gateway Error: ${detail}`);
+          }
+          if (!data?.ok) {
+            throw new Error(data?.error || "WhatsApp gateway rejected the OTP request.");
+          }
+          
 
       function onOtpInputTyped(inp, ctx) {
         inp.value = inp.value.replace(/\D/g, "").slice(0, 6);
