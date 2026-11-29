@@ -9,6 +9,7 @@ const ALLOWED_GAME_PACKAGES = [
   "com.dts.freefireth",
   "com.pubg.imobile",
   "com.activision.callofduty.shooter",
+  "com.supercell.clashroyale",
   "com.whatsapp",
   "com.whatsapp.w4b"
 ];
@@ -20,12 +21,14 @@ function patchAndroid() {
     return;
   }
 
-  // 1. Patch AndroidManifest.xml
+  // 1. Patch AndroidManifest.xml (API 35+ Store Ready, Low-Latency Wi-Fi, UPI Intents, Deep Links)
   let xml = fs.readFileSync(manifestPath, "utf8");
 
   const requiredPermissions = [
     `<uses-permission android:name="android.permission.INTERNET" />`,
     `<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />`,
+    `<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />`,
+    `<uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />`,
     `<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />`,
     `<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />`,
     `<uses-permission android:name="android.permission.RECORD_AUDIO" />`,
@@ -59,10 +62,13 @@ function patchAndroid() {
   if (!xml.includes("android:hardwareAccelerated")) {
     xml = xml.replace(/<application\b/, '<application android:hardwareAccelerated="true"');
   }
+  if (!xml.includes("android:allowBackup")) {
+    xml = xml.replace(/<application\b/, '<application android:allowBackup="false"');
+  }
   if (!xml.includes("android.hardware.location.gps")) {
     xml = xml.replace(
       /<\/manifest>/i,
-      '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>'
+      '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n</manifest>'
     );
   }
 
@@ -80,13 +86,13 @@ function patchAndroid() {
     const queriesBlock = `
     <queries>
         ${ALLOWED_GAME_PACKAGES.map((pkg) => `<package android:name="${pkg}" />`).join("\n        ")}
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="https" />
-        </intent>
-        <intent>
-            <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="upi" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="tez" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="phonepe" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="paytmmp" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bhim" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
     </queries>`;
     xml = xml.replace(/<\/manifest>/i, `${queriesBlock}\n</manifest>`);
   }
@@ -105,7 +111,7 @@ function patchAndroid() {
     xml = xml.replace(/(<\/intent-filter>)/, `$1${deepLinkFilter}`);
   }
 
-  // Custom URL Schemes: OAuth Callback (in.tournyx.app://auth/callback) + Direct App Opener (in.tournyx.app://open)
+  // Custom URL Schemes: OAuth Callback + Direct App Opener + tournyx://
   if (!xml.includes('android:scheme="in.tournyx.app"')) {
     const customSchemeFilter = `
             <intent-filter>
@@ -114,22 +120,23 @@ function patchAndroid() {
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="in.tournyx.app" android:host="auth" />
                 <data android:scheme="in.tournyx.app" android:host="open" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tournyx" />
             </intent-filter>`;
     xml = xml.replace(/(<\/intent-filter>)/, `$1${customSchemeFilter}`);
-  } else if (!xml.includes('android:host="open"')) {
-    xml = xml.replace(
-      /<data android:scheme="in\.tournyx\.app" android:host="auth" \/>/,
-      '<data android:scheme="in.tournyx.app" android:host="auth" />\n                <data android:scheme="in.tournyx.app" android:host="open" />'
-    );
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v7: Custom Tabs query, OAuth + Open schemes & Voice FGS).");
+  console.log("✅ Patched AndroidManifest.xml (v10: Low-Latency Wi-Fi, UPI Intents, Deep Links & Voice FGS).");
 
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v7: Zero Ghost Notification, Zero Hang-Up Resurrection)
+  // 2. Write TournyxVoiceService.java (v10: Low-Latency Wi-Fi Lock + Anti-Ghost Voice Service)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -143,6 +150,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioManager;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -173,6 +181,7 @@ public class TournyxVoiceService extends Service {
 
     private AudioManager audioManager;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
 
     @Override
     public void onCreate() {
@@ -183,7 +192,6 @@ public class TournyxVoiceService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // Never silently resurrect if OS restarted a sticky service with null intent
         if (intent == null || intent.getAction() == null) {
             teardownAndStop();
             return START_NOT_STICKY;
@@ -208,7 +216,6 @@ public class TournyxVoiceService extends Service {
             return START_NOT_STICKY;
         }
 
-        // Guard: Never allow update/toggle intents to revive a stopped voice service
         if (ACTION_UPDATE.equals(action)) {
             if (!isVoiceRunning) {
                 teardownAndStop();
@@ -247,7 +254,7 @@ public class TournyxVoiceService extends Service {
         if (ACTION_ENABLE_PROJECTION.equals(action)) {
             isProjectionActive = true;
             isVoiceRunning = true;
-            acquireWakeLockAndAudio();
+            acquireWakeLockWifiAndAudio();
             promoteForeground(true);
             return START_NOT_STICKY;
         }
@@ -270,7 +277,7 @@ public class TournyxVoiceService extends Service {
             isVoiceRunning = true;
             isMuted = intent.getBooleanExtra("muted", false);
             isSpeaker = intent.getBooleanExtra("speaker", true);
-            acquireWakeLockAndAudio();
+            acquireWakeLockWifiAndAudio();
             applyAudioRouting(isSpeaker);
             promoteForeground(isProjectionActive);
             return START_NOT_STICKY;
@@ -280,7 +287,8 @@ public class TournyxVoiceService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void acquireWakeLockAndAudio() {
+    @SuppressWarnings("deprecation")
+    private void acquireWakeLockWifiAndAudio() {
         try {
             if (wakeLock == null) {
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -290,8 +298,30 @@ public class TournyxVoiceService extends Service {
             }
             if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire(4 * 60 * 60 * 1000L);
         } catch (Exception ignored) {}
+
+        // Acquire Low-Latency Wi-Fi Lock so radio sleep never causes ping spikes in FF MAX / BGMI
+        try {
+            if (wifiLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) {
+                    int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                        : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = wm.createWifiLock(mode, "Tournyx::LowLatencyCommsLock");
+                    wifiLock.setReferenceCounted(false);
+                }
+            }
+            if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
+        } catch (Exception ignored) {}
+
         try {
             if (audioManager != null) audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseWifiLock() {
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         } catch (Exception ignored) {}
     }
 
@@ -352,7 +382,7 @@ public class TournyxVoiceService extends Service {
         Intent hangupIntent = new Intent(this, TournyxVoiceService.class).setAction(ACTION_HANGUP);
         PendingIntent hangupPi = PendingIntent.getService(this, 103, hangupIntent, piFlags);
 
-        String statusText = (isProjectionActive ? "Screen Sharing • " : "Voice Connected • ")
+        String statusText = (isProjectionActive ? "Screen Share QoS • " : "Low-Latency Voice • ")
             + (isMuted ? "Mic Muted" : "Mic Live")
             + (isSpeaker ? " • Speaker" : " • Earpiece");
 
@@ -384,6 +414,7 @@ public class TournyxVoiceService extends Service {
     private void teardownAndStop() {
         isVoiceRunning = false;
         isProjectionActive = false;
+        releaseWifiLock();
         try {
             if (audioManager != null) {
                 audioManager.setSpeakerphoneOn(false);
@@ -412,7 +443,7 @@ public class TournyxVoiceService extends Service {
             NotificationChannel ch = new NotificationChannel(
                 CHANNEL_ID, "Tournyx Squad Voice", NotificationManager.IMPORTANCE_LOW
             );
-            ch.setDescription("Keeps Clan Voice and Screen Sharing live while playing games");
+            ch.setDescription("Keeps Clan Voice and Screen Sharing live with Low-Latency Wi-Fi Lock while gaming");
             ch.setSound(null, null);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
@@ -421,7 +452,6 @@ public class TournyxVoiceService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Ensure notification never lingers after user swipes Tournyx away from Recents
         teardownAndStop();
         super.onTaskRemoved(rootIntent);
     }
@@ -429,6 +459,7 @@ public class TournyxVoiceService extends Service {
     @Override
     public void onDestroy() {
         isVoiceRunning = false;
+        releaseWifiLock();
         try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) {}
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -444,17 +475,20 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v7: Anti-Ghost + Anti-Resurrection Hang Up).");
+  console.log("✅ Generated TournyxVoiceService.java (v10: Low-Latency Wi-Fi Lock + Anti-Ghost Voice).");
 
-  // 3. Patch MainActivity.java (v7: Native Chrome Custom Tabs OAuth, Sequential Permission Queue, LocationManager, Screen Share & Voice)
+  // 3. Patch MainActivity.java (v10: UPI Intents, Adaptive Screen Share QoS, 60s Password Pin, Game Launch, File Saver)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -475,9 +509,11 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.DisplayMetrics;
@@ -489,11 +525,13 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
 import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -508,6 +546,9 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_ALL_PERMS = 9043;
     private static final int REQ_LOCATION_NATIVE = 9044;
     private static final int REQ_MEDIA_WEB = 9045;
+    private static final int ROOM_PASS_NOTIF_ID = 7082;
+    private static final int WELCOME_NOTIF_ID = 7083;
+    private static final String ROOM_CHANNEL_ID = "tournyx_room_launch_v10";
     private static final int OBSIDIAN_BG = Color.parseColor("#050508");
 
     private static final Set<String> ALLOWED_PACKAGES = new HashSet<>(Arrays.asList(
@@ -515,8 +556,14 @@ public class MainActivity extends BridgeActivity {
         "com.dts.freefireth",
         "com.pubg.imobile",
         "com.activision.callofduty.shooter",
+        "com.supercell.clashroyale",
         "com.whatsapp",
         "com.whatsapp.w4b"
+    ));
+
+    private static final Set<String> EXTERNAL_SCHEMES = new HashSet<>(Arrays.asList(
+        "whatsapp", "tel", "mailto", "freefiremax", "freefireth", "pubg", "cod",
+        "upi", "tez", "phonepe", "paytmmp", "bhim"
     ));
 
     private static final Set<String> TRUSTED_HOSTS = new HashSet<>(Arrays.asList(
@@ -532,7 +579,6 @@ public class MainActivity extends BridgeActivity {
     private long locPermRequestedAtMs = 0L;
     private LocationListener activeLocationListener;
 
-    // Sequential Permission Queue prevents Android from dropping overlapping dialogs
     private boolean permissionDialogShowing = false;
     private boolean pendingAllPermsAfterCurrent = false;
     private boolean pendingLocationFetchAfterPerms = false;
@@ -544,8 +590,11 @@ public class MainActivity extends BridgeActivity {
     private HandlerThread captureThread;
     private Handler captureHandler;
     private volatile long lastFrameSentMs = 0L;
-    private int captureWidth = 540;
-    private int captureHeight = 960;
+    private volatile int shareMaxShortSide = 480;
+    private volatile long shareFrameIntervalMs = 125L;
+    private volatile int shareJpegQuality = 48;
+    private int captureWidth = 480;
+    private int captureHeight = 854;
 
     private final BroadcastReceiver voiceActionReceiver = new BroadcastReceiver() {
         @Override
@@ -575,7 +624,8 @@ public class MainActivity extends BridgeActivity {
             getWindow().setNavigationBarColor(OBSIDIAN_BG);
         }
 
-        // Clear any stale voice notification on cold launch if voice service isn't active
+        ensureRoomAlertChannel();
+
         if (!TournyxVoiceService.isVoiceRunning) {
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -611,9 +661,7 @@ public class MainActivity extends BridgeActivity {
                     } else {
                         pendingGeoCallback = callback;
                         pendingGeoOrigin = origin;
-                        if (permissionDialogShowing) {
-                            return;
-                        }
+                        if (permissionDialogShowing) return;
                         permissionDialogShowing = true;
                         locPermRequestedAtMs = System.currentTimeMillis();
                         ActivityCompat.requestPermissions(
@@ -671,12 +719,7 @@ public class MainActivity extends BridgeActivity {
                             if (parsed != null) {
                                 String pkg = parsed.getPackage();
                                 if (pkg != null && ALLOWED_PACKAGES.contains(pkg)) {
-                                    Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-                                    if (launch != null) {
-                                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        startActivity(launch);
-                                        return true;
-                                    }
+                                    if (tryLaunchGameInternal(pkg)) return true;
                                     Intent store = new Intent(Intent.ACTION_VIEW,
                                         Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
                                     store.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -688,9 +731,7 @@ public class MainActivity extends BridgeActivity {
                         return true;
                     }
 
-                    if ("whatsapp".equals(scheme) || "tel".equals(scheme) || "mailto".equals(scheme)
-                        || "freefiremax".equals(scheme) || "freefireth".equals(scheme)
-                        || "pubg".equals(scheme) || "cod".equals(scheme)) {
+                    if (EXTERNAL_SCHEMES.contains(scheme)) {
                         try {
                             Intent ext = new Intent(Intent.ACTION_VIEW, uri);
                             ext.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -702,6 +743,86 @@ public class MainActivity extends BridgeActivity {
                     return super.shouldOverrideUrlLoading(view, request);
                 }
             });
+        }
+    }
+
+    private void ensureRoomAlertChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                ROOM_CHANNEL_ID, "Tournyx Arena & Room Vault", NotificationManager.IMPORTANCE_HIGH
+            );
+            ch.setDescription("60-second Room Password banners and official Tournyx welcome notifications");
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+
+    private boolean tryLaunchGameInternal(String pkg) {
+        if (pkg == null || !ALLOWED_PACKAGES.contains(pkg)) return false;
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+                return true;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private void showNativeNotification(int id, String title, String body, long timeoutMs) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            Intent openIntent = new Intent(this, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent openPi = PendingIntent.getActivity(this, id, openIntent, piFlags);
+
+            NotificationCompat.Builder b = new NotificationCompat.Builder(this, ROOM_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title != null ? title : "Tournyx Esports")
+                .setContentText(body != null ? body : "")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : ""))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(openPi);
+            if (timeoutMs > 0) b.setTimeoutAfter(timeoutMs);
+
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(id, b.build());
+        } catch (Exception ignored) {}
+    }
+
+    private boolean saveBase64ToDownloads(String filename, String rawBase64, String mimeType) {
+        try {
+            if (rawBase64 == null || rawBase64.trim().isEmpty()) return false;
+            String cleanB64 = rawBase64.contains(",") ? rawBase64.substring(rawBase64.indexOf(",") + 1) : rawBase64;
+            byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
+            String safeName = (filename != null ? filename : "Tournyx_Document.png")
+                .replaceAll("[^a-zA-Z0-9._-]", "_");
+            String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "application/octet-stream";
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Tournyx");
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) return false;
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os == null) return false;
+                    os.write(bytes);
+                    os.flush();
+                }
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -919,38 +1040,55 @@ public class MainActivity extends BridgeActivity {
 
     private class TournyxNativeJsBridge {
         @JavascriptInterface
-        public boolean hasLocationAccess() {
-            return hasLocationPermission();
+        public boolean hasLocationAccess() { return hasLocationPermission(); }
+
+        @JavascriptInterface
+        public boolean isVoiceServiceActive() { return TournyxVoiceService.isVoiceRunning; }
+
+        @JavascriptInterface
+        public void openOAuthUrl(String url) { mainHandler.post(() -> openChromeCustomTabInternal(url)); }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) { mainHandler.post(() -> openChromeCustomTabInternal(url)); }
+
+        @JavascriptInterface
+        public void requestAllAppPermissions() { mainHandler.post(MainActivity.this::requestMissingCorePermissions); }
+
+        @JavascriptInterface
+        public void requestLocationAndFetch() { mainHandler.post(MainActivity.this::fetchNativeLocationNow); }
+
+        @JavascriptInterface
+        public void openAppSettings() { mainHandler.post(MainActivity.this::openAppPermissionSettings); }
+
+        @JavascriptInterface
+        public boolean launchGamePackage(String packageName) {
+            return tryLaunchGameInternal(packageName);
         }
 
         @JavascriptInterface
-        public boolean isVoiceServiceActive() {
-            return TournyxVoiceService.isVoiceRunning;
+        public void pinRoomPassword(String gameName, String roomId, String roomPass, String slotLabel) {
+            String suffix = (slotLabel != null && !slotLabel.isEmpty()) ? (" • " + slotLabel) : "";
+            String title = "Password: " + (roomPass != null ? roomPass : "NONE") + suffix;
+            String body = "Room ID (" + (roomId != null ? roomId : "") + ") copied. Paste inside "
+                + (gameName != null ? gameName : "Game") + " & enter Pass: " + (roomPass != null ? roomPass : "");
+            mainHandler.post(() -> showNativeNotification(ROOM_PASS_NOTIF_ID, title, body, 60000L));
         }
 
         @JavascriptInterface
-        public void openOAuthUrl(String url) {
-            mainHandler.post(() -> openChromeCustomTabInternal(url));
+        public void showWelcomeNotification(String title, String body) {
+            mainHandler.post(() -> showNativeNotification(WELCOME_NOTIF_ID, title, body, 0L));
         }
 
         @JavascriptInterface
-        public void openExternalUrl(String url) {
-            mainHandler.post(() -> openChromeCustomTabInternal(url));
+        public boolean saveBase64File(String filename, String dataUrlOrBase64, String mimeType) {
+            return saveBase64ToDownloads(filename, dataUrlOrBase64, mimeType);
         }
 
         @JavascriptInterface
-        public void requestAllAppPermissions() {
-            mainHandler.post(MainActivity.this::requestMissingCorePermissions);
-        }
-
-        @JavascriptInterface
-        public void requestLocationAndFetch() {
-            mainHandler.post(MainActivity.this::fetchNativeLocationNow);
-        }
-
-        @JavascriptInterface
-        public void openAppSettings() {
-            mainHandler.post(MainActivity.this::openAppPermissionSettings);
+        public void setScreenShareProfile(int maxShortSide, int frameIntervalMs, int jpegQuality) {
+            shareMaxShortSide = Math.max(320, Math.min(720, maxShortSide));
+            shareFrameIntervalMs = Math.max(75L, Math.min(350L, frameIntervalMs));
+            shareJpegQuality = Math.max(32, Math.min(70, jpegQuality));
         }
 
         @JavascriptInterface
@@ -1017,14 +1155,10 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public void stopScreenShare() {
-            mainHandler.post(MainActivity.this::stopScreenShareInternal);
-        }
+        public void stopScreenShare() { mainHandler.post(MainActivity.this::stopScreenShareInternal); }
 
         @JavascriptInterface
-        public void moveToBackground() {
-            mainHandler.post(() -> moveTaskToBack(true));
-        }
+        public void moveToBackground() { mainHandler.post(() -> moveTaskToBack(true)); }
     }
 
     @Override
@@ -1052,9 +1186,9 @@ public class MainActivity extends BridgeActivity {
             if (mediaProjection == null) { dispatchJsEvent("tournyx:screen-share-denied", "{}"); return; }
 
             DisplayMetrics dm = getResources().getDisplayMetrics();
-            float scale = Math.min(1.0f, 540.0f / Math.max(1, Math.min(dm.widthPixels, dm.heightPixels)));
-            captureWidth = Math.max(360, ((int) (dm.widthPixels * scale)) & ~1);
-            captureHeight = Math.max(640, ((int) (dm.heightPixels * scale)) & ~1);
+            float scale = Math.min(1.0f, (float) shareMaxShortSide / Math.max(1, Math.min(dm.widthPixels, dm.heightPixels)));
+            captureWidth = Math.max(320, ((int) (dm.widthPixels * scale)) & ~1);
+            captureHeight = Math.max(568, ((int) (dm.heightPixels * scale)) & ~1);
             int density = dm.densityDpi;
 
             captureThread = new HandlerThread("TournyxScreenCapture");
@@ -1073,7 +1207,7 @@ public class MainActivity extends BridgeActivity {
                     image = reader.acquireLatestImage();
                     if (image == null) return;
                     long now = System.currentTimeMillis();
-                    if (now - lastFrameSentMs < 115) return;
+                    if (now - lastFrameSentMs < shareFrameIntervalMs) return;
                     lastFrameSentMs = now;
 
                     Image.Plane[] planes = image.getPlanes();
@@ -1090,7 +1224,7 @@ public class MainActivity extends BridgeActivity {
                     if (cropped != padded) padded.recycle();
 
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    cropped.compress(Bitmap.CompressFormat.JPEG, 52, baos);
+                    cropped.compress(Bitmap.CompressFormat.JPEG, shareJpegQuality, baos);
                     cropped.recycle();
 
                     String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
@@ -1225,7 +1359,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v7: Custom Tabs OAuth, Sequential Permission Queue & Anti-Ghost Voice).");
+  console.log("✅ Patched MainActivity.java (v10: Adaptive Screen Share QoS, UPI, 60s Password Pin & File Saver).");
 
   // 4. Patch Obsidian #050508 Launch Theme in styles.xml
   const stylesPath = path.join(ROOT, "android", "app", "src", "main", "res", "values", "styles.xml");
@@ -1242,7 +1376,8 @@ public class MainActivity extends BridgeActivity {
 }
 
 function patchIOS() {
-  const plistPath = path.join(ROOT, "ios", "App", "App", "Info.plist");
+  const iosAppDir = path.join(ROOT, "ios", "App", "App");
+  const plistPath = path.join(iosAppDir, "Info.plist");
   if (!fs.existsSync(plistPath)) {
     console.warn("⚠️ iOS project not found yet. Run 'npx cap add ios' first.");
     return;
@@ -1264,7 +1399,12 @@ function patchIOS() {
   if (!plist.includes("NSCameraUsageDescription")) {
     additions.push(`
 	<key>NSCameraUsageDescription</key>
-	<string>Tournyx Esports uses your camera to capture profile avatars and match proof.</string>`);
+	<string>Tournyx Esports uses your camera to capture profile avatars, QR codes, and match proof.</string>`);
+  }
+  if (!plist.includes("NSFaceIDUsageDescription")) {
+    additions.push(`
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to protect your Tournyx Winnings Vault and quick account switching.</string>`);
   }
   if (!plist.includes("NSPhotoLibraryUsageDescription")) {
     additions.push(`
@@ -1274,14 +1414,15 @@ function patchIOS() {
   if (!plist.includes("NSPhotoLibraryAddUsageDescription")) {
     additions.push(`
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Tournyx Esports saves E-Certificates and match entry passes to your device.</string>`);
+	<string>Tournyx Esports saves E-Certificates, Esports Resumes, and match entry passes to your device.</string>`);
   }
   if (!plist.includes("UIBackgroundModes")) {
     additions.push(`
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
-		<string>voip</string>
+		<string>fetch</string>
+		<string>remote-notification</string>
 	</array>`);
   }
   if (!plist.includes("CFBundleURLTypes")) {
@@ -1294,6 +1435,7 @@ function patchIOS() {
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>in.tournyx.app</string>
+				<string>tournyx</string>
 			</array>
 		</dict>
 	</array>`);
@@ -1308,6 +1450,14 @@ function patchIOS() {
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>`);
   }
+  if (!plist.includes("NSAppTransportSecurity")) {
+    additions.push(`
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+	</dict>`);
+  }
   if (!plist.includes("LSApplicationQueriesSchemes")) {
     additions.push(`
 	<key>LSApplicationQueriesSchemes</key>
@@ -1316,17 +1466,74 @@ function patchIOS() {
 		<string>freefireth</string>
 		<string>pubg</string>
 		<string>cod</string>
+		<string>clashroyale</string>
 		<string>whatsapp</string>
+		<string>upi</string>
+		<string>tez</string>
+		<string>phonepe</string>
+		<string>paytmmp</string>
+		<string>bhim</string>
+		<string>discord</string>
+		<string>youtube</string>
 	</array>`);
   }
 
   if (additions.length > 0) {
     plist = plist.replace(/<\/dict>\s*<\/plist>/i, `${additions.join("\n")}\n</dict>\n</plist>`);
     fs.writeFileSync(plistPath, plist, "utf8");
-    console.log("✅ Patched iOS Info.plist.");
+    console.log("✅ Patched iOS Info.plist (v10: App Store safe audio bg, UPI schemes, ATS & Face ID).");
   }
 
-  const appDelegatePath = path.join(ROOT, "ios", "App", "App", "AppDelegate.swift");
+  // Write Mandatory Apple Privacy Manifest (PrivacyInfo.xcprivacy)
+  const privacyManifest = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
+`;
+  fs.writeFileSync(path.join(iosAppDir, "PrivacyInfo.xcprivacy"), privacyManifest, "utf8");
+  console.log("✅ Generated Apple PrivacyInfo.xcprivacy.");
+
+  const appDelegatePath = path.join(iosAppDir, "AppDelegate.swift");
   if (fs.existsSync(appDelegatePath)) {
     let swift = fs.readFileSync(appDelegatePath, "utf8");
     if (!swift.includes("overrideUserInterfaceStyle")) {
