@@ -1,11 +1,12 @@
 /* =========================================================================
-   TOURNYX ESPORTS — NATIVE APP SHELL v10.0
-   - Exact 2.8s Metallic Dragon + TX Zoom-Forward & Star-Flare Splash
-   - Weightless 2.5px Aurora Micro-Loader + Minute Crest Sync Pill
-   - Zomato/Blinkit-Style Collapsible Sparkling Arena Banner + Flip Search
-   - Platform-Differentiated Liquid Glass Dock (iOS Capsule vs Android M3 Dock)
-   - Offline Match Vault Sheet, Obsidian Low-Data Toasts & Welcome Modal
-   - Zero-Lag Scroll-Safe GPU Rules + 3-Tier Adaptive Lite Mode
+   TOURNYX ESPORTS — NATIVE APP SHELL v10.5 (CAPACITOR 6 + TAURI 2)
+   - Zero-Frame Contour-Glow 2.8s Metallic Logo Splash (No Square/Circle Box)
+   - Strictly Hides Desktop Sidebar Below 1024px (Fixes Unwanted Bottom Logo)
+   - Mobile Header Anti-Overflow Lock (Fixes "TOURNYX." Clipping on 360px+)
+   - Theme-Gradient Liquid Glass Bottom Dock (Obsidian + Violet + Ice Cyan)
+   - Full-Viewport Video Player Stacking Fix (Fixes Audio-Only Invisible Player)
+   - BigBasket / Blinkit Home Festival Spotlight Banner + Bento Grid Animations
+   - Payment Security Shield Bar, Obsidian Toasts & 3-Tier Lite Mode
    ========================================================================= */
 
 html[data-tx-native="true"],
@@ -30,10 +31,13 @@ body.is-native-app img {
   background-color: transparent;
 }
 
-/* Hide Redundant Website SEO Footer & Legacy Per-Page Bottom Navs Inside Native Apps */
+/* Hide Redundant Website SEO Footer, Per-Page Bottom Navs & Duplicate Web Loaders */
 body.is-native-app main > footer,
 body.is-native-app .meniscus-nav-wrap,
-body.is-native-app .mobile-bottom-nav {
+body.is-native-app .mobile-bottom-nav,
+body.is-native-app .tx-aurora-web-nav,
+body.is-native-app #txPageSwitchLine,
+body.is-native-app #txPageSwitchPill {
   display: none !important;
 }
 
@@ -49,14 +53,13 @@ html[data-tx-native="true"] .tx-login-intro-hidden {
   visibility: hidden !important;
 }
 
-/* Bottom Safe-Area Scroll Clearance Above Floating Dock */
+/* Bottom Safe-Area Clearance Above Floating Liquid Glass Dock */
 body.is-native-app.tx-has-dock main {
-  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(106px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 body.is-native-app #commandDrawer,
-body.is-native-app .command-drawer,
-body.is-native-app aside {
+body.is-native-app .command-drawer {
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -78,25 +81,218 @@ html.privacy-shield-on .winnings-amount {
   transition: filter 0.18s ease;
 }
 
-body.is-native-app.tx-page-entering main,
-body.is-native-app.tx-page-entering .app-workspace-shell {
-  animation: txPageSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+/* Smooth Micro Page Entrance (No Persistent Transform -> Never Traps Fixed Video Overlays) */
+body.is-native-app.tx-page-entering main {
+  animation: txPageFadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes txPageSlideIn {
-  from { opacity: 0.82; transform: translate3d(0, 5px, 0); }
-  to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+@keyframes txPageFadeIn {
+  from { opacity: 0.78; }
+  to   { opacity: 1; }
 }
 
 /* =========================================================================
-   1. UNIVERSAL LIQUID GLASS ENGINE (ZERO-LAG SCROLL-SAFE)
+   1. DESKTOP PERSISTENT SIDEBAR FIX (STRICTLY HIDDEN ON ALL MOBILE SCREENS!)
+      Eliminates the Unwanted Bottom TX Logo + Quick Jump Block on Android/iOS
+   ========================================================================= */
+#tx-desktop-sidebar {
+  display: none !important;
+}
+
+@media (min-width: 1024px) {
+  #tx-desktop-sidebar {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 248px;
+    z-index: 44;
+    padding: 16px 12px;
+    background: linear-gradient(180deg, rgba(13, 15, 28, 0.96) 0%, rgba(6, 7, 14, 0.99) 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.09);
+    gap: 14px;
+  }
+
+  body.tx-has-desktop-sidebar {
+    padding-left: 248px;
+  }
+
+  .tx-sb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px;
+    text-decoration: none;
+  }
+
+  .tx-sb-brand img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+
+  .tx-sb-brand-name {
+    font-family: "Orbitron", sans-serif;
+    font-size: 14px;
+    font-weight: 900;
+    color: #FFFFFF;
+    letter-spacing: 0.12em;
+  }
+
+  .tx-sb-search-btn {
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: #CBD5E1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .tx-sb-nav {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tx-sb-link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: #94A3B8;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .tx-sb-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #FFFFFF;
+  }
+
+  .tx-sb-link.is-active {
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(56, 189, 248, 0.16) 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+  }
+
+  .tx-sb-link.is-active i {
+    color: #38BDF8;
+  }
+
+  .tx-sb-footer {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .tx-sb-tier-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11.5px;
+    color: #CBD5E1;
+  }
+}
+
+/* =========================================================================
+   2. MOBILE HEADER ANTI-OVERFLOW LOCK (FIXES "TOURNYX." CLIPPING ON 360px+)
+      Keeps Brand Name 100% Readable Next to Points/Tickets Pill & Action Icons
+   ========================================================================= */
+@media (max-width: 639px) {
+  body.is-native-app header > div {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    gap: 6px !important;
+    height: 60px !important;
+  }
+
+  body.is-native-app header > div > a:first-child {
+    flex-shrink: 0 !important;
+    gap: 7px !important;
+  }
+
+  body.is-native-app header .tx-brand-crest {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 9px !important;
+  }
+
+  body.is-native-app header .font-orbitron {
+    font-size: 12.5px !important;
+    letter-spacing: 0.04em !important;
+    white-space: nowrap !important;
+  }
+
+  body.is-native-app header > div > div:last-child {
+    gap: 5px !important;
+  }
+
+  body.is-native-app #hdrWalletPill {
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 0 8px !important;
+    gap: 5px !important;
+  }
+
+  body.is-native-app #hdrWalletPill span {
+    font-size: 10.5px !important;
+  }
+
+  body.is-native-app #hdrWalletPill i {
+    font-size: 9.5px !important;
+  }
+
+  body.is-native-app header button.liquid-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  body.is-native-app header button.liquid-btn i {
+    font-size: 12.5px !important;
+  }
+}
+
+/* Extra-Narrow 340px–360px Phones */
+@media (max-width: 374px) {
+  body.is-native-app header .font-orbitron {
+    font-size: 11.5px !important;
+  }
+  body.is-native-app header button.liquid-btn {
+    width: 31px !important;
+    height: 31px !important;
+  }
+  body.is-native-app #hdrWalletPill {
+    padding: 0 6px !important;
+    gap: 4px !important;
+  }
+}
+
+/* =========================================================================
+   3. UNIVERSAL LIQUID GLASS ENGINE (ZERO-LAG SCROLL-SAFE)
    ========================================================================= */
 body.is-native-app header {
-  background: linear-gradient(180deg, rgba(14, 16, 30, 0.84) 0%, rgba(8, 10, 19, 0.90) 100%) !important;
-  backdrop-filter: saturate(180%) blur(20px) !important;
-  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.46), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(14, 16, 30, 0.86) 0%, rgba(7, 9, 18, 0.92) 100%) !important;
+  backdrop-filter: saturate(185%) blur(20px) !important;
+  -webkit-backdrop-filter: saturate(185%) blur(20px) !important;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.18) !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48), inset 0 -1px 0 rgba(56, 189, 248, 0.10);
 }
 
 body.is-native-app .glass-surface,
@@ -104,8 +300,8 @@ body.is-native-app .card,
 body.is-native-app .tournament-card {
   background: linear-gradient(
     148deg,
-    rgba(255, 255, 255, 0.09) 0%,
-    rgba(16, 19, 34, 0.92) 38%,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(16, 19, 34, 0.93) 38%,
     rgba(9, 11, 20, 0.97) 100%
   ) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
@@ -115,7 +311,7 @@ body.is-native-app .tournament-card {
     inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
-/* Android & Windows Scroll-Safe Rule: Zero Live Blur on Scrolling Cards */
+/* Android & Windows Scroll-Safe Rule: Zero Live Blur on Scrolling Feed Cards */
 html[data-tx-platform="android"] .glass-surface,
 html[data-tx-platform="windows"] .glass-surface {
   backdrop-filter: none !important;
@@ -123,13 +319,13 @@ html[data-tx-platform="windows"] .glass-surface {
 }
 
 body.is-native-app .glass-inset {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 10, 18, 0.82) 100%) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 10, 18, 0.84) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
 }
 
 body.is-native-app .sheet-card,
 body.is-native-app .modal-content {
-  background: linear-gradient(165deg, rgba(22, 24, 42, 0.95) 0%, rgba(9, 11, 20, 0.99) 100%) !important;
+  background: linear-gradient(165deg, rgba(22, 24, 42, 0.96) 0%, rgba(9, 11, 20, 0.99) 100%) !important;
   backdrop-filter: saturate(185%) blur(22px) !important;
   -webkit-backdrop-filter: saturate(185%) blur(22px) !important;
   border: 1px solid rgba(255, 255, 255, 0.20) !important;
@@ -161,20 +357,22 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   2. EXACT 2.8s METALLIC DRAGON + TX ZOOM-FORWARD & STAR-FLARE SPLASH
+   4. FRAMELESS BORDER-HUGGING 2.8s METALLIC DRAGON + TX SPLASH
+      - ZERO Square Box, ZERO Circle Frame — Pure Contour Drop-Shadow Aura
+      - Exact Silhouette Chrome Sweep + 3 Metallic Lens Star-Flares
    ========================================================================= */
 #tx-animated-splash {
   position: fixed;
   inset: 0;
-  z-index: 99990;
-  background: radial-gradient(circle at 50% 46%, #140B2D 0%, #070510 52%, #030306 100%);
+  z-index: 99995;
+  background: radial-gradient(circle at 50% 45%, #110926 0%, #050508 54%, #020204 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 24px;
   overflow: hidden;
-  perspective: 900px;
+  perspective: 960px;
   opacity: 1;
   transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
@@ -188,45 +386,76 @@ html[data-tx-platform="macos"] body {
 
 .tx-splash-aura {
   position: absolute;
-  width: min(82vw, 370px);
-  height: min(82vw, 370px);
+  width: min(78vw, 350px);
+  height: min(78vw, 350px);
   border-radius: 9999px;
   background: radial-gradient(
-    circle at 46% 46%,
-    rgba(168, 85, 247, 0.62) 0%,
-    rgba(56, 189, 248, 0.24) 44%,
-    transparent 72%
+    circle at 50% 48%,
+    rgba(139, 92, 246, 0.44) 0%,
+    rgba(56, 189, 248, 0.18) 44%,
+    transparent 70%
   );
-  filter: blur(34px);
+  filter: blur(42px);
   animation: txSplashPlasmaBloom 2.8s cubic-bezier(0.22, 1, 0.36, 1) both;
   pointer-events: none;
 }
 
+/* Strictly Transparent Container: Zero Box, Zero Circle, Zero Background Fill */
 .tx-splash-emblem-stage {
   position: relative;
-  width: clamp(180px, 54vw, 260px);
-  height: clamp(180px, 54vw, 260px);
+  width: clamp(190px, 56vw, 268px);
+  height: clamp(190px, 56vw, 268px);
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   transform-style: preserve-3d;
-  animation: txMetallicSurgeForward 2.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: txContourSurgeForward 2.8s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity, filter;
 }
 
+/* Border-Hugging Contour Drop-Shadow Tracing the Exact Dragon + TX Outline */
 .tx-splash-emblem-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
   display: block;
-  filter:
-    drop-shadow(0 0 24px rgba(139, 92, 246, 0.58))
-    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.90));
+  animation: txContourBorderPulse 2.6s ease-in-out both;
 }
 
-/* Masked Diagonal Metallic Chrome Glare Sweep Across Beveled TX Edges */
+@keyframes txContourBorderPulse {
+  0% {
+    filter:
+      drop-shadow(0 0 2px rgba(255, 255, 255, 0.25))
+      drop-shadow(0 0 10px rgba(139, 92, 246, 0.35));
+  }
+  42% {
+    filter:
+      drop-shadow(0 0 3px rgba(255, 255, 255, 0.85))
+      drop-shadow(0 0 14px rgba(56, 189, 248, 0.85))
+      drop-shadow(0 0 32px rgba(139, 92, 246, 0.72));
+  }
+  75% {
+    filter:
+      drop-shadow(0 0 2.5px rgba(226, 232, 240, 0.78))
+      drop-shadow(0 0 18px rgba(139, 92, 246, 0.82))
+      drop-shadow(0 16px 28px rgba(0, 0, 0, 0.88));
+  }
+  100% {
+    filter:
+      drop-shadow(0 0 2px rgba(56, 189, 248, 0.65))
+      drop-shadow(0 0 22px rgba(139, 92, 246, 0.62))
+      drop-shadow(0 14px 26px rgba(0, 0, 0, 0.86));
+  }
+}
+
+/* Masked Diagonal Metallic Chrome Glare Strictly Clipped to Logo Silhouette */
 .tx-splash-chrome-mask {
   position: absolute;
   inset: 0;
@@ -245,24 +474,24 @@ html[data-tx-platform="macos"] body {
 .tx-splash-chrome-mask::before {
   content: "";
   position: absolute;
-  inset: -45% -90%;
+  inset: -45% -95%;
   background: linear-gradient(
     118deg,
     transparent 34%,
-    rgba(255, 255, 255, 0.18) 44%,
+    rgba(255, 255, 255, 0.16) 44%,
     rgba(255, 255, 255, 0.96) 50%,
-    rgba(125, 211, 252, 0.62) 54%,
+    rgba(56, 189, 248, 0.64) 54%,
     transparent 64%
   );
   transform: translate3d(-125%, 0, 0);
-  animation: txChromeBladeSweep 1.35s 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  animation: txChromeBladeSweep 1.35s 0.52s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
 }
 
-/* 4-Point Metallic Lens Star-Flares (Top-Left Tip -> Top-Right X -> Bottom-Right Spark) */
+/* 4-Point Metallic Lens Star-Flares Along the Crest Contour */
 .tx-splash-star {
   position: absolute;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   pointer-events: none;
   opacity: 0;
   transform: scale(0.2) rotate(0deg);
@@ -279,40 +508,24 @@ html[data-tx-platform="macos"] body {
 }
 
 .tx-splash-star::before {
-  width: 46px;
-  height: 4px;
-  margin-left: -23px;
-  margin-top: -2px;
-  box-shadow: 0 0 14px #FFFFFF, 0 0 24px #38BDF8;
+  width: 44px;
+  height: 3.5px;
+  margin-left: -22px;
+  margin-top: -1.75px;
+  box-shadow: 0 0 12px #FFFFFF, 0 0 22px #38BDF8;
 }
 
 .tx-splash-star::after {
-  width: 4px;
-  height: 46px;
-  margin-left: -2px;
-  margin-top: -23px;
-  box-shadow: 0 0 14px #FFFFFF, 0 0 24px #A855F7;
+  width: 3.5px;
+  height: 44px;
+  margin-left: -1.75px;
+  margin-top: -22px;
+  box-shadow: 0 0 12px #FFFFFF, 0 0 22px #8B5CF6;
 }
 
-.tx-splash-star.is-eye {
-  left: 25%;
-  top: 34%;
-  animation: txStarIgnite 0.85s 0.42s ease-out forwards;
-}
-
-.tx-splash-star.is-top-x {
-  right: 22%;
-  top: 24%;
-  animation: txStarIgnite 0.90s 0.92s ease-out forwards;
-}
-
-.tx-splash-star.is-corner {
-  right: 16%;
-  bottom: 22%;
-  width: 34px;
-  height: 34px;
-  animation: txStarIgnite 0.82s 1.48s ease-out forwards;
-}
+.tx-splash-star.is-eye { left: 26%; top: 34%; animation: txStarIgnite 0.82s 0.42s ease-out forwards; }
+.tx-splash-star.is-top-x { right: 22%; top: 24%; animation: txStarIgnite 0.88s 0.92s ease-out forwards; }
+.tx-splash-star.is-corner { right: 17%; bottom: 22%; width: 32px; height: 32px; animation: txStarIgnite 0.80s 1.44s ease-out forwards; }
 
 .tx-splash-wordmark {
   position: relative;
@@ -349,7 +562,7 @@ html[data-tx-platform="macos"] body {
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.10);
   overflow: hidden;
-  margin: 16px auto 0;
+  margin: 15px auto 0;
 }
 
 .tx-splash-progress-fill {
@@ -357,21 +570,21 @@ html[data-tx-platform="macos"] body {
   width: 100%;
   transform-origin: left center;
   background: linear-gradient(90deg, #8B5CF6, #38BDF8, #FBBF24);
-  animation: txSplashBarFill 2.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: txSplashBarFill 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes txSplashPlasmaBloom {
   0%   { opacity: 0;   transform: scale(0.42); }
-  32%  { opacity: 1;   transform: scale(1.16); }
+  34%  { opacity: 1;   transform: scale(1.16); }
   72%  { opacity: 0.85; transform: scale(1.04); }
-  100% { opacity: 0.95; transform: scale(1.12); }
+  100% { opacity: 0.95; transform: scale(1.10); }
 }
 
-@keyframes txMetallicSurgeForward {
-  0%   { opacity: 0; transform: scale(0.56) translate3d(0, 12px, -140px) rotateX(10deg); filter: brightness(0.65); }
-  36%  { opacity: 1; transform: scale(1.05) translate3d(0, 0, 20px) rotateX(0deg);      filter: brightness(1.22); }
-  62%  { opacity: 1; transform: scale(0.99) translate3d(0, 0, 0) rotateX(0deg);         filter: brightness(1.08); }
-  100% { opacity: 1; transform: scale(1.02) translate3d(0, -2px, 8px) rotateX(0deg);    filter: brightness(1.12); }
+@keyframes txContourSurgeForward {
+  0%   { opacity: 0; transform: scale(0.58) translate3d(0, 12px, -130px) rotateX(8deg); }
+  36%  { opacity: 1; transform: scale(1.05) translate3d(0, 0, 18px) rotateX(0deg); }
+  64%  { opacity: 1; transform: scale(0.99) translate3d(0, 0, 0) rotateX(0deg); }
+  100% { opacity: 1; transform: scale(1.02) translate3d(0, -2px, 6px) rotateX(0deg); }
 }
 
 @keyframes txChromeBladeSweep {
@@ -386,8 +599,8 @@ html[data-tx-platform="macos"] body {
 }
 
 @keyframes txWordmarkArrive {
-  0%, 24% { opacity: 0; transform: translate3d(0, 12px, 0); }
-  52%     { opacity: 1; transform: translate3d(0, 0, 0); }
+  0%, 22% { opacity: 0; transform: translate3d(0, 12px, 0); }
+  50%     { opacity: 1; transform: translate3d(0, 0, 0); }
   100%    { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
@@ -397,7 +610,7 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   3. SLEEK MINUTE MICRO-LOADER (REPLACES OLD HEAVY 24-RAY FULLSCREEN LOADER)
+   5. WEIGHTLESS 2.5px AURORA MICRO-LOADER + MINUTE CREST SYNC PILL
    ========================================================================= */
 #tx-micro-rail {
   position: fixed;
@@ -409,19 +622,17 @@ html[data-tx-platform="macos"] body {
   background: rgba(255, 255, 255, 0.05);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease;
+  transition: opacity 0.16s ease;
 }
 
-#tx-micro-rail.is-active {
-  opacity: 1;
-}
+#tx-micro-rail.is-active { opacity: 1; }
 
 #tx-micro-rail-fill {
   height: 100%;
   width: 38%;
   border-radius: 9999px;
   background: linear-gradient(90deg, transparent, #8B5CF6, #38BDF8, #FBBF24, transparent);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.82);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
   animation: txMicroAuroraSlide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
@@ -436,17 +647,17 @@ html[data-tx-platform="macos"] body {
   left: 50%;
   transform: translate3d(-50%, -18px, 0) scale(0.92);
   z-index: 99970;
-  padding: 6px 12px 6px 8px;
+  padding: 5px 11px 5px 8px;
   border-radius: 9999px;
-  background: rgba(12, 14, 24, 0.92);
-  border: 1px solid rgba(56, 189, 248, 0.38);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 14px rgba(139, 92, 246, 0.24);
+  background: rgba(12, 14, 26, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 14px rgba(139, 92, 246, 0.26);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.16s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #tx-common-loader.is-active {
@@ -455,8 +666,8 @@ html[data-tx-platform="macos"] body {
 }
 
 .tx-micro-crest {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   object-fit: contain;
   animation: txMicroCrestPulse 0.95s ease-in-out infinite;
 }
@@ -472,7 +683,7 @@ html[data-tx-platform="macos"] body {
 
 .tx-burst-label {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -486,206 +697,51 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   4. ZOMATO / BLINKIT-STYLE SPARKLING ARENA PROMO BANNER (COLLAPSIBLE)
-   ========================================================================= */
-#tx-arena-banner {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  left: 50%;
-  transform: translate3d(-50%, 0, 0);
-  width: min(calc(100vw - 16px), 460px);
-  z-index: 4650;
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgba(28, 16, 62, 0.94) 0%, rgba(12, 16, 36, 0.96) 55%, rgba(8, 10, 20, 0.97) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.45);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  padding: 8px 10px;
-  overflow: hidden;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-}
-
-#tx-arena-banner.is-hidden {
-  opacity: 0;
-  transform: translate3d(-50%, -140%, 0);
-  pointer-events: none;
-}
-
-#tx-arena-banner.is-collapsed .tx-ab-strip {
-  display: none;
-}
-
-.tx-ab-sparkles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(1.5px 1.5px at 14% 26%, rgba(251, 191, 36, 0.85), transparent),
-    radial-gradient(1.5px 1.5px at 42% 18%, rgba(56, 189, 248, 0.85), transparent),
-    radial-gradient(1.5px 1.5px at 78% 28%, rgba(255, 255, 255, 0.80), transparent),
-    radial-gradient(1.5px 1.5px at 90% 74%, rgba(251, 191, 36, 0.75), transparent);
-  animation: txSparkleTwinkle 2.8s ease-in-out infinite alternate;
-}
-
-@keyframes txSparkleTwinkle {
-  0%   { opacity: 0.35; }
-  100% { opacity: 0.95; }
-}
-
-.tx-ab-top {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tx-ab-search {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(5, 6, 14, 0.82);
-  color: #94A3B8;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  overflow: hidden;
-  text-align: left;
-}
-
-.tx-ab-hint {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  animation: txHintFlipIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes txHintFlipIn {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-.tx-ab-icon-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
-  color: #E2E8F0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.tx-ab-strip {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-top: 8px;
-  padding-bottom: 2px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.tx-ab-strip::-webkit-scrollbar { display: none; }
-
-.tx-ab-card {
-  flex: 0 0 auto;
-  min-width: 210px;
-  padding: 8px 11px;
-  border-radius: 14px;
-  border: 1px solid rgba(56, 189, 248, 0.32);
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22) 0%, rgba(7, 9, 18, 0.90) 100%);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: left;
-  cursor: pointer;
-  color: #FFFFFF;
-}
-
-.tx-ab-card.is-gold {
-  border-color: rgba(251, 191, 36, 0.42);
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.20) 0%, rgba(7, 9, 18, 0.92) 100%);
-}
-
-.tx-ab-card-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.09);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-@media (min-width: 1024px) {
-  #tx-arena-banner {
-    left: auto;
-    right: 22px;
-    transform: none;
-    width: 390px;
-  }
-  #tx-arena-banner.is-hidden {
-    transform: translate3d(0, -140%, 0);
-  }
-}
-
-/* =========================================================================
-   5. PLATFORM-DIFFERENTIATED LIQUID GLASS BOTTOM DOCK (iOS vs ANDROID)
-      - Identical Speed, 6 Tabs, Scrubbing Lens & Smooth Scroll Auto-Hide
-      - iOS: Floating Frosted Cupertino Pill Capsule With Specular Rim
-      - Android: Sleek Material 3 Obsidian Glass Dock With Cyan Active Pill
+   6. THEME-GRADIENT LIQUID GLASS BOTTOM DOCK (OBSIDIAN + VIOLET + ICE CYAN)
+      - Subtle Specular Rim Glassmorphism + Scrubbing Gradient Active Pill
+      - Hides ONLY When Active Modal / Popup / Keyboard Is Open; Always Returns!
    ========================================================================= */
 #tx-native-dock {
   position: fixed;
   left: 50%;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   transform: translate3d(-50%, 0, 0);
-  width: min(calc(100vw - 16px), 446px);
+  width: min(calc(100vw - 14px), 448px);
   z-index: 4800;
   padding: 5px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(20, 23, 40, 0.90) 0%, rgba(8, 10, 18, 0.96) 100%);
-  backdrop-filter: saturate(185%) blur(20px);
-  -webkit-backdrop-filter: saturate(185%) blur(20px);
-  border: 1px solid rgba(56, 189, 248, 0.26);
+  border-radius: 26px;
+  background:
+    linear-gradient(135deg, rgba(139, 92, 246, 0.24) 0%, rgba(13, 16, 34, 0.86) 44%, rgba(14, 165, 233, 0.20) 100%),
+    rgba(8, 10, 20, 0.90);
+  backdrop-filter: saturate(210%) blur(26px);
+  -webkit-backdrop-filter: saturate(210%) blur(26px);
+  border: 1px solid rgba(167, 139, 250, 0.34);
   box-shadow:
-    0 16px 38px rgba(0, 0, 0, 0.84),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    0 18px 42px rgba(0, 0, 0, 0.88),
+    0 0 24px -6px rgba(139, 92, 246, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.22);
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   align-items: center;
   touch-action: pan-x;
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease;
 }
 
-/* iOS Cupertino Liquid Glass Floating Capsule Differentiation */
+/* iOS Cupertino Frosted Capsule Differentiation */
 html[data-tx-platform="ios"] #tx-native-dock {
   border-radius: 9999px;
-  width: min(calc(100vw - 22px), 436px);
-  background: linear-gradient(180deg, rgba(28, 32, 54, 0.72) 0%, rgba(12, 14, 26, 0.82) 100%);
-  backdrop-filter: saturate(220%) blur(30px);
-  -webkit-backdrop-filter: saturate(220%) blur(30px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  width: min(calc(100vw - 20px), 440px);
+  background:
+    linear-gradient(135deg, rgba(139, 92, 246, 0.26) 0%, rgba(20, 24, 44, 0.72) 50%, rgba(56, 189, 248, 0.22) 100%);
+  backdrop-filter: saturate(230%) blur(32px);
+  -webkit-backdrop-filter: saturate(230%) blur(32px);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.82),
-    inset 0 1.2px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    0 20px 46px rgba(0, 0, 0, 0.84),
+    0 0 26px -8px rgba(56, 189, 248, 0.36),
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(139, 92, 246, 0.22);
 }
 
 @media (min-width: 1024px) {
@@ -694,7 +750,7 @@ html[data-tx-platform="ios"] #tx-native-dock {
 
 #tx-native-dock.is-scroll-hidden,
 #tx-native-dock.is-hidden-for-overlay {
-  transform: translate3d(-50%, 124px, 0) scale(0.92) !important;
+  transform: translate3d(-50%, 126px, 0) scale(0.92) !important;
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -705,12 +761,13 @@ html[data-tx-platform="ios"] #tx-native-dock {
   left: 5px;
   width: calc((100% - 10px) / 6);
   height: calc(100% - 10px);
-  border-radius: 17px;
-  background: linear-gradient(145deg, rgba(139, 92, 246, 0.44) 0%, rgba(56, 189, 248, 0.28) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.42);
+  border-radius: 21px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.62) 0%, rgba(99, 102, 241, 0.44) 48%, rgba(56, 189, 248, 0.44) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
   box-shadow:
-    0 6px 18px rgba(139, 92, 246, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    0 6px 20px rgba(139, 92, 246, 0.46),
+    0 0 14px rgba(56, 189, 248, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46);
   transform: translate3d(var(--tx-lens-x, 0px), 0, 0);
   transition: transform 0.24s cubic-bezier(0.22, 1.12, 0.36, 1), box-shadow 0.2s ease;
   pointer-events: none;
@@ -719,8 +776,6 @@ html[data-tx-platform="ios"] #tx-native-dock {
 
 html[data-tx-platform="ios"] #tx-dock-lens {
   border-radius: 9999px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(139, 92, 246, 0.34) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.40);
 }
 
 #tx-native-dock.is-scrubbing #tx-dock-lens {
@@ -732,10 +787,10 @@ html[data-tx-platform="ios"] #tx-dock-lens {
   position: relative;
   z-index: 2;
   min-height: 48px;
-  border-radius: 16px;
+  border-radius: 18px;
   border: none;
   background: transparent;
-  color: #94A3B8;
+  color: #A5B4CF;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -747,14 +802,303 @@ html[data-tx-platform="ios"] #tx-dock-lens {
   transition: color 0.15s ease, transform 0.14s ease;
 }
 
-.tx-dock-item:active { transform: scale(0.91); }
+.tx-dock-item:active { transform: scale(0.90); }
 .tx-dock-item i { font-size: 15px; line-height: 1; transition: color 0.15s ease, transform 0.18s ease; }
 .tx-dock-item span { font-size: 9.5px; font-weight: 700; letter-spacing: 0.015em; line-height: 1.1; white-space: nowrap; }
 .tx-dock-item.is-active { color: #FFFFFF; }
-.tx-dock-item.is-active i { color: #38BDF8; transform: translateY(-1px); filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.55)); }
+.tx-dock-item.is-active i {
+  color: #FFFFFF;
+  transform: translateY(-1px) scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.85));
+}
 
 /* =========================================================================
-   6. OBSIDIAN TOAST ENGINE (OFFLINE, LOW-DATA & SYSTEM NOTIFICATIONS)
+   7. VIDEO PLAYER VISIBILITY & FULL-VIEWPORT STACKING HARDENING
+      Fixes Audio-Only / Invisible Video Overlay Bug Across Home & Feed
+   ========================================================================= */
+#tx-yt-player-overlay:not(.is-active) {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+#tx-yt-player-overlay.is-active,
+#theaterPlayerModal.active,
+#videoModal.active {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 99940 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  background: #050508 !important;
+}
+
+#tx-yt-player-overlay.is-active video,
+#tx-yt-player-overlay.is-active iframe {
+  opacity: 1 !important;
+  visibility: visible !important;
+  width: 100% !important;
+  min-height: 220px !important;
+}
+
+/* =========================================================================
+   8. BIGBASKET + BLINKIT DYNAMIC FESTIVAL & DAILY ESPORTS SPOTLIGHT BANNER
+      Lives Cleanly In-Flow Inside Home (Zero Header Overlap on Explore!)
+   ========================================================================= */
+#tx-festival-spotlight {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  padding: 16px 14px 14px;
+  background:
+    radial-gradient(circle at 50% -10%, var(--tx-fest-glow, rgba(139, 92, 246, 0.36)) 0%, transparent 62%),
+    linear-gradient(168deg, var(--tx-fest-bg1, #130B2E) 0%, var(--tx-fest-bg2, #090B1A) 56%, #05060C 100%);
+  border: 1px solid var(--tx-fest-border, rgba(139, 92, 246, 0.42));
+  box-shadow:
+    0 20px 44px -16px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  isolation: isolate;
+}
+
+/* BigBasket-Style Sweeping Spotlight Cone Beam */
+.tx-fest-beam {
+  position: absolute;
+  top: -24%;
+  left: 50%;
+  width: 185%;
+  height: 120%;
+  pointer-events: none;
+  z-index: 0;
+  transform-origin: top center;
+  background: conic-gradient(
+    from 164deg at 50% 0%,
+    transparent 0deg,
+    var(--tx-fest-beam, rgba(56, 189, 248, 0.16)) 14deg,
+    rgba(255, 255, 255, 0.11) 20deg,
+    var(--tx-fest-beam, rgba(139, 92, 246, 0.14)) 26deg,
+    transparent 42deg
+  );
+  animation: txSpotlightSweep 5.6s ease-in-out infinite alternate;
+}
+
+@keyframes txSpotlightSweep {
+  0%   { transform: translateX(-50%) rotate(-14deg); opacity: 0.65; }
+  50%  { transform: translateX(-50%) rotate(0deg);   opacity: 1; }
+  100% { transform: translateX(-50%) rotate(14deg);  opacity: 0.72; }
+}
+
+/* Blinkit-Style Twinkling Festive Micro-Sparkles */
+.tx-fest-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image:
+    radial-gradient(2px 2px at 12% 16%, var(--tx-fest-accent, #FBBF24), transparent),
+    radial-gradient(1.5px 1.5px at 28% 8%, #FFFFFF, transparent),
+    radial-gradient(2px 2px at 74% 12%, #38BDF8, transparent),
+    radial-gradient(1.5px 1.5px at 88% 22%, var(--tx-fest-accent, #FBBF24), transparent),
+    radial-gradient(1.5px 1.5px at 48% 26%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(2px 2px at 18% 42%, rgba(56, 189, 248, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 84% 40%, rgba(167, 139, 250, 0.85), transparent);
+  animation: txFestSparkleTwinkle 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes txFestSparkleTwinkle {
+  0%   { opacity: 0.32; transform: translateY(0px); }
+  100% { opacity: 0.96; transform: translateY(-2px); }
+}
+
+.tx-fest-header {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.tx-fest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  background: rgba(5, 6, 14, 0.72);
+  border: 1px solid var(--tx-fest-accent, #FBBF24);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tx-fest-accent, #FBBF24);
+  margin-bottom: 6px;
+}
+
+.tx-fest-title {
+  font-family: "Orbitron", "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(20px, 5.6vw, 28px);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  margin: 0;
+  background: linear-gradient(180deg, #FFFFFF 12%, var(--tx-fest-accent, #FDE68A) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.65));
+}
+
+.tx-fest-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #CBD5E1;
+  margin: 4px 0 0;
+}
+
+/* Blinkit/Instamart Vertical-Flipping Search Trigger Inside Banner */
+.tx-fest-search-bar {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(6, 8, 16, 0.84);
+  color: #94A3B8;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s ease, transform 0.14s ease;
+}
+
+.tx-fest-search-bar:active { transform: scale(0.98); }
+
+.tx-fest-search-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: txHintFlipUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes txHintFlipUp {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* BigBasket-Inspired 3x2 Interactive Bento Grid Inside Spotlight */
+.tx-fest-bento {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tx-fest-tile {
+  position: relative;
+  padding: 10px 8px 9px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.11) 0%, rgba(14, 17, 34, 0.88) 46%, rgba(8, 10, 20, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 8px 18px rgba(0, 0, 0, 0.50);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  text-decoration: none;
+  color: #FFFFFF;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), border-color 0.18s ease;
+}
+
+.tx-fest-tile:active { transform: scale(0.94); }
+.tx-fest-tile:hover { border-color: var(--tx-fest-accent, #38BDF8); }
+
+.tx-fest-tile-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--tx-fest-accent, #FBBF24);
+  color: #050508;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tx-fest-tile-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: rgba(139, 92, 246, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  animation: txTileIconFloat 3.4s ease-in-out infinite;
+}
+
+.tx-fest-tile:nth-child(even) .tx-fest-tile-icon { animation-delay: -1.7s; }
+
+@keyframes txTileIconFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-2.5px); }
+}
+
+.tx-fest-tile-name {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #FFFFFF;
+}
+
+.tx-fest-tile-sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: #38BDF8;
+  line-height: 1.1;
+}
+
+/* =========================================================================
+   9. SECURE PAYMENT SHIELD BAR (tickets.html & withdraw.html)
+   ========================================================================= */
+#tx-secure-pay-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4700;
+  width: 100%;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, rgba(6, 78, 59, 0.94) 0%, rgba(12, 20, 38, 0.96) 55%, rgba(6, 78, 59, 0.94) 100%);
+  border-bottom: 1px solid rgba(16, 185, 129, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #A7F3D0;
+}
+
+/* =========================================================================
+   10. OBSIDIAN TOASTS, MODALS, CLAN VOICE FIX, PTR & CMD+K PALETTE
    ========================================================================= */
 #tx-toast-stack {
   position: fixed;
@@ -773,9 +1117,9 @@ html[data-tx-platform="ios"] #tx-dock-lens {
   pointer-events: auto;
   padding: 11px 14px;
   border-radius: 18px;
-  background: rgba(12, 15, 28, 0.96);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.85);
+  background: linear-gradient(145deg, rgba(18, 22, 42, 0.96) 0%, rgba(9, 11, 22, 0.98) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.48);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   display: flex;
   align-items: center;
   gap: 11px;
@@ -824,9 +1168,6 @@ html[data-tx-platform="ios"] #tx-dock-lens {
   to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
-/* =========================================================================
-   7. EXIT CONFIRM, NEW-USER WELCOME GREETING & OFFLINE VAULT MODALS
-   ========================================================================= */
 #tx-exit-confirm,
 #tx-welcome-modal,
 #tx-offline-vault-modal {
@@ -894,9 +1235,7 @@ html[data-tx-platform="ios"] #tx-dock-lens {
   color: #38BDF8;
 }
 
-/* =========================================================================
-   8. CLAN VOICE ROOM MOBILE OVERFLOW FIX
-   ========================================================================= */
+/* Clan Voice Room Mobile Overflow Fix */
 @media (max-width: 767px) {
   body.is-native-app #voiceRoomModal .sheet-card,
   body.is-native-app #clanVoiceModal .sheet-card,
@@ -943,9 +1282,6 @@ html[data-tx-platform="ios"] #tx-dock-lens {
   }
 }
 
-/* =========================================================================
-   9. PULL-TO-REFRESH, CMD+K PALETTE, UPDATE & OFFLINE PILLS
-   ========================================================================= */
 #tx-ptr-pill {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
@@ -1020,7 +1356,7 @@ html[data-tx-platform="ios"] #tx-dock-lens {
 }
 
 /* =========================================================================
-   10. 3-TIER ADAPTIVE PERFORMANCE DEGRADATION (LITE / REDUCED MOTION)
+   11. 3-TIER ADAPTIVE PERFORMANCE DEGRADATION (LITE / REDUCED MOTION)
    ========================================================================= */
 html[data-perf-tier="lite"] .glass-surface,
 html[data-perf-tier="lite"] #tx-native-dock,
@@ -1033,18 +1369,23 @@ body.power-save .glass-surface {
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-perf-tier="lite"] .tx-ab-sparkles,
-html[data-perf-tier="lite"] .tx-splash-star {
-  display: none !important;
+html[data-perf-tier="lite"] .tx-fest-beam,
+html[data-perf-tier="lite"] .tx-fest-sparkles,
+html[data-perf-tier="lite"] .tx-splash-star,
+html[data-perf-tier="lite"] .tx-fest-tile-icon {
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tx-splash-aura,
   .tx-splash-emblem-stage,
+  .tx-splash-emblem-img,
   .tx-splash-chrome-mask::before,
   .tx-splash-star,
   .tx-splash-wordmark,
-  .tx-ab-sparkles,
+  .tx-fest-beam,
+  .tx-fest-sparkles,
+  .tx-fest-tile-icon,
   #tx-micro-rail-fill,
   .tx-micro-crest,
   body.is-native-app.tx-page-entering main {
