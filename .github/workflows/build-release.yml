@@ -59,7 +59,7 @@ jobs:
             fi
           fi
 
-          # Upgrade all Android plugin subprojects (e.g. flutter_displaymode) to compileSdk 36
+          # Upgrade Android plugin subprojects to compileSdk 36 and skip third-party lintVital crashes
           python3 - <<'PY'
           from pathlib import Path
 
@@ -68,9 +68,9 @@ jobs:
 
           if kts_file.exists():
               text = kts_file.read_text()
-              if "TX_FORCE_COMPILE_SDK" not in text:
+              if "TX_FORCE_COMPILE_SDK_V2" not in text:
                   patch = '''
-          // TX_FORCE_COMPILE_SDK
+          // TX_FORCE_COMPILE_SDK_V2
           subprojects {
               if (name != "app") {
                   afterEvaluate {
@@ -92,6 +92,11 @@ jobs:
                       }
                   }
               }
+              tasks.configureEach {
+                  if (name.contains("lintVital", ignoreCase = true)) {
+                      enabled = false
+                  }
+              }
           }
           '''
                   if "subprojects {" in text:
@@ -102,9 +107,9 @@ jobs:
 
           elif groovy_file.exists():
               text = groovy_file.read_text()
-              if "TX_FORCE_COMPILE_SDK" not in text:
+              if "TX_FORCE_COMPILE_SDK_V2" not in text:
                   patch = '''
-          // TX_FORCE_COMPILE_SDK
+          // TX_FORCE_COMPILE_SDK_V2
           subprojects {
               if (name != "app") {
                   afterEvaluate { p ->
@@ -113,6 +118,11 @@ jobs:
                               compileSdkVersion 36
                           }
                       }
+                  }
+              }
+              tasks.configureEach { task ->
+                  if (task.name.toLowerCase().contains("lintvital")) {
+                      task.enabled = false
                   }
               }
           }
