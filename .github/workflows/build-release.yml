@@ -198,6 +198,12 @@ jobs:
           if (-not (Test-Path "windows/CMakeLists.txt")) {
             flutter create --org com.tournyx --project-name tournyx_esports --platforms=windows .
           }
+          $cmakePath = "windows/CMakeLists.txt"
+          $cmake = Get-Content $cmakePath -Raw
+          if ($cmake -notmatch "_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS") {
+            $cmake = $cmake -replace "(project\([^\)]+\))", "`$1`r`nadd_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)"
+            Set-Content -Path $cmakePath -Value $cmake -NoNewline
+          }
 
       - name: Install Dependencies & Build Windows Release
         shell: pwsh
