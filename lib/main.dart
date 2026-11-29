@@ -21,21 +21,24 @@ Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
 
-    // Android 15 Edge-to-Edge & Dark System UI
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ));
+    final isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-    // Portrait Lock for Crisp Arena Browsing (Unlocks Landscape on Fullscreen Streams)
-    await SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
+    // Mobile System UI & Portrait Orientation Lock (Desktop stays resizable)
+    if (isMobile) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ));
+
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    }
 
     // Unlock 90Hz / 120Hz High Refresh Rate on Android Gaming Devices
     if (!kIsWeb && Platform.isAndroid) {
@@ -53,7 +56,7 @@ Future<void> main() async {
     ]);
 
     // Passive OneSignal Push Init (Mobile Only: Android & iOS)
-    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+    if (isMobile) {
       try {
         OneSignal.initialize(TournyxConfig.oneSignalAppId);
       } catch (_) {}
