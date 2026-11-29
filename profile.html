@@ -333,6 +333,88 @@
     }
     .btn-danger-soft:hover:not(:disabled) { background: rgba(244, 63, 94, 0.24); color: #FFFFFF; }
 
+    /* =========================================================================
+   DIAGONAL HOLOGRAPHIC SHINE ANIMATION ON BUTTONS (LITE-MODE SAFE)
+   ========================================================================= */
+.btn-primary,
+.btn-gold,
+.btn-emerald,
+.liquid-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-primary::after,
+.btn-gold::after,
+.btn-emerald::after,
+.liquid-btn::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -130%;
+  width: 56%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 32%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0.08) 68%,
+    transparent 100%
+  );
+  transform: skewX(-24deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes txBtnShineSweep {
+  0% { left: -130%; }
+  100% { left: 165%; }
+}
+
+@keyframes txBtnShinePeriodic {
+  0%, 72% { left: -130%; opacity: 0; }
+  76% { opacity: 1; }
+  94% { left: 165%; opacity: 1; }
+  100% { left: 165%; opacity: 0; }
+}
+
+.btn-primary:hover:not(:disabled)::after,
+.btn-gold:hover:not(:disabled)::after,
+.btn-emerald:hover:not(:disabled)::after,
+.liquid-btn:hover:not(:disabled)::after {
+  animation: txBtnShineSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle idle gleam on hero/primary CTA buttons in Ultra & Balanced tiers */
+html:not([data-perf-tier="lite"]) .btn-primary:not(:disabled)::after,
+html:not([data-perf-tier="lite"]) .btn-gold:not(:disabled)::after,
+html:not([data-perf-tier="lite"]) .btn-emerald:not(:disabled)::after {
+  animation: txBtnShinePeriodic 5.5s ease-in-out infinite;
+}
+
+html[data-perf-tier="lite"] .btn-primary::after,
+html[data-perf-tier="lite"] .btn-gold::after,
+html[data-perf-tier="lite"] .btn-emerald::after,
+html[data-perf-tier="lite"] .liquid-btn::after,
+body.power-save .btn-primary::after,
+body.power-save .btn-gold::after,
+body.power-save .btn-emerald::after,
+body.power-save .liquid-btn::after {
+  display: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary::after,
+  .btn-gold::after,
+  .btn-emerald::after,
+  .liquid-btn::after {
+    display: none !important;
+    animation: none !important;
+  }
+}
     /* Streamer Privacy Shield */
     html.privacy-shield-on .privacy-mask {
       filter: blur(8px);
@@ -1315,13 +1397,7 @@
               <span class="font-mono text-[10px] text-[#10B981] font-bold">Tournyx Shield</span>
             </div>
 
-            <button onclick="openEditModal()" type="button" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-[#8B5CF6]/18 border border-[#8B5CF6]/35 flex items-center justify-center text-[#C4B5FD]"><i class="fa-solid fa-user-pen text-xs"></i></div>
-                <div><div class="font-display text-xs sm:text-sm font-bold text-white">Edit Profile &amp; Phone OTP</div><div class="font-mono text-[10px] text-[#94A3B8]">Personal info, skills, specs &amp; OTP mobile update</div></div>
-              </div>
-              <i class="fa-solid fa-chevron-right text-xs text-[#64748B]"></i>
-            </button>
+            
 
             <button onclick="openPassModal()" type="button" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left">
               <div class="flex items-center gap-3">
@@ -1400,16 +1476,16 @@
             <!-- Interactive Skills & Combat Profile Matrix (Feeds Pro Esports Resume!) -->
             <section class="profile-section-card glass-surface rounded-3xl p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
-                <div>
-                  <h2 class="font-display text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-radar text-[#38BDF8]"></i> Esports Skill Matrix &amp; Specs
-                  </h2>
-                  <p class="font-mono text-[10.5px] text-[#94A3B8]">Synced directly into your Official Esports Resume &amp; Certificate</p>
-                </div>
-                <button id="btnEditSkillsShortcut" onclick="openEditModal('specs')" type="button"
-                  class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase flex-shrink-0">
-                  Tune Specs
-                </button>
+               <div>
+  <h2 class="font-display text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+    <i class="fa-solid fa-radar text-[#38BDF8]"></i> Esports Skill Matrix &amp; Specs
+  </h2>
+  <p class="font-mono text-[10.5px] text-[#94A3B8]">Auto-calculated by Tournyx Skill Engine from verified match telemetry</p>
+</div>
+<button id="btnEditSkillsShortcut" onclick="openEditModal('specs')" type="button"
+  class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase flex-shrink-0">
+  Device Specs
+</button>
               </div>
 
               <div id="skillMatrixBars" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
@@ -1701,28 +1777,17 @@
             </div>
           </div>
 
-          <div class="p-4 rounded-2xl glass-inset space-y-3">
-            <span class="font-mono text-xs font-bold text-[#FBBF24] uppercase block"><i class="fa-solid fa-sliders mr-1.5"></i>Esports Resume Skill Ratings (40–99)</span>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <div class="flex justify-between font-mono text-xs mb-1"><span>Aim &amp; Mechanics</span><strong id="lblSkillAim" class="text-[#38BDF8]">82</strong></div>
-                <input id="inpSkillAim" type="range" min="40" max="99" value="82" oninput="document.getElementById('lblSkillAim').textContent=this.value" class="tx-range">
-              </div>
-              <div>
-                <div class="flex justify-between font-mono text-xs mb-1"><span>Game Sense &amp; Rotation</span><strong id="lblSkillSense" class="text-[#10B981]">80</strong></div>
-                <input id="inpSkillSense" type="range" min="40" max="99" value="80" oninput="document.getElementById('lblSkillSense').textContent=this.value" class="tx-range">
-              </div>
-              <div>
-                <div class="flex justify-between font-mono text-xs mb-1"><span>IGL &amp; Shotcalling</span><strong id="lblSkillIgl" class="text-[#FBBF24]">76</strong></div>
-                <input id="inpSkillIgl" type="range" min="40" max="99" value="76" oninput="document.getElementById('lblSkillIgl').textContent=this.value" class="tx-range">
-              </div>
-              <div>
-                <div class="flex justify-between font-mono text-xs mb-1"><span>Clutch &amp; Comms</span><strong id="lblSkillClutch" class="text-[#C4B5FD]">84</strong></div>
-                <input id="inpSkillClutch" type="range" min="40" max="99" value="84" oninput="document.getElementById('lblSkillClutch').textContent=this.value" class="tx-range">
-              </div>
-            </div>
-          </div>
-        </div>
+          <div class="p-4 rounded-2xl glass-inset border border-[#38BDF8]/35 flex items-start gap-3">
+  <div class="w-10 h-10 rounded-xl bg-[#38BDF8]/16 border border-[#38BDF8]/40 flex items-center justify-center text-[#38BDF8] flex-shrink-0">
+    <i class="fa-solid fa-microchip"></i>
+  </div>
+  <div>
+    <div class="font-display text-xs sm:text-sm font-extrabold text-white">Tournyx Skill Engine • Auto-Calculated</div>
+    <p class="font-body text-xs text-[#94A3B8] mt-0.5 leading-relaxed">
+      Combat Skill Ratings (Aim, Game Sense, IGL &amp; Clutch) are calculated automatically from your verified matches, win rate, frags, and leaderboard tier — manual editing is disabled for fair scouting.
+    </p>
+  </div>
+</div>
 
         <!-- TAB C: PHONE NUMBER WITH MANDATORY 6-DIGIT OTP VERIFICATION + REGION -->
         <div id="epTabContact" class="ep-tab-panel hidden space-y-4">
@@ -2892,7 +2957,7 @@
         const cleanEmail = normStr(email);
         // Hard client-side guard: never write protected telemetry fields from profile edits
         const payload = { ...initialUpdates };
-        ["points", "wins", "matches_played", "hosted", "winnings", "role", "is_premium"].forEach((k) => delete payload[k]);
+       ["points", "wins", "matches_played", "hosted", "winnings", "role", "is_premium", "skills_json"].forEach((k) => delete payload[k]);
 
         let lastError = null;
         for (let attempt = 0; attempt < 14; attempt++) {
@@ -3157,15 +3222,30 @@
       }
 
       function getUserSkillsObj(data) {
-        const raw = parseJsonSafe(data?.skills_json, null);
-        return {
-          aim: Math.min(99, Math.max(40, safeNum(raw?.aim, 82))),
-          sense: Math.min(99, Math.max(40, safeNum(raw?.sense, 80))),
-          igl: Math.min(99, Math.max(40, safeNum(raw?.igl, 76))),
-          clutch: Math.min(99, Math.max(40, safeNum(raw?.clutch, 84)))
-        };
-      }
+  const raw = parseJsonSafe(data?.skills_json, null);
+  if (raw && raw.engine_verified === true) {
+    return {
+      aim: Math.min(99, Math.max(40, safeNum(raw.aim, 50))),
+      sense: Math.min(99, Math.max(40, safeNum(raw.sense, 50))),
+      igl: Math.min(99, Math.max(40, safeNum(raw.igl, 50))),
+      clutch: Math.min(99, Math.max(40, safeNum(raw.clutch, 50)))
+    };
+  }
+  // Auto-calculated baseline from verified telemetry until Tournyx Skill Engine v2 writes engine_verified scores
+  const matches = safeNum(data?.matches_played ?? data?.matches, 0);
+  const wins = safeNum(data?.wins, 0);
+  const pts = safeNum(data?.points, 0);
+  const hosted = safeNum(data?.hosted, 0);
+  const wr = matches > 0 ? (wins / matches) * 100 : 0;
+  const clamp = (n) => Math.min(99, Math.max(45, Math.round(n)));
 
+  return {
+    aim: clamp(48 + Math.min(28, matches * 0.45) + Math.min(22, wr * 0.35)),
+    sense: clamp(48 + Math.min(26, matches * 0.40) + Math.min(24, (pts / 250))),
+    igl: clamp(46 + Math.min(22, wins * 1.6) + Math.min(24, hosted * 1.4) + Math.min(10, matches * 0.15)),
+    clutch: clamp(48 + Math.min(30, wr * 0.45) + Math.min(20, wins * 1.4))
+  };
+}
       function renderSkillsMatrix(data) {
         const sk = getUserSkillsObj(data);
         const bars = document.getElementById("skillMatrixBars");
@@ -3969,12 +4049,7 @@
         document.getElementById("editFpsTier").value = userData.fps_tier || "90 FPS";
         document.getElementById("editControlStyle").value = userData.control_style || "4-Finger Claw + Gyro";
 
-        const sk = getUserSkillsObj(userData);
-        document.getElementById("inpSkillAim").value = String(sk.aim); document.getElementById("lblSkillAim").textContent = String(sk.aim);
-        document.getElementById("inpSkillSense").value = String(sk.sense); document.getElementById("lblSkillSense").textContent = String(sk.sense);
-        document.getElementById("inpSkillIgl").value = String(sk.igl); document.getElementById("lblSkillIgl").textContent = String(sk.igl);
-        document.getElementById("inpSkillClutch").value = String(sk.clutch); document.getElementById("lblSkillClutch").textContent = String(sk.clutch);
-
+        
         document.getElementById("editPhone").value = originalPhone10;
         document.getElementById("inpPhoneOtpCode").value = "";
         document.getElementById("phoneOtpBox").classList.add("hidden");
