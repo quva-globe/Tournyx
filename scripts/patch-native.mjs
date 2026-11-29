@@ -97,7 +97,6 @@ function patchAndroid() {
     xml = xml.replace(/<\/manifest>/i, `${queriesBlock}\n</manifest>`);
   }
 
-  // Verified HTTPS App Links (tournyx.in + app.tournyx.in)
   if (!xml.includes('android:host="tournyx.in"')) {
     const deepLinkFilter = `
             <intent-filter android:autoVerify="true">
@@ -111,7 +110,6 @@ function patchAndroid() {
     xml = xml.replace(/(<\/intent-filter>)/, `$1${deepLinkFilter}`);
   }
 
-  // Custom URL Schemes: OAuth Callback + Direct App Opener + tournyx://
   if (!xml.includes('android:scheme="in.tournyx.app"')) {
     const customSchemeFilter = `
             <intent-filter>
@@ -131,12 +129,12 @@ function patchAndroid() {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v10: Low-Latency Wi-Fi, UPI Intents, Deep Links & Voice FGS).");
+  console.log("✅ Patched AndroidManifest.xml (v10.5).");
 
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v10: Low-Latency Wi-Fi Lock + Anti-Ghost Voice Service)
+  // 2. Write TournyxVoiceService.java (Low-Latency Wi-Fi Lock + Anti-Ghost Voice Service)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -261,11 +259,8 @@ public class TournyxVoiceService extends Service {
 
         if (ACTION_DISABLE_PROJECTION.equals(action)) {
             isProjectionActive = false;
-            if (isVoiceRunning) {
-                promoteForeground(false);
-            } else {
-                teardownAndStop();
-            }
+            if (isVoiceRunning) promoteForeground(false);
+            else teardownAndStop();
             return START_NOT_STICKY;
         }
 
@@ -299,7 +294,6 @@ public class TournyxVoiceService extends Service {
             if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire(4 * 60 * 60 * 1000L);
         } catch (Exception ignored) {}
 
-        // Acquire Low-Latency Wi-Fi Lock so radio sleep never causes ping spikes in FF MAX / BGMI
         try {
             if (wifiLock == null) {
                 WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
@@ -475,9 +469,9 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v10: Low-Latency Wi-Fi Lock + Anti-Ghost Voice).");
+  console.log("✅ Generated TournyxVoiceService.java (v10.5).");
 
-  // 3. Patch MainActivity.java (v10: UPI Intents, Adaptive Screen Share QoS, 60s Password Pin, Game Launch, File Saver)
+  // 3. Patch MainActivity.java (v10.5: FLAG_SECURE Payment Shield, Fullscreen Video View, Welcome Back Push, UPI, QoS Share)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -517,12 +511,17 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.DisplayMetrics;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
@@ -548,6 +547,7 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_MEDIA_WEB = 9045;
     private static final int ROOM_PASS_NOTIF_ID = 7082;
     private static final int WELCOME_NOTIF_ID = 7083;
+    private static final int WELCOME_BACK_NOTIF_ID = 7084;
     private static final String ROOM_CHANNEL_ID = "tournyx_room_launch_v10";
     private static final int OBSIDIAN_BG = Color.parseColor("#050508");
 
@@ -578,6 +578,11 @@ public class MainActivity extends BridgeActivity {
     private PermissionRequest pendingWebMediaRequest;
     private long locPermRequestedAtMs = 0L;
     private LocationListener activeLocationListener;
+
+    // Native Fullscreen Video Overlay (Prevents Audio-Only Invisible Fullscreen Playback)
+    private View customVideoView;
+    private WebChromeClient.CustomViewCallback customVideoCallback;
+    private FrameLayout customVideoContainer;
 
     private boolean permissionDialogShowing = false;
     private boolean pendingAllPermsAfterCurrent = false;
@@ -650,6 +655,39 @@ public class MainActivity extends BridgeActivity {
             settings.setMediaPlaybackRequiresUserGesture(false);
 
             webView.setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
+                @Override
+                public void onShowCustomView(View view, WebChromeClient.CustomViewCallback callback) {
+                    mainHandler.post(() -> {
+                        if (customVideoView != null) {
+                            hideCustomVideoInternal();
+                        }
+                        customVideoView = view;
+                        customVideoCallback = callback;
+                        customVideoContainer = new FrameLayout(MainActivity.this);
+                        customVideoContainer.setBackgroundColor(Color.BLACK);
+                        customVideoContainer.addView(
+                            view,
+                            new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        );
+                        ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+                        decor.addView(
+                            customVideoContainer,
+                            new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        );
+                    });
+                }
+
+                @Override
+                public void onHideCustomView() {
+                    mainHandler.post(MainActivity.this::hideCustomVideoInternal);
+                }
+
                 @Override
                 public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                     if (!isTrustedOrigin(origin)) {
@@ -746,12 +784,25 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void hideCustomVideoInternal() {
+        try {
+            if (customVideoContainer != null && getWindow() != null) {
+                ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+                decor.removeView(customVideoContainer);
+            }
+            if (customVideoCallback != null) customVideoCallback.onCustomViewHidden();
+        } catch (Exception ignored) {}
+        customVideoContainer = null;
+        customVideoView = null;
+        customVideoCallback = null;
+    }
+
     private void ensureRoomAlertChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
                 ROOM_CHANNEL_ID, "Tournyx Arena & Room Vault", NotificationManager.IMPORTANCE_HIGH
             );
-            ch.setDescription("60-second Room Password banners and official Tournyx welcome notifications");
+            ch.setDescription("60-second Room Password banners, Welcome & Welcome Back arena notifications");
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -1029,6 +1080,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        hideCustomVideoInternal();
         try { unregisterReceiver(voiceActionReceiver); } catch (Exception ignored) {}
         try {
             LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
@@ -1044,6 +1096,24 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public boolean isVoiceServiceActive() { return TournyxVoiceService.isVoiceRunning; }
+
+        @JavascriptInterface
+        public boolean isFullscreenVideoActive() { return customVideoView != null; }
+
+        @JavascriptInterface
+        public void exitFullscreenVideo() { mainHandler.post(MainActivity.this::hideCustomVideoInternal); }
+
+        @JavascriptInterface
+        public void setSecureScreen(boolean secure) {
+            mainHandler.post(() -> {
+                if (getWindow() == null) return;
+                if (secure) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            });
+        }
 
         @JavascriptInterface
         public void openOAuthUrl(String url) { mainHandler.post(() -> openChromeCustomTabInternal(url)); }
@@ -1077,6 +1147,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void showWelcomeNotification(String title, String body) {
             mainHandler.post(() -> showNativeNotification(WELCOME_NOTIF_ID, title, body, 0L));
+        }
+
+        @JavascriptInterface
+        public void showWelcomeBackNotification(String title, String body) {
+            mainHandler.post(() -> showNativeNotification(WELCOME_BACK_NOTIF_ID, title, body, 0L));
         }
 
         @JavascriptInterface
@@ -1359,7 +1434,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v10: Adaptive Screen Share QoS, UPI, 60s Password Pin & File Saver).");
+  console.log("✅ Patched MainActivity.java (v10.5: FLAG_SECURE, Fullscreen Video, Welcome Back Push & UPI).");
 
   // 4. Patch Obsidian #050508 Launch Theme in styles.xml
   const stylesPath = path.join(ROOT, "android", "app", "src", "main", "res", "values", "styles.xml");
@@ -1481,10 +1556,9 @@ function patchIOS() {
   if (additions.length > 0) {
     plist = plist.replace(/<\/dict>\s*<\/plist>/i, `${additions.join("\n")}\n</dict>\n</plist>`);
     fs.writeFileSync(plistPath, plist, "utf8");
-    console.log("✅ Patched iOS Info.plist (v10: App Store safe audio bg, UPI schemes, ATS & Face ID).");
+    console.log("✅ Patched iOS Info.plist (v10.5).");
   }
 
-  // Write Mandatory Apple Privacy Manifest (PrivacyInfo.xcprivacy)
   const privacyManifest = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
