@@ -1,0 +1,135 @@
+name: Tournyx v10.0 Cloud Release Builder
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      build_ios:
+        description: "Also compile iOS release archive (macOS runner)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  android_release:
+    name: Build Android APK & Play Store AAB
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tournyx Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Flutter 3.24+
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Ensure Android & iOS Platform Folders Exist
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --org com.tournyx --project-name tournyx_esports --platforms=android,ios .
+          fi
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Auto-Generate Branded App Icons from assets/images/tx_logo.png
+        run: |
+          if [ -f "assets/images/tx_logo.png" ]; then
+            dart run flutter_launcher_icons
+          else
+            echo "Warning: assets/images/tx_logo.png not found — skipping icon gen"
+          fi
+
+      - name: Static Code Analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Configure Release Signing Keystore (If Secrets Present)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TOURNYX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TOURNYX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TOURNYX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TOURNYX_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/tournyx-release.jks
+            cat <<EOF > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=tournyx-release.jks
+          EOF
+            echo "Production signing keystore configured."
+          else
+            echo "No signing secrets found — building with default debug/test signing."
+          fi
+
+      - name: Build Universal Test APK (Obfuscated)
+        run: |
+          flutter build apk --release \
+            --obfuscate \
+            --split-debug-info=build/symbols/android-apk
+
+      - name: Build Google Play Store AAB (Obfuscated)
+        run: |
+          flutter build appbundle --release \
+            --obfuscate \
+            --split-debug-info=build/symbols/android-aab
+
+      - name: Upload Tournyx Universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tournyx-v10-Universal-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+      - name: Upload Google Play Store AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tournyx-v10-PlayStore-AAB
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 14
+
+  ios_release:
+    name: Build iOS App Store Archive
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.build_ios == 'true' }}
+    runs-on: macos-14
+    steps:
+      - name: Checkout Tournyx Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter Stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Install Dependencies & Generate iOS Icons
+        run: |
+          flutter pub get
+          if [ -f "assets/images/tx_logo.png" ]; then
+            dart run flutter_launcher_icons
+          fi
+
+      - name: Build iOS Release (No Codesign for TestFlight/Xcode Export)
+        run: |
+          flutter build ios --release --no-codesign \
+            --obfuscate \
+            --split-debug-info=build/symbols/ios
+
+      - name: Upload iOS Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tournyx-v10-iOS-App
+          path: build/ios/iphoneos/Runner.app
+          retention-days: 14
