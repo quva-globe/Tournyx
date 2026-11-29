@@ -14,12 +14,20 @@
   let activeAdTimer = null;
   let controlsFadeTimer = null;
   let feedObserver = null;
+  let heroAutoTimer = null;
+  let heroObserver = null;
+
   let registeredCatalog = [];
   let currentItem = null;
   let inAdMode = false;
   let currentAdObj = null;
   let adCanSkip = false;
   let isFollowing = false;
+
+  // Per-video engagement state (properly reset on every video switch)
+  let itemLiked = false;
+  let itemDisliked = false;
+  let itemSaved = false;
 
   const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
   let speedIdx = 1;
@@ -53,8 +61,9 @@
     return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
   }
 
-  function isLiteOrSaveData() {
-    return document.documentElement.getAttribute("data-perf-tier") === "lite" ||
+  function isLowDataOrLite() {
+    return localStorage.getItem("tournyx_low_data") === "1" ||
+      document.documentElement.getAttribute("data-perf-tier") === "lite" ||
       Boolean(navigator.connection?.saveData) ||
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
   }
@@ -85,10 +94,474 @@
   }
 
   // =========================================================================
-  // 1. INTEGRATED FULL-BLEED ANIMATED GAMING HERO STAGE + EVENT SLIDER
+  // 0. SELF-CONTAINED SCOPED THEATER PLAYER CSS (ZERO UNSTYLED CONTROL DUMPS)
   // =========================================================================
-  let heroAutoTimer = null;
+  function injectScopedPlayerStyles() {
+    if (document.getElementById("tx-video-engine-self-css")) return;
+    const st = document.createElement("style");
+    st.id = "tx-video-engine-self-css";
+    st.textContent = `
+      #tx-yt-player-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        z-index: 99940 !important;
+        background: #050508 !important;
+        color: #F8FAFC !important;
+        display: none !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      #tx-yt-player-overlay.is-active {
+        display: flex !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+      }
 
+      /* Sticky Top Bar Respecting Device Status Bar Safe Area */
+      #tx-yt-player-overlay .tx-yt-topbar {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
+        background: linear-gradient(180deg, rgba(14, 16, 30, 0.96) 0%, rgba(7, 9, 18, 0.96) 100%);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+        z-index: 10;
+      }
+      #tx-yt-player-overlay .tx-yt-icon-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #FFFFFF;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-yt-icon-btn:active { transform: scale(0.92); }
+
+      /* Scrollable Responsive Body (Stacked Mobile / 2-Column Desktop) */
+      #tx-yt-player-overlay .tx-yt-layout {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        display: flex;
+        flex-direction: column;
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+      }
+      @media (min-width: 1024px) {
+        #tx-yt-player-overlay .tx-yt-layout {
+          flex-direction: row;
+          gap: 20px;
+          padding: 16px 24px 32px;
+          max-width: 1380px;
+          width: 100%;
+          margin: 0 auto;
+        }
+        #tx-yt-player-overlay .tx-yt-stage-col { flex: 1 1 auto; min-width: 0; }
+        #tx-yt-player-overlay .tx-yt-upnext-col { width: 360px; flex-shrink: 0; padding: 0 !important; }
+      }
+
+      /* Locked 16:9 Media Stage (Never Squishes or Collapses) */
+      #tx-yt-player-overlay .tx-yt-video-stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        max-height: 56dvh;
+        background: #000000;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      @media (min-width: 1024px) {
+        #tx-yt-player-overlay .tx-yt-video-stage {
+          border-radius: 18px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          max-height: 68dvh;
+        }
+      }
+      #tx-yt-player-overlay .tx-yt-video-el,
+      #tx-yt-player-overlay .tx-yt-iframe-el {
+        position: absolute;
+        inset: 0;
+        width: 100% !important;
+        height: 100% !important;
+        border: 0;
+        background: #000000;
+        object-fit: contain;
+        z-index: 1;
+      }
+
+      /* Loading / Error Overlay Inside Stage */
+      #tx-yt-player-overlay .tx-yt-stage-msg {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: rgba(5, 5, 8, 0.84);
+        padding: 16px;
+        text-align: center;
+      }
+      #tx-yt-player-overlay .tx-yt-stage-msg.is-active { display: flex; }
+
+      /* Invisible Double-Tap Seek Zones */
+      #tx-yt-player-overlay .tx-yt-seek-zones {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        grid-template-columns: 1fr 1.2fr 1fr;
+      }
+      #tx-yt-player-overlay .tx-yt-seek-feedback {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%) scale(0.85);
+        z-index: 5;
+        padding: 8px 14px;
+        border-radius: 9999px;
+        background: rgba(5, 5, 8, 0.78);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #FFFFFF;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        font-weight: 800;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+      #tx-yt-player-overlay .tx-yt-seek-feedback.is-left { left: 16px; }
+      #tx-yt-player-overlay .tx-yt-seek-feedback.is-right { right: 16px; }
+      #tx-yt-player-overlay .tx-yt-seek-feedback.is-showing {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+      }
+
+      /* Scoped Pre-Roll Sponsor Ad HUD (Hidden Unless .is-active!) */
+      #tx-yt-player-overlay .tx-ad-hud {
+        position: absolute;
+        inset: 0;
+        z-index: 7;
+        display: none;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 10px 12px 52px;
+        background: linear-gradient(180deg, rgba(5,5,8,0.62) 0%, transparent 35%, transparent 65%, rgba(5,5,8,0.82) 100%);
+        pointer-events: none;
+      }
+      #tx-yt-player-overlay .tx-ad-hud.is-active { display: flex; }
+      #tx-yt-player-overlay .tx-ad-top-row,
+      #tx-yt-player-overlay .tx-ad-bottom-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: auto;
+      }
+      #tx-yt-player-overlay .tx-ad-timer-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        background: rgba(5, 5, 8, 0.84);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        color: #F8FAFC;
+      }
+      #tx-yt-player-overlay .tx-ad-tag {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #FBBF24;
+        color: #050508;
+        font-weight: 900;
+        font-size: 9px;
+      }
+      #tx-yt-player-overlay .tx-ad-sponsor-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        max-width: 62%;
+        padding: 6px 10px;
+        border-radius: 12px;
+        background: rgba(10, 12, 24, 0.90);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+      #tx-yt-player-overlay .tx-ad-cta-btn {
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #8B5CF6, #38BDF8);
+        color: #FFFFFF;
+        font-size: 10.5px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-ad-skip-btn {
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(5, 5, 8, 0.86);
+        color: #CBD5E1;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: not-allowed;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-ad-skip-btn.is-ready {
+        background: #FFFFFF;
+        color: #050508;
+        border-color: #FFFFFF;
+        cursor: pointer;
+      }
+
+      /* Sleek Bottom Video Control Bar */
+      #tx-yt-player-overlay .tx-yt-controls {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 8;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 18px 12px 8px;
+        background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.92) 100%);
+        transition: opacity 0.22s ease;
+      }
+      #tx-yt-player-overlay .tx-yt-controls.is-faded {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #tx-yt-player-overlay .tx-yt-progress-wrap {
+        width: 100%;
+        padding: 6px 0;
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-yt-progress-track {
+        position: relative;
+        width: 100%;
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.20);
+        overflow: hidden;
+      }
+      #tx-yt-player-overlay .tx-yt-progress-buf {
+        position: absolute;
+        left: 0; top: 0; bottom: 0; width: 0%;
+        background: rgba(255, 255, 255, 0.32);
+      }
+      #tx-yt-player-overlay .tx-yt-progress-fill {
+        position: absolute;
+        left: 0; top: 0; bottom: 0; width: 0%;
+        background: linear-gradient(90deg, #8B5CF6, #38BDF8);
+      }
+      #tx-yt-player-overlay .tx-yt-progress-fill.is-ad {
+        background: #FBBF24;
+      }
+      #tx-yt-player-overlay .tx-yt-ctrl-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #tx-yt-player-overlay .tx-yt-ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #tx-yt-player-overlay .tx-yt-ctrl-btn {
+        min-width: 34px;
+        height: 34px;
+        padding: 0 8px;
+        border-radius: 10px;
+        border: none;
+        background: rgba(255, 255, 255, 0.10);
+        color: #FFFFFF;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-yt-time-readout {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: #E2E8F0;
+        margin-left: 4px;
+      }
+
+      /* Metadata, Pills, Creator Bar & Up Next Cards */
+      #tx-yt-player-overlay .tx-yt-meta-wrap {
+        padding: 14px 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #tx-yt-player-overlay .tx-yt-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #tx-yt-player-overlay .tx-yt-tag-chip {
+        padding: 3px 9px;
+        border-radius: 9999px;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        color: #38BDF8;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        font-weight: 700;
+      }
+      #tx-yt-player-overlay .tx-yt-title {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.3;
+        color: #FFFFFF;
+      }
+      #tx-yt-player-overlay .tx-yt-stats-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: #94A3B8;
+      }
+      #tx-yt-player-overlay .tx-yt-action-pills {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 2px 0;
+      }
+      #tx-yt-player-overlay .tx-yt-action-pills::-webkit-scrollbar { display: none; }
+      #tx-yt-player-overlay .tx-yt-pill-btn {
+        min-height: 38px;
+        padding: 0 14px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #E2E8F0;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        white-space: nowrap;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-yt-pill-btn.is-active {
+        background: rgba(139, 92, 246, 0.24);
+        border-color: rgba(56, 189, 248, 0.55);
+        color: #FFFFFF;
+      }
+      #tx-yt-player-overlay .tx-yt-creator-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 16px;
+        background: rgba(16, 19, 34, 0.90);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+      }
+      #tx-yt-player-overlay .tx-yt-desc-box {
+        padding: 12px;
+        border-radius: 16px;
+        background: rgba(13, 16, 30, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-yt-desc-text {
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #CBD5E1;
+        word-break: break-word;
+      }
+      #tx-yt-player-overlay .tx-yt-desc-text.is-clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      #tx-yt-player-overlay .tx-yt-upnext-col {
+        padding: 10px 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #tx-yt-player-overlay .tx-upnext-card {
+        width: 100%;
+        padding: 8px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        background: rgba(15, 18, 32, 0.88);
+        color: #FFFFFF;
+        display: flex;
+        gap: 10px;
+        text-align: left;
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-upnext-thumb {
+        position: relative;
+        width: 126px;
+        height: 72px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #000000;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-upnext-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      #tx-yt-player-overlay .tx-upnext-dur {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        padding: 2px 5px;
+        border-radius: 5px;
+        background: rgba(5, 5, 8, 0.86);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 9px;
+        font-weight: 800;
+        color: #FFFFFF;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  // =========================================================================
+  // 1. OPTIONAL FALLBACK HERO STAGE (NEVER OVERWRITES EXISTING HOME HERO OR FESTIVAL BANNER)
+  // =========================================================================
   async function mountGamingHeroStage() {
     const page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
     if (page !== "index.html" && page !== "") return;
@@ -96,9 +569,6 @@
 
     const mainEl = document.querySelector("main");
     if (!mainEl) return;
-
-    // Remove legacy detached festival banner if present
-    document.getElementById("tx-festival-banner")?.remove();
 
     let cfg = null;
     try {
@@ -121,13 +591,17 @@
         poster_url: "og-banner.png"
       }
     ];
-    const events = Array.isArray(cfg?.latest_events) ? cfg.latest_events : [];
     const autoplayMs = Math.max(3500, Number(cfg?.autoplay_ms) || 6500);
 
     const stage = document.createElement("section");
     stage.id = "tx-gaming-hero-stage";
     stage.setAttribute("aria-label", "Featured Gaming Events Stage");
-    mainEl.insertBefore(stage, mainEl.firstChild);
+    const fest = document.getElementById("tx-festival-spotlight");
+    if (fest && fest.parentElement === mainEl) {
+      fest.insertAdjacentElement("afterend", stage);
+    } else {
+      mainEl.insertBefore(stage, mainEl.firstChild);
+    }
 
     let slideIdx = 0;
     let heroMuted = true;
@@ -136,7 +610,7 @@
     const renderHero = (idx) => {
       slideIdx = ((idx % slides.length) + slides.length) % slides.length;
       const s = slides[slideIdx];
-      const useVideo = s.media_type === "video" && !isLiteOrSaveData() && safeUrl(s.media_url);
+      const useVideo = s.media_type === "video" && !isLowDataOrLite() && safeUrl(s.media_url);
       const mediaSrc = safeUrl(s.media_url, "og-banner.png");
       const posterSrc = safeUrl(s.poster_url, "og-banner.png");
       const ctaHref = safeUrl(s.cta_href, "explore.html");
@@ -147,38 +621,10 @@
              autoplay loop playsinline ${heroMuted ? "muted" : ""} preload="metadata"></video>`
         : `<img class="tx-hero-bg-media" src="${escapeHtml(posterSrc)}" alt="" loading="eager">`;
 
-      const eventsHtml = events.length > 0 ? `
-        <div class="tx-hero-event-rail" aria-label="Latest Events">
-          ${events.map((ev) => {
-            const ic = /^fa-[a-z0-9-]+$/i.test(String(ev.icon || "")) ? ev.icon : "fa-bolt";
-            return `
-              <a class="tx-hero-event-card" href="${escapeHtml(safeUrl(ev.href, "explore.html"))}">
-                <div class="tx-hero-event-icon"><i class="fa-solid ${ic}"></i></div>
-                <div style="min-width:0;">
-                  <div style="font-family:JetBrains Mono,monospace;font-size:9.5px;font-weight:700;color:#38BDF8;letter-spacing:0.06em;">${escapeHtml(ev.tag || "EVENT")}</div>
-                  <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${escapeHtml(ev.title || "")}</div>
-                  <div style="font-size:11px;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeHtml(ev.meta || "")}</div>
-                </div>
-              </a>
-            `;
-          }).join("")}
-        </div>
-      ` : "";
-
       stage.innerHTML = `
         <div class="tx-hero-motion-viewport">
           ${mediaHtml}
           <div class="tx-hero-scrim" aria-hidden="true"></div>
-          ${useVideo ? `
-            <div class="tx-hero-media-controls">
-              <button id="txHeroMuteBtn" type="button" class="tx-hero-ctrl-btn" aria-label="Toggle Hero Sound">
-                <i class="fa-solid ${heroMuted ? "fa-volume-xmark" : "fa-volume-high"}"></i>
-              </button>
-              <button id="txHeroPauseBtn" type="button" class="tx-hero-ctrl-btn" aria-label="Toggle Hero Playback">
-                <i class="fa-solid ${heroPaused ? "fa-play" : "fa-pause"}"></i>
-              </button>
-            </div>
-          ` : ""}
           <div class="tx-hero-copy">
             <span class="tx-hero-eyebrow"><i class="fa-solid fa-bolt"></i> ${escapeHtml(s.eyebrow || "LIVE EVENT")}</span>
             <h1 class="tx-hero-headline">${escapeHtml(s.title || "TOURNYX ARENA")}</h1>
@@ -191,13 +637,9 @@
                 </a>
                 ${secHref ? `<a class="tx-btn-glass" href="${escapeHtml(secHref)}" style="min-height:40px;padding:0 14px;font-size:12px;">${escapeHtml(s.secondary_text || "More")}</a>` : ""}
               </div>
-              <div class="tx-hero-dots">
-                ${slides.map((_, i) => `<button type="button" class="tx-hero-dot ${i === slideIdx ? "is-active" : ""}" data-hero-dot="${i}" aria-label="Slide ${i + 1}"></button>`).join("")}
-              </div>
             </div>
           </div>
         </div>
-        ${eventsHtml}
       `;
 
       const vid = stage.querySelector("#txHeroBgVideo");
@@ -206,68 +648,28 @@
         if (heroPaused) vid.pause();
         else vid.play().catch(() => {});
       }
-
-      stage.querySelector("#txHeroMuteBtn")?.addEventListener("click", (e) => {
-        heroMuted = !heroMuted;
-        if (vid) vid.muted = heroMuted;
-        e.currentTarget.innerHTML = `<i class="fa-solid ${heroMuted ? "fa-volume-xmark" : "fa-volume-high"}"></i>`;
-      });
-
-      stage.querySelector("#txHeroPauseBtn")?.addEventListener("click", (e) => {
-        heroPaused = !heroPaused;
-        if (vid) { heroPaused ? vid.pause() : vid.play().catch(() => {}); }
-        e.currentTarget.innerHTML = `<i class="fa-solid ${heroPaused ? "fa-play" : "fa-pause"}"></i>`;
-      });
-
-      stage.querySelectorAll("[data-hero-dot]").forEach((dot) => {
-        dot.addEventListener("click", () => {
-          haptic("light");
-          renderHero(Number(dot.dataset.heroDot));
-          restartHeroTimer();
-        });
-      });
     };
 
-    const restartHeroTimer = () => {
-      clearInterval(heroAutoTimer);
-      if (slides.length <= 1) return;
+    clearInterval(heroAutoTimer);
+    if (slides.length > 1) {
       heroAutoTimer = setInterval(() => {
         if (!document.hidden && !heroPaused && !document.getElementById("tx-yt-player-overlay")?.classList.contains("is-active")) {
           renderHero(slideIdx + 1);
         }
       }, autoplayMs);
-    };
-
-    // Pause Hero Motion Video Automatically When Scrolled Out of View (Battery Guard)
-    if ("IntersectionObserver" in window) {
-      const heroObs = new IntersectionObserver((entries) => {
-        const v = stage.querySelector("#txHeroBgVideo");
-        if (!v) return;
-        const visible = entries[0]?.isIntersecting;
-        if (!visible || heroPaused) v.pause();
-        else v.play().catch(() => {});
-      }, { threshold: 0.25 });
-      heroObs.observe(stage);
     }
 
-    // Touch Swipe on Top Motion Viewport
-    let sx = 0;
-    stage.addEventListener("touchstart", (e) => {
-      if (e.target.closest(".tx-hero-event-rail")) return;
-      sx = e.touches[0]?.clientX || 0;
-    }, { passive: true });
-    stage.addEventListener("touchend", (e) => {
-      if (!sx || e.target.closest(".tx-hero-event-rail")) { sx = 0; return; }
-      const dx = (e.changedTouches[0]?.clientX || 0) - sx;
-      sx = 0;
-      if (Math.abs(dx) > 48) {
-        renderHero(dx < 0 ? slideIdx + 1 : slideIdx - 1);
-        restartHeroTimer();
-      }
-    }, { passive: true });
+    if ("IntersectionObserver" in window) {
+      heroObserver = new IntersectionObserver((entries) => {
+        const v = stage.querySelector("#txHeroBgVideo");
+        if (!v) return;
+        if (!entries[0]?.isIntersecting || heroPaused) v.pause();
+        else v.play().catch(() => {});
+      }, { threshold: 0.25 });
+      heroObserver.observe(stage);
+    }
 
     renderHero(0);
-    restartHeroTimer();
   }
 
   // =========================================================================
@@ -336,7 +738,7 @@
     });
 
     if (registeredCatalog.length === 0) registeredCatalog = extracted;
-    if (isLiteOrSaveData() || !("IntersectionObserver" in window)) return;
+    if (isLowDataOrLite() || !("IntersectionObserver" in window)) return;
 
     feedObserver = new IntersectionObserver((entries) => {
       if (document.getElementById("tx-yt-player-overlay")?.classList.contains("is-active")) return;
@@ -365,11 +767,15 @@
   }
 
   // =========================================================================
-  // 3. FULLSCREEN YOUTUBE-STYLE WATCH PLAYER + PRE-ROLL AD SEQUENCER
+  // 3. FULLSCREEN YOUTUBE-GRADE THEATER WATCH PLAYER + PRE-ROLL AD SEQUENCER
   // =========================================================================
   function ensurePlayerModalDom() {
+    injectScopedPlayerStyles();
     let ov = document.getElementById("tx-yt-player-overlay");
-    if (ov) return ov;
+    if (ov) {
+      if (ov.parentElement !== document.body) document.body.appendChild(ov);
+      return ov;
+    }
 
     ov = document.createElement("div");
     ov.id = "tx-yt-player-overlay";
@@ -378,12 +784,12 @@
     ov.setAttribute("aria-label", "Tournyx Video Player");
     ov.innerHTML = `
       <div class="tx-yt-topbar">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
           <button id="txYtCloseBtn" type="button" class="tx-yt-icon-btn" aria-label="Close Video Player">
             <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div style="min-width:0;">
-            <div style="font-size:12px;font-weight:800;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="txYtTopTitle">Tournyx Watch</div>
+            <div style="font-size:13px;font-weight:800;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="txYtTopTitle">Tournyx Watch</div>
             <div style="font-size:10px;color:#38BDF8;font-family:JetBrains Mono,monospace;" id="txYtTopBadge">HD STREAM</div>
           </div>
         </div>
@@ -395,9 +801,21 @@
       <div class="tx-yt-layout">
         <div class="tx-yt-stage-col">
           <div id="txYtVideoStage" class="tx-yt-video-stage">
-            <video id="txYtVideoEl" class="tx-yt-video-el" playsinline preload="metadata"></video>
+            <video id="txYtVideoEl" class="tx-yt-video-el" playsinline webkit-playsinline preload="metadata"></video>
             <iframe id="txYtIframeEl" class="tx-yt-iframe-el" style="display:none;"
-              allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="YouTube Embed"></iframe>
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowfullscreen title="YouTube Stream"></iframe>
+
+            <!-- Stream Error / Fallback Recovery State -->
+            <div id="txYtStageMsg" class="tx-yt-stage-msg">
+              <i class="fa-solid fa-triangle-exclamation" style="font-size:22px;color:#FBBF24;"></i>
+              <div id="txYtStageMsgText" style="font-size:12.5px;font-weight:700;color:#E2E8F0;max-width:260px;">Could not play this stream inside the app.</div>
+              <div style="display:flex;gap:8px;">
+                <button id="txYtRetryBtn" type="button" style="min-height:36px;padding:0 14px;border-radius:10px;border:none;background:#38BDF8;color:#050508;font-size:11.5px;font-weight:800;cursor:pointer;">Retry</button>
+                <button id="txYtOpenExtBtn" type="button" style="min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#FFFFFF;font-size:11.5px;font-weight:700;cursor:pointer;">Open Externally</button>
+              </div>
+            </div>
 
             <!-- Double-Tap ±10s Seek Feedback -->
             <div id="txYtSeekLeftFb" class="tx-yt-seek-feedback is-left"><i class="fa-solid fa-rotate-left"></i> 10s</div>
@@ -408,7 +826,7 @@
               <div data-zone="right"></div>
             </div>
 
-            <!-- Pre-Roll Ad HUD (Exact Duration + Ending Countdown + Skip / Non-Skip) -->
+            <!-- Pre-Roll Ad HUD -->
             <div id="txAdHud" class="tx-ad-hud">
               <div class="tx-ad-top-row">
                 <div class="tx-ad-timer-pill">
@@ -420,7 +838,7 @@
                 <div class="tx-ad-sponsor-card">
                   <div style="min-width:0;flex:1;">
                     <div id="txAdSponsorName" style="font-size:11px;font-weight:800;color:#38BDF8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Sponsor</div>
-                    <div id="txAdHeadline" style="font-size:11.5px;color:#E2E8F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Featured Campaign</div>
+                    <div id="txAdHeadline" style="font-size:11px;color:#E2E8F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Featured Campaign</div>
                   </div>
                   <a id="txAdCtaLink" class="tx-ad-cta-btn" href="explore.html">Visit</a>
                 </div>
@@ -461,21 +879,25 @@
               <button id="txYtDislikeBtn" type="button" class="tx-yt-pill-btn"><i class="fa-regular fa-thumbs-down"></i><span>Dislike</span></button>
               <button id="txYtShareBtn" type="button" class="tx-yt-pill-btn"><i class="fa-solid fa-share"></i><span>Share</span></button>
               <button id="txYtSaveBtn" type="button" class="tx-yt-pill-btn"><i class="fa-regular fa-bookmark"></i><span>Save</span></button>
+              <button id="txYtExternalPillBtn" type="button" class="tx-yt-pill-btn" style="display:none;"><i class="fa-brands fa-youtube" style="color:#F43F5E;"></i><span>YouTube</span></button>
             </div>
 
             <div class="tx-yt-creator-bar">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                <img id="txYtCreatorAvatar" src="favicon.png" alt="Creator" style="width:40px;height:40px;border-radius:9999px;object-fit:cover;border:1px solid rgba(139,92,246,0.45);">
+                <img id="txYtCreatorAvatar" src="favicon.png" alt="Creator" style="width:40px;height:40px;border-radius:9999px;object-fit:cover;border:1px solid rgba(139,92,246,0.45);flex-shrink:0;">
                 <div style="min-width:0;">
                   <div id="txYtCreatorName" style="font-size:13.5px;font-weight:800;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Tournyx Esports</div>
                   <div style="font-size:11px;color:#94A3B8;">Verified Arena Creator</div>
                 </div>
               </div>
-              <button id="txYtFollowBtn" type="button" class="tx-btn-primary" style="min-height:38px;padding:0 16px;border-radius:9999px;font-size:12px;">Follow</button>
+              <button id="txYtFollowBtn" type="button"
+                style="min-height:36px;padding:0 16px;border-radius:9999px;border:none;background:linear-gradient(135deg,#8B5CF6,#38BDF8);color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;">
+                Follow
+              </button>
             </div>
 
             <div id="txYtDescBox" class="tx-yt-desc-box">
-              <div style="font-size:11px;font-weight:800;color:#38BDF8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">Description</div>
+              <div style="font-size:10.5px;font-weight:800;color:#38BDF8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">Description</div>
               <div id="txYtDescText" class="tx-yt-desc-text is-clamped"></div>
               <div id="txYtDescToggle" style="font-size:11.5px;font-weight:800;color:#A78BFA;margin-top:6px;">Show more</div>
             </div>
@@ -485,7 +907,7 @@
         <!-- Similar Videos / Up Next Vertical Rail -->
         <aside class="tx-yt-upnext-col" aria-label="Similar Videos">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <div style="font-size:13px;font-weight:800;letter-spacing:0.04em;color:#E2E8F0;text-transform:uppercase;">Similar Videos • Up Next</div>
+            <div style="font-size:12.5px;font-weight:800;letter-spacing:0.04em;color:#E2E8F0;text-transform:uppercase;">Similar Videos • Up Next</div>
             <span style="font-family:JetBrains Mono,monospace;font-size:10px;color:#38BDF8;">AUTO QUEUE</span>
           </div>
           <div id="txYtUpNextList" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -510,7 +932,13 @@
     videoEl.poster = poster || "og-banner.png";
     const isHls = /\.m3u8(\?|$)/i.test(url);
     if (isHls && window.Hls && window.Hls.isSupported()) {
-      activeHls = new window.Hls({ maxBufferLength: 20, enableWorker: true });
+      const lowData = isLowDataOrLite();
+      activeHls = new window.Hls({
+        maxBufferLength: lowData ? 10 : 22,
+        maxMaxBufferLength: lowData ? 18 : 40,
+        startLevel: lowData ? 0 : -1,
+        enableWorker: true
+      });
       activeHls.loadSource(url);
       activeHls.attachMedia(videoEl);
     } else {
@@ -530,6 +958,7 @@
     const speedBtn = ov.querySelector("#txYtSpeedBtn");
     const fsBtn = ov.querySelector("#txYtFsBtn");
     const adSkipBtn = ov.querySelector("#txAdSkipBtn");
+    const stageMsg = ov.querySelector("#txYtStageMsg");
 
     const pokeControls = () => {
       controlsEl.classList.remove("is-faded");
@@ -558,7 +987,6 @@
       haptic("light");
     };
 
-    // Double-Tap Left/Right Seek + Center Play/Controls Toggle
     let lastTapAt = 0;
     let lastZone = "";
     ov.querySelector("#txYtSeekZones").addEventListener("click", (e) => {
@@ -613,6 +1041,7 @@
     });
 
     videoEl.addEventListener("play", () => {
+      stageMsg.classList.remove("is-active");
       playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
       pokeControls();
     });
@@ -621,6 +1050,26 @@
       playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
       controlsEl.classList.remove("is-faded");
     });
+
+    videoEl.addEventListener("error", () => {
+      if (inAdMode) return;
+      if (!ov.classList.contains("is-active")) return;
+      stageMsg.classList.add("is-active");
+    });
+
+    ov.querySelector("#txYtRetryBtn").addEventListener("click", () => {
+      stageMsg.classList.remove("is-active");
+      if (currentItem) finishAdAndStartMainVideo(activeSessionToken);
+    });
+
+    const openExternalStream = () => {
+      const url = safeUrl(currentItem?.videoUrl);
+      if (!url) return;
+      if (window.TournyxNative?.openExternal) window.TournyxNative.openExternal(url);
+      else window.open(url, "_blank", "noopener,noreferrer");
+    };
+    ov.querySelector("#txYtOpenExtBtn").addEventListener("click", openExternalStream);
+    ov.querySelector("#txYtExternalPillBtn").addEventListener("click", openExternalStream);
 
     videoEl.addEventListener("timeupdate", () => {
       const cur = Number(videoEl.currentTime) || 0;
@@ -638,7 +1087,6 @@
         progressBuf.style.width = `${Math.min(100, (end / dur) * 100)}%`;
       }
 
-      // Live Pre-Roll Ad Duration & Ending Countdown
       if (inAdMode && currentAdObj) {
         const remaining = Math.max(0, Math.ceil(dur - cur));
         const statusEl = ov.querySelector("#txAdTimeStatus");
@@ -672,7 +1120,6 @@
       if (inAdMode) {
         finishAdAndStartMainVideo(activeSessionToken);
       } else {
-        // Auto-queue top similar video when current clip finishes
         const nextBtn = ov.querySelector("#txYtUpNextList button");
         if (nextBtn) nextBtn.click();
       }
@@ -687,11 +1134,6 @@
 
     ov.querySelector("#txYtCloseBtn").addEventListener("click", closeYouTubePlayer);
 
-    // Engagement Controls (Like / Dislike / Share / Save / Follow / Expand Description)
-    let liked = false;
-    let disliked = false;
-    let saved = false;
-
     const likeBtn = ov.querySelector("#txYtLikeBtn");
     const dislikeBtn = ov.querySelector("#txYtDislikeBtn");
     const saveBtn = ov.querySelector("#txYtSaveBtn");
@@ -699,36 +1141,36 @@
 
     likeBtn.addEventListener("click", () => {
       haptic("light");
-      liked = !liked;
-      if (liked) disliked = false;
-      likeBtn.classList.toggle("is-active", liked);
-      dislikeBtn.classList.toggle("is-active", disliked);
+      itemLiked = !itemLiked;
+      if (itemLiked) itemDisliked = false;
+      likeBtn.classList.toggle("is-active", itemLiked);
+      dislikeBtn.classList.toggle("is-active", itemDisliked);
       const baseLikes = Number(currentItem?.likes) || 0;
-      ov.querySelector("#txYtLikeCount").textContent = String(baseLikes + (liked ? 1 : 0));
-      window.dispatchEvent(new CustomEvent("tournyx:video-like", { detail: { id: currentItem?.id, liked } }));
+      ov.querySelector("#txYtLikeCount").textContent = String(baseLikes + (itemLiked ? 1 : 0));
+      window.dispatchEvent(new CustomEvent("tournyx:video-like", { detail: { id: currentItem?.id, liked: itemLiked } }));
     });
 
     dislikeBtn.addEventListener("click", () => {
       haptic("light");
-      disliked = !disliked;
-      if (disliked) liked = false;
-      dislikeBtn.classList.toggle("is-active", disliked);
-      likeBtn.classList.toggle("is-active", liked);
+      itemDisliked = !itemDisliked;
+      if (itemDisliked) itemLiked = false;
+      dislikeBtn.classList.toggle("is-active", itemDisliked);
+      likeBtn.classList.toggle("is-active", itemLiked);
       ov.querySelector("#txYtLikeCount").textContent = String(Number(currentItem?.likes) || 0);
     });
 
     saveBtn.addEventListener("click", () => {
       haptic("light");
-      saved = !saved;
-      saveBtn.classList.toggle("is-active", saved);
-      saveBtn.innerHTML = `<i class="${saved ? "fa-solid" : "fa-regular"} fa-bookmark"></i><span>${saved ? "Saved" : "Save"}</span>`;
+      itemSaved = !itemSaved;
+      saveBtn.classList.toggle("is-active", itemSaved);
+      saveBtn.innerHTML = `<i class="${itemSaved ? "fa-solid" : "fa-regular"} fa-bookmark"></i><span>${itemSaved ? "Saved" : "Save"}</span>`;
     });
 
     followBtn.addEventListener("click", () => {
       haptic("light");
       isFollowing = !isFollowing;
       followBtn.textContent = isFollowing ? "Following" : "Follow";
-      followBtn.className = isFollowing ? "tx-btn-glass" : "tx-btn-primary";
+      followBtn.style.background = isFollowing ? "rgba(255,255,255,0.10)" : "linear-gradient(135deg,#8B5CF6,#38BDF8)";
     });
 
     const shareHandler = () => {
@@ -750,7 +1192,6 @@
       tog.textContent = clamped ? "Show more" : "Show less";
     });
 
-    // Desktop Keyboard Shortcuts While Watch View Is Active
     document.addEventListener("keydown", (e) => {
       if (!ov.classList.contains("is-active")) return;
       if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -795,8 +1236,11 @@
     const progressFill = ov.querySelector("#txYtProgressFill");
     const controlsEl = ov.querySelector("#txYtControls");
     const seekZones = ov.querySelector("#txYtSeekZones");
+    const stageMsg = ov.querySelector("#txYtStageMsg");
+    const extPill = ov.querySelector("#txYtExternalPillBtn");
 
     adHud.classList.remove("is-active");
+    stageMsg.classList.remove("is-active");
     progressFill.classList.remove("is-ad");
     progressFill.style.width = "0%";
 
@@ -808,10 +1252,13 @@
       controlsEl.style.display = "none";
       seekZones.style.display = "none";
       iframeEl.style.display = "block";
-      iframeEl.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+      if (extPill) extPill.style.display = "inline-flex";
+      const safeOrigin = /^https?:/i.test(window.location.origin) ? `&origin=${encodeURIComponent(window.location.origin)}` : "";
+      iframeEl.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1${safeOrigin}`;
       return;
     }
 
+    if (extPill) extPill.style.display = "none";
     iframeEl.style.display = "none";
     iframeEl.src = "about:blank";
     videoEl.style.display = "block";
@@ -821,10 +1268,15 @@
     videoEl.muted = false;
 
     const cleanSrc = safeUrl(currentItem.videoUrl);
-    if (!cleanSrc) return;
+    if (!cleanSrc) {
+      stageMsg.classList.add("is-active");
+      return;
+    }
     attachVideoSource(videoEl, cleanSrc, currentItem.posterUrl);
     videoEl.play().catch(() => {
       videoEl.muted = true;
+      const muteBtn = ov.querySelector("#txYtMuteBtn");
+      if (muteBtn) muteBtn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
       videoEl.play().catch(() => {});
     });
   }
@@ -833,6 +1285,9 @@
     if (!item) return;
     const token = ++activeSessionToken;
     currentItem = item;
+    itemLiked = false;
+    itemDisliked = false;
+    itemSaved = false;
     if (Array.isArray(catalog) && catalog.length > 0) registeredCatalog = catalog;
 
     pauseAllFeedAndHeroVideos();
@@ -841,14 +1296,23 @@
 
     const ov = ensurePlayerModalDom();
     ov.classList.add("is-active");
-    ov.scrollTop = 0;
+    const layoutScroll = ov.querySelector(".tx-yt-layout");
+    if (layoutScroll) layoutScroll.scrollTop = 0;
 
-    // Populate Metadata, Tags, Creator, Description & Similar Videos
+    // Reset per-video interaction buttons cleanly
+    ov.querySelector("#txYtLikeBtn")?.classList.remove("is-active");
+    ov.querySelector("#txYtDislikeBtn")?.classList.remove("is-active");
+    const saveBtn = ov.querySelector("#txYtSaveBtn");
+    if (saveBtn) {
+      saveBtn.classList.remove("is-active");
+      saveBtn.innerHTML = '<i class="fa-regular fa-bookmark"></i><span>Save</span>';
+    }
+
     ov.querySelector("#txYtTopTitle").textContent = item.title || "Tournyx Watch";
     ov.querySelector("#txYtTopBadge").textContent = item.isLive ? "LIVE STREAM" : (item.game || "HD CLUTCH");
     ov.querySelector("#txYtTitle").textContent = item.title || "Untitled Stream";
     ov.querySelector("#txYtStatsRow").innerHTML = `
-      ${item.isLive ? '<span class="tx-live-badge">LIVE</span>' : ""}
+      ${item.isLive ? '<span style="padding:2px 6px;border-radius:5px;background:#F43F5E;color:#fff;font-weight:900;font-size:9px;">LIVE</span>' : ""}
       <span>${escapeHtml(item.views || "1.2K views")}</span>
       <span>•</span>
       <span>${escapeHtml(item.publishedAt || "Just now")}</span>
@@ -887,7 +1351,7 @@
       });
     });
 
-    // Check Pre-Roll Sponsor Ad Eligibility (Skippable or Non-Skippable)
+    // Check Pre-Roll Sponsor Ad Eligibility
     const cfg = await loadAdsConfig();
     if (token !== activeSessionToken) return;
 
@@ -937,7 +1401,6 @@
     videoEl.muted = false;
     attachVideoSource(videoEl, safeUrl(ad.media_url), safeUrl(ad.poster_url, "og-banner.png"));
 
-    // Fail-Safe: If sponsor ad fails or stalls >4.2s, jump cleanly into user's video (never trap user!)
     const onAdError = () => {
       if (inAdMode && token === activeSessionToken) finishAdAndStartMainVideo(token);
     };
@@ -977,12 +1440,20 @@
       ov.classList.remove("is-active");
     }
 
-    document.body.classList.remove("modal-open");
+    if (document.querySelectorAll(".sheet-overlay.active, .modal.active").length === 0) {
+      document.body.classList.remove("modal-open");
+    }
     notifyShellOverlay(false);
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   }
 
-  // Expose Public Engine API for index.html, explore.html & reels.html
+  window.addEventListener("pagehide", () => {
+    clearInterval(heroAutoTimer);
+    if (heroObserver) { try { heroObserver.disconnect(); } catch (e) {} }
+    if (feedObserver) { try { feedObserver.disconnect(); } catch (e) {} }
+    closeYouTubePlayer();
+  });
+
   window.TournyxVideoEngine = {
     mountHero: mountGamingHeroStage,
     initFeedAutoplay,
@@ -994,6 +1465,7 @@
   };
 
   window.addEventListener("DOMContentLoaded", () => {
+    injectScopedPlayerStyles();
     mountGamingHeroStage();
     setTimeout(() => initFeedAutoplay(document), 450);
   });
