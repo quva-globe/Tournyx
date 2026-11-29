@@ -11,7 +11,6 @@ class OfflineVaultCache extends ChangeNotifier {
 
   Box<String>? _vaultBox;
   Box<String>? _queueBox;
-
   int _sessionBytesTransferred = 0;
 
   double get sessionDataMb => _sessionBytesTransferred / (1024 * 1024);
@@ -27,9 +26,6 @@ class OfflineVaultCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===========================================================================
-  // 1. REGISTERED MATCHES VAULT (Room IDs, Passwords, Slot #, Roster Offline!)
-  // ===========================================================================
   Future<void> saveRegisteredMatches(List> matches) async {
     final payload = jsonEncode({
       'updated_at': DateTime.now().toIso8601String(),
@@ -42,7 +38,7 @@ class OfflineVaultCache extends ChangeNotifier {
 
   List> getCachedRegisteredMatches() {
     final raw = _vaultBox?.get('registered_matches');
-    if (raw == null || raw.isEmpty) return [];
+    if (raw == null || raw.isEmpty) return >[];
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       final list = decoded['matches'];
@@ -53,7 +49,7 @@ class OfflineVaultCache extends ChangeNotifier {
             .toList();
       }
     } catch (_) {}
-    return [];
+    return >[];
   }
 
   String? getMatchesLastSyncLabel() {
@@ -73,16 +69,12 @@ class OfflineVaultCache extends ChangeNotifier {
     }
   }
 
-  // ===========================================================================
-  // 2. USER PROFILE DOSSIER & WINNINGS SUMMARY CACHE
-  // ===========================================================================
   Future<void> saveUserProfile(Map<String, dynamic> profile) async {
     final clean = Map<String, dynamic>.from(profile)
       ..remove('password')
       ..remove('password_hash')
       ..remove('phone_otp_hash')
       ..remove('email_reset_otp_hash');
-
     final payload = jsonEncode(clean);
     await _vaultBox?.put('user_profile', payload);
     trackDataBytes(payload.length);
@@ -99,9 +91,6 @@ class OfflineVaultCache extends ChangeNotifier {
     return null;
   }
 
-  // ===========================================================================
-  // 3. EXPLORE FEATURED CUPS & PROMO BANNERS SWR CACHE
-  // ===========================================================================
   Future<void> savePromoBanners(List> banners) async {
     final payload = jsonEncode(banners);
     await _vaultBox?.put('promo_banners', payload);
@@ -111,7 +100,7 @@ class OfflineVaultCache extends ChangeNotifier {
 
   List> getCachedPromoBanners() {
     final raw = _vaultBox?.get('promo_banners');
-    if (raw == null || raw.isEmpty) return [];
+    if (raw == null || raw.isEmpty) return >[];
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
@@ -121,12 +110,9 @@ class OfflineVaultCache extends ChangeNotifier {
             .toList();
       }
     } catch (_) {}
-    return [];
+    return >[];
   }
 
-  // ===========================================================================
-  // 4. OFFLINE ACTION QUEUE (Safe Non-Financial Actions Synced on Reconnect)
-  // ===========================================================================
   Future<void> enqueueOfflineAction(String type, Map<String, dynamic> data) async {
     final id = 'act_${DateTime.now().millisecondsSinceEpoch}';
     await _queueBox?.put(
@@ -142,7 +128,7 @@ class OfflineVaultCache extends ChangeNotifier {
   }
 
   List> getPendingOfflineActions() {
-    if (_queueBox == null) return [];
+    if (_queueBox == null) return >[];
     final out = >[];
     for (final raw in _queueBox!.values) {
       try {
@@ -158,9 +144,6 @@ class OfflineVaultCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===========================================================================
-  // 5. CACHE METRICS & SAFE CACHE CLEANER (Preserves Login & Saved Accounts)
-  // ===========================================================================
   int estimateVaultSizeKb() {
     int bytes = 0;
     for (final v in _vaultBox?.values ?? const <String>[]) {
