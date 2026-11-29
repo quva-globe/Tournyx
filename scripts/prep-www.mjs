@@ -191,6 +191,10 @@ function patchHtmlForNative(html, flags, fileName) {
   if (!isShell && !out.includes("native-bridge.js")) {
     injections.push('<script src="native-bridge.js"></script>');
   }
+  
+  if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-cache-shield.js")) && !out.includes("tournyx-cache-shield.js")) {
+    injections.push('<script src="js/tournyx-cache-shield.js"></script>');
+  }
   if (!isShell && flags.videoCss && !out.includes("video-player.css")) {
     injections.push('<link rel="stylesheet" href="vendor/video-player.css">');
   }
@@ -259,5 +263,23 @@ if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
   console.error("❌ Error: index.html was not found in repository root!");
   process.exit(1);
 }
-
+// Build bundled device asset manifest for instant 0ms offline Cache Storage pre-warming
+const assetManifestList = [];
+function collectLocalAssets(dir, relBase = "") {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectLocalAssets(full, rel);
+    } else if (/\.(css|js|png|svg|ico|woff2|json)$/i.test(entry.name) && entry.name !== "tx-asset-manifest.json") {
+      assetManifestList.push(rel);
+    }
+  }
+}
+collectLocalAssets(OUT_DIR);
+fs.writeFileSync(
+  path.join(OUT_DIR, "tx-asset-manifest.json"),
+  JSON.stringify({ version: "10.6.0", builtAt: new Date().toISOString(), assets: assetManifestList.slice(0, 120) }, null, 2),
+  "utf8"
+);
 console.log(`✅ Tournyx v10.5 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s). Vendors:`, flags);
