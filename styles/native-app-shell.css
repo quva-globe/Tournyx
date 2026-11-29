@@ -1393,3 +1393,70 @@ html[data-perf-tier="lite"] .tx-fest-tile-icon {
     transition: none !important;
   }
 }
+/* =========================================================================
+   12. PERMANENT TOP-LINE LOADER REMOVAL & ELEMENT-LEVEL SKELETON REFRESH
+   ========================================================================= */
+#tx-micro-rail,
+#tx-micro-rail-fill,
+#tx-common-loader,
+#tx-loader-rail,
+#tx-loader-rail-fill,
+#txPageSwitchLine,
+#txPageSwitchPill {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Smooth Element-Level Skeleton Shimmer During Refresh or Uncached Hydration */
+.tx-skel-btn {
+  background: linear-gradient(90deg, rgba(24, 27, 48, 0.92) 20%, rgba(56, 63, 102, 0.95) 50%, rgba(24, 27, 48, 0.92) 80%) !important;
+  background-size: 220% 100% !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  animation: txElemSkelShimmer 1.15s infinite linear !important;
+  pointer-events: none !important;
+}
+
+.tx-skel-bar {
+  display: inline-block;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+body.tx-refresh-skeleton main .glass-surface,
+body.tx-refresh-skeleton main .tournament-card,
+body.tx-refresh-skeleton main #dailyCheckinCard,
+body.tx-refresh-skeleton main #openScrimsStripTrack > *,
+body.tx-refresh-skeleton main #socialFeedContainer > * {
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+body.tx-refresh-skeleton main .glass-surface::after,
+body.tx-refresh-skeleton main .tournament-card::after,
+body.tx-refresh-skeleton main #dailyCheckinCard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: linear-gradient(
+    90deg,
+    rgba(11, 13, 24, 0.86) 0%,
+    rgba(36, 42, 74, 0.92) 48%,
+    rgba(11, 13, 24, 0.86) 100%
+  );
+  background-size: 220% 100%;
+  animation: txElemSkelShimmer 1.1s infinite linear;
+  pointer-events: none;
+}
+
+@keyframes txElemSkelShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+html[data-perf-tier="lite"] .tx-skel-btn,
+html[data-perf-tier="lite"] body.tx-refresh-skeleton main .glass-surface::after {
+  animation: none !important;
+}
