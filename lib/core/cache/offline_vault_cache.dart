@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+typedef VaultRecord = Map<String, dynamic>;
+
 class OfflineVaultCache extends ChangeNotifier {
   OfflineVaultCache._();
   static final OfflineVaultCache instance = OfflineVaultCache._();
@@ -26,7 +28,7 @@ class OfflineVaultCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveRegisteredMatches(List> matches) async {
+  Future<void> saveRegisteredMatches(List<VaultRecord> matches) async {
     final payload = jsonEncode({
       'updated_at': DateTime.now().toIso8601String(),
       'matches': matches,
@@ -36,27 +38,27 @@ class OfflineVaultCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  List> getCachedRegisteredMatches() {
+  List<VaultRecord> getCachedRegisteredMatches() {
     final raw = _vaultBox?.get('registered_matches');
-    if (raw == null || raw.isEmpty) return >[];
+    if (raw == null || raw.isEmpty) return <VaultRecord>[];
     try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final decoded = jsonDecode(raw) as VaultRecord;
       final list = decoded['matches'];
       if (list is List) {
         return list
             .whereType()
-            .map((m) => Map<String, dynamic>.from(m))
+            .map((m) => VaultRecord.from(m))
             .toList();
       }
     } catch (_) {}
-    return >[];
+    return <VaultRecord>[];
   }
 
   String? getMatchesLastSyncLabel() {
     final raw = _vaultBox?.get('registered_matches');
     if (raw == null) return null;
     try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final decoded = jsonDecode(raw) as VaultRecord;
       final ts = DateTime.tryParse(decoded['updated_at']?.toString() ?? '');
       if (ts == null) return null;
       final diff = DateTime.now().difference(ts);
@@ -69,8 +71,8 @@ class OfflineVaultCache extends ChangeNotifier {
     }
   }
 
-  Future<void> saveUserProfile(Map<String, dynamic> profile) async {
-    final clean = Map<String, dynamic>.from(profile)
+  Future<void> saveUserProfile(VaultRecord profile) async {
+    final clean = VaultRecord.from(profile)
       ..remove('password')
       ..remove('password_hash')
       ..remove('phone_otp_hash')
@@ -81,39 +83,39 @@ class OfflineVaultCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  Map<String, dynamic>? getCachedUserProfile() {
+  VaultRecord? getCachedUserProfile() {
     final raw = _vaultBox?.get('user_profile');
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      if (decoded is Map) return VaultRecord.from(decoded);
     } catch (_) {}
     return null;
   }
 
-  Future<void> savePromoBanners(List> banners) async {
+  Future<void> savePromoBanners(List<VaultRecord> banners) async {
     final payload = jsonEncode(banners);
     await _vaultBox?.put('promo_banners', payload);
     trackDataBytes(payload.length);
     notifyListeners();
   }
 
-  List> getCachedPromoBanners() {
+  List<VaultRecord> getCachedPromoBanners() {
     final raw = _vaultBox?.get('promo_banners');
-    if (raw == null || raw.isEmpty) return >[];
+    if (raw == null || raw.isEmpty) return <VaultRecord>[];
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
         return decoded
             .whereType()
-            .map((e) => Map<String, dynamic>.from(e))
+            .map((e) => VaultRecord.from(e))
             .toList();
       }
     } catch (_) {}
-    return >[];
+    return <VaultRecord>[];
   }
 
-  Future<void> enqueueOfflineAction(String type, Map<String, dynamic> data) async {
+  Future<void> enqueueOfflineAction(String type, VaultRecord data) async {
     final id = 'act_${DateTime.now().millisecondsSinceEpoch}';
     await _queueBox?.put(
       id,
@@ -127,13 +129,13 @@ class OfflineVaultCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  List> getPendingOfflineActions() {
-    if (_queueBox == null) return >[];
-    final out = >[];
+  List<VaultRecord> getPendingOfflineActions() {
+    if (_queueBox == null) return <VaultRecord>[];
+    final out = <VaultRecord>[];
     for (final raw in _queueBox!.values) {
       try {
         final decoded = jsonDecode(raw);
-        if (decoded is Map) out.add(Map<String, dynamic>.from(decoded));
+        if (decoded is Map) out.add(VaultRecord.from(decoded));
       } catch (_) {}
     }
     return out;
