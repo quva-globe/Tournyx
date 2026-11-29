@@ -16,7 +16,7 @@ on:
         type: choice
         options: ["true", "false"]
       build_windows:
-        description: "Build Windows Desktop x64 Package (.zip / .exe)"
+        description: "Build Windows Desktop Package (.zip / .exe)"
         required: false
         default: "true"
         type: choice
@@ -59,11 +59,21 @@ jobs:
             fi
           fi
 
-      - name: Install Dependencies & Generate Icons
+      - name: Install Dependencies & Generate Android Icons Only
         run: |
           flutter pub get
           if [ -f "assets/images/tx_logo.png" ]; then
-            dart run flutter_launcher_icons
+            cat <<EOF > flutter_launcher_icons_android.yaml
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/images/tx_logo.png"
+            adaptive_icon_background: "#050508"
+            adaptive_icon_foreground: "assets/images/tx_logo.png"
+            min_sdk_android: 24
+          EOF
+            dart run flutter_launcher_icons -f flutter_launcher_icons_android.yaml
+            rm -f flutter_launcher_icons_android.yaml
           fi
 
       - name: Static Code Analysis
@@ -120,17 +130,41 @@ jobs:
           channel: "stable"
           cache: true
 
-      - name: Ensure iOS Scaffolding Exists
+      - name: Ensure iOS Scaffolding & iOS 15.5 Target
         run: |
           if [ ! -d "ios/Runner.xcodeproj" ]; then
             flutter create --org com.tournyx --project-name tournyx_esports --platforms=ios .
           fi
+          if [ -f "ios/Runner.xcodeproj/project.pbxproj" ]; then
+            sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-5]\.[0-4];/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' ios/Runner.xcodeproj/project.pbxproj
+          fi
 
-      - name: Install Dependencies & Generate iOS Icons
+      - name: Install Dependencies & Generate iOS Icons Only
         run: |
           flutter pub get
           if [ -f "assets/images/tx_logo.png" ]; then
-            dart run flutter_launcher_icons
+            cat <<EOF > flutter_launcher_icons_ios.yaml
+          flutter_launcher_icons:
+            android: false
+            ios: true
+            image_path: "assets/images/tx_logo.png"
+            remove_alpha_ios: true
+          EOF
+            dart run flutter_launcher_icons -f flutter_launcher_icons_ios.yaml
+            rm -f flutter_launcher_icons_ios.yaml
+          fi
+
+      - name: Enforce iOS 15.5 in Podfile (Required by mobile_scanner)
+        run: |
+          if [ ! -f "ios/Podfile" ]; then
+            flutter build ios --config-only --no-codesign || true
+          fi
+          if [ -f "ios/Podfile" ]; then
+            sed -i '' "s/^# *platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+            sed -i '' "s/^platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+            if ! grep -q "^platform :ios" ios/Podfile; then
+              printf "platform :ios, '15.5'\n%s\n" "$(cat ios/Podfile)" > ios/Podfile
+            fi
           fi
 
       - name: Build iOS Release (No Codesign)
@@ -203,7 +237,6 @@ jobs:
           if [ ! -d "macos/Runner.xcodeproj" ]; then
             flutter create --org com.tournyx --project-name tournyx_esports --platforms=macos .
           fi
-          # Ensure outbound network access is permitted in macOS sandbox entitlements
           if [ -f "macos/Runner/Release.entitlements" ] && ! grep -q "com.apple.security.network.client" macos/Runner/Release.entitlements; then
             sed -i '' 's|</dict>|  <key>com.apple.security.network.client</key>\n  <true/>\n</dict>|' macos/Runner/Release.entitlements
           fi
