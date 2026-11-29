@@ -10,12 +10,12 @@ const FALLBACK_LOGO_URL =
   "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEg_20wCR-WBMpQmw3vxcYUf-vxIO1PYDJoQN_Sid3UDjA9tf0cuX0eH40jbzHoJad4cxbnjhPjqfCw1Z5V1LhgN9zFuIQC0fJjecTy3D9PFu5WjR2H1wHwTD1bUGnXY_NiApWn5gMs6velcQngSzKoP1yHzX0cVsFSUFM8zIefcbiPayY7680Kz0V0ZAAE/s1264/1000093706.png";
 
 const BG_OBS = { r: 5, g: 5, b: 8, alpha: 1 };
+const BG_PURE_BLACK = { r: 0, g: 0, b: 0, alpha: 1 };
 const BG_TRANS = { r: 0, g: 0, b: 0, alpha: 0 };
 
 async function resolveMasterLogo() {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
-  // Priority 1: Newly uploaded metallic crest at assets/images/tx_logo.png
   const newUploadedCrest = path.join(ASSETS_DIR, "images", "tx_logo.png");
   if (fs.existsSync(newUploadedCrest)) {
     const meta = await sharp(newUploadedCrest).metadata();
@@ -25,7 +25,6 @@ async function resolveMasterLogo() {
     }
   }
 
-  // Priority 2: Transparent cutout in repository root
   const rootTransparent = path.join(ROOT, "logo-transparent.png");
   if (fs.existsSync(rootTransparent)) {
     const meta = await sharp(rootTransparent).metadata();
@@ -35,7 +34,6 @@ async function resolveMasterLogo() {
     }
   }
 
-  // Priority 3: Custom uploaded logo in assets/
   const customAsset = path.join(ASSETS_DIR, "tournyx-icon.png");
   if (fs.existsSync(customAsset)) {
     const meta = await sharp(customAsset).metadata();
@@ -45,7 +43,6 @@ async function resolveMasterLogo() {
     }
   }
 
-  // Priority 4: High-res favicon
   const rootFavicon = path.join(ROOT, "favicon.png");
   if (fs.existsSync(rootFavicon)) {
     const meta = await sharp(rootFavicon).metadata();
@@ -62,10 +59,10 @@ async function resolveMasterLogo() {
 }
 
 /**
- * Produces a genuine frameless 512x512 transparent silhouette at assets/logo-transparent-clean.png.
- * - Preserves alpha if source already has >8% real transparent pixels (e.g., clean PNG cutout).
- * - Otherwise executes a border-seeded dark/purple backdrop flood fill + 2-pass smooth edge feathering
- *   so solid obsidian/violet square backdrops are removed cleanly right up to the metallic crest contour.
+ * Edge-safe 512x512 transparent silhouette extractor.
+ * - Preserves alpha untouched if source already has >6% real transparency.
+ * - Otherwise strips ONLY the outer solid/near-black backdrop connected to the 4 corners,
+ *   protecting dark-purple dragon mane pixels from being nibbled.
  */
 async function prepareTransparentMaster(sourcePath, outPath) {
   const { data, info } = await sharp(sourcePath)
@@ -85,14 +82,11 @@ async function prepareTransparentMaster(sourcePath, outPath) {
   }
 
   let cutoutBuf;
-  if (transparentCount / total > 0.08) {
+  if (transparentCount / total > 0.06) {
     cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
   } else {
-    // Sample 8 perimeter anchor pixels (4 corners + 4 edge midpoints) to capture backdrop gradients
-    const anchors = [
-      [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3],
-      [Math.floor(w / 2), 2], [Math.floor(w / 2), h - 3],
-      [2, Math.floor(h / 2)], [w - 3, Math.floor(h / 2)]
+    const corners = [
+      [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]
     ].map(([ax, ay]) => {
       const o = (ay * w + ax) * 4;
       return [px[o], px[o + 1], px[o + 2]];
@@ -104,34 +98,33 @@ async function prepareTransparentMaster(sourcePath, outPath) {
     let head = 0;
     let tail = 0;
 
-    const isBackdropPixel = (idx) => {
+    const isOuterBackdrop = (idx) => {
       const o = idx * 4;
       const r = px[o], g = px[o + 1], b = px[o + 2], a = px[o + 3];
       if (a < 24) return true;
 
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      const maxC = Math.max(r, g, b);
-      const minC = Math.min(r, g, b);
-      const sat = maxC - minC;
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
 
-      // 1. Direct Euclidean color match against any sampled outer edge backdrop anchor
-      for (let k = 0; k < anchors.length; k++) {
-        const dr = r - anchors[k][0];
-        const dg = g - anchors[k][1];
-        const db = b - anchors[k][2];
-        if ((dr * dr + dg * dg + db * db) <= 3600) return true; // dist <= 60
+      // Protect saturated purple/violet/cyan logo pixels from ever being removed
+      if (sat > 38 && luma > 22) return false;
+
+      // Pure/near-black backdrop
+      if (luma < 20 && sat < 26) return true;
+
+      // Tight Euclidean match against outer 4 corners (dist <= 40)
+      for (let k = 0; k < corners.length; k++) {
+        const dr = r - corners[k][0];
+        const dg = g - corners[k][1];
+        const db = b - corners[k][2];
+        if ((dr * dr + dg * dg + db * db) <= 1600) return true;
       }
-
-      // 2. Dark obsidian or dark radial purple/navy halo connected to outer border
-      if (luma < 42 && sat < 48) return true;
-      if (luma < 72 && b >= r - 8 && b > g + 10 && g < 48) return true;
-
       return false;
     };
 
     const seed = (x, y) => {
       const idx = y * w + x;
-      if (!visited[idx] && isBackdropPixel(idx)) {
+      if (!visited[idx] && isOuterBackdrop(idx)) {
         visited[idx] = 1;
         queue[tail++] = idx;
       }
@@ -147,29 +140,24 @@ async function prepareTransparentMaster(sourcePath, outPath) {
 
       const x = idx % w;
       const y = (idx - x) / w;
-      if (x > 0 && !visited[idx - 1] && isBackdropPixel(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
-      if (x < w - 1 && !visited[idx + 1] && isBackdropPixel(idx + 1)) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
-      if (y > 0 && !visited[idx - w] && isBackdropPixel(idx - w)) { visited[idx - w] = 1; queue[tail++] = idx - w; }
-      if (y < h - 1 && !visited[idx + w] && isBackdropPixel(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+      if (x > 0 && !visited[idx - 1] && isOuterBackdrop(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+      if (x < w - 1 && !visited[idx + 1] && isOuterBackdrop(idx + 1)) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+      if (y > 0 && !visited[idx - w] && isOuterBackdrop(idx - w)) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+      if (y < h - 1 && !visited[idx + w] && isOuterBackdrop(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
     }
 
-    // 2-Pass Anti-Aliased Contour Feathering (Eliminates Dark Square Fringe Around Emblem)
-    for (let pass = 0; pass < 2; pass++) {
-      for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          const idx = y * w + x;
-          if (removed[idx]) continue;
-          const touchesVoid =
-            removed[idx - 1] || removed[idx + 1] || removed[idx - w] || removed[idx + w] ||
-            px[(idx - 1) * 4 + 3] < 64 || px[(idx + 1) * 4 + 3] < 64 ||
-            px[(idx - w) * 4 + 3] < 64 || px[(idx + w) * 4 + 3] < 64;
-          if (!touchesVoid) continue;
-
+    // Gentle 1-pass anti-aliased edge smoothing strictly on dark fringe pixels
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        if (removed[idx]) continue;
+        if (removed[idx - 1] || removed[idx + 1] || removed[idx - w] || removed[idx + w]) {
           const o = idx * 4;
-          const luma = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
-          if (luma < 92) {
-            const keepRatio = Math.max(0.15, (luma - 24) / 72);
-            px[o + 3] = Math.round(px[o + 3] * keepRatio);
+          const r = px[o], g = px[o + 1], b = px[o + 2];
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          if (luma < 42 && sat < 30) {
+            px[o + 3] = Math.round(px[o + 3] * Math.max(0.35, luma / 42));
           }
         }
       }
@@ -180,7 +168,7 @@ async function prepareTransparentMaster(sourcePath, outPath) {
 
   let trimmedBuf = cutoutBuf;
   try {
-    trimmedBuf = await sharp(cutoutBuf).trim({ threshold: 10 }).png().toBuffer();
+    trimmedBuf = await sharp(cutoutBuf).trim({ threshold: 8 }).png().toBuffer();
   } catch (e) {}
 
   const centeredLogo = await sharp(trimmedBuf)
@@ -268,17 +256,17 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     .png()
     .toFile(path.join(ROOT, "og-banner.png"));
 
-  console.log("✅ Website icons, logo-full.png & OG banner updated from frameless crest.");
+  console.log("✅ Website icons & edge-safe crest generated.");
 }
 
 async function generateSourceAssets(cleanTransparentPath) {
   await renderSquareIcon(cleanTransparentPath, 1024, 0.84, BG_OBS, path.join(ASSETS_DIR, "icon-only.png"), "#050508");
-  await renderSquareIcon(cleanTransparentPath, 1024, 0.66, BG_TRANS, path.join(ASSETS_DIR, "icon-foreground.png"));
+  await renderSquareIcon(cleanTransparentPath, 1024, 0.68, BG_TRANS, path.join(ASSETS_DIR, "icon-foreground.png"));
   await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG_OBS } })
     .png()
     .toFile(path.join(ASSETS_DIR, "icon-background.png"));
-  await renderSquareIcon(cleanTransparentPath, 2732, 0.24, BG_OBS, path.join(ASSETS_DIR, "splash.png"), "#050508");
-  console.log("✅ Master 1024px icons & frameless clean cutout built in assets/.");
+  await renderSquareIcon(cleanTransparentPath, 2732, 0.24, BG_PURE_BLACK, path.join(ASSETS_DIR, "splash.png"), "#000000");
+  console.log("✅ Master 1024px icons & pure-black splash built in assets/.");
 }
 
 async function writeAndroidIcons(cleanTransparentPath) {
@@ -302,7 +290,7 @@ async function writeAndroidIcons(cleanTransparentPath) {
     }
     await renderSquareIcon(cleanTransparentPath, d.legacy, 0.84, BG_OBS, path.join(outDir, "ic_launcher.png"), "#050508");
     await renderSquareIcon(cleanTransparentPath, d.legacy, 0.80, BG_OBS, path.join(outDir, "ic_launcher_round.png"), "#050508");
-    await renderSquareIcon(cleanTransparentPath, d.fg, 0.66, BG_TRANS, path.join(outDir, "ic_launcher_foreground.png"));
+    await renderSquareIcon(cleanTransparentPath, d.fg, 0.68, BG_TRANS, path.join(outDir, "ic_launcher_foreground.png"));
   }
 
   const valuesDir = path.join(resDir, "values");
@@ -331,10 +319,10 @@ async function writeAndroidIcons(cleanTransparentPath) {
   ];
   for (const sp of splashTargets) {
     if (fs.existsSync(path.dirname(sp)) || sp.endsWith(path.join("drawable", "splash.png"))) {
-      await renderSquareIcon(cleanTransparentPath, 1080, 0.30, BG_OBS, sp, "#050508");
+      await renderSquareIcon(cleanTransparentPath, 1080, 0.30, BG_PURE_BLACK, sp, "#000000");
     }
   }
-  console.log("✅ Android adaptive icons & splash built cleanly.");
+  console.log("✅ Android adaptive icons & pure-black splash built cleanly.");
 }
 
 async function writeIOSIcons(cleanTransparentPath) {
@@ -347,11 +335,11 @@ async function writeIOSIcons(cleanTransparentPath) {
   if (fs.existsSync(splashSetDir)) {
     for (const f of fs.readdirSync(splashSetDir)) {
       if (f.endsWith(".png")) {
-        await renderSquareIcon(cleanTransparentPath, 1242, 0.28, BG_OBS, path.join(splashSetDir, f), "#050508");
+        await renderSquareIcon(cleanTransparentPath, 1242, 0.28, BG_PURE_BLACK, path.join(splashSetDir, f), "#000000");
       }
     }
   }
-  console.log("✅ iOS opaque 1024px AppIcon & splash built cleanly.");
+  console.log("✅ iOS opaque 1024px AppIcon & pure-black splash built cleanly.");
 }
 
 async function main() {
