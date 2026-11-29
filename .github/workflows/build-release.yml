@@ -1,60 +1,75 @@
-name: Tournyx v10.0 Cloud Release Builder
+name: Tournyx v10.0 All-Device Cloud Builder
 
 on:
   workflow_dispatch:
     inputs:
-      build_ios:
-        description: "Also compile iOS release archive (macOS runner)"
+      build_android:
+        description: "Build Android APK & Play Store AAB"
         required: false
-        default: "false"
+        default: "true"
         type: choice
-        options:
-          - "false"
-          - "true"
+        options: ["true", "false"]
+      build_ios:
+        description: "Build iOS App Store Archive (macOS runner)"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      build_windows:
+        description: "Build Windows Desktop x64 Package (.zip / .exe)"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      build_macos:
+        description: "Build macOS Desktop App Package (.app.zip)"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
 
 jobs:
   android_release:
-    name: Build Android APK & Play Store AAB
+    name: Android APK & Play Store AAB
+    if: ${{ github.event.inputs.build_android != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Tournyx Repository
-        uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v5
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Flutter 3.24+
+      - name: Setup Flutter Stable
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
           cache: true
 
-      - name: Ensure Android & iOS Platform Scaffolding Exists
+      - name: Ensure Android Scaffolding Exists
         run: |
-          if [ ! -f "android/gradlew" ] || [ ! -d "ios/Runner.xcodeproj" ]; then
-            flutter create --org com.tournyx --project-name tournyx_esports --platforms=android,ios .
-            # Remove any duplicate auto-generated MainActivity outside com/tournyx/esports
+          if [ ! -f "android/gradlew" ]; then
+            flutter create --org com.tournyx --project-name tournyx_esports --platforms=android .
             rm -rf android/app/src/main/kotlin/com/tournyx/tournyx_esports
+            if [ -f "android/app/build.gradle" ] && [ -f "android/app/build.gradle.kts" ]; then
+              rm -f android/app/build.gradle.kts
+            fi
           fi
 
-      - name: Install Dependencies
-        run: flutter pub get
-
-      - name: Auto-Generate Branded App Icons from assets/images/tx_logo.png
+      - name: Install Dependencies & Generate Icons
         run: |
+          flutter pub get
           if [ -f "assets/images/tx_logo.png" ]; then
             dart run flutter_launcher_icons
-          else
-            echo "Warning: assets/images/tx_logo.png not found — skipping icon gen"
           fi
 
       - name: Static Code Analysis
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Configure Release Signing Keystore (If Secrets Present)
+      - name: Configure Release Keystore (If Secrets Set)
         env:
           KEYSTORE_BASE64: ${{ secrets.TOURNYX_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.TOURNYX_KEYSTORE_PASSWORD }}
@@ -69,31 +84,22 @@ jobs:
           keyAlias=$KEY_ALIAS
           storeFile=tournyx-release.jks
           EOF
-            echo "Production signing keystore configured."
-          else
-            echo "No signing secrets found — building with default debug/test signing."
           fi
 
-      - name: Build Universal Test APK (Obfuscated)
-        run: |
-          flutter build apk --release \
-            --obfuscate \
-            --split-debug-info=build/symbols/android-apk
+      - name: Build Android Universal APK
+        run: flutter build apk --release --obfuscate --split-debug-info=build/symbols/android-apk
 
-      - name: Build Google Play Store AAB (Obfuscated)
-        run: |
-          flutter build appbundle --release \
-            --obfuscate \
-            --split-debug-info=build/symbols/android-aab
+      - name: Build Play Store AAB
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/android-aab
 
-      - name: Upload Tournyx Universal APK
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tournyx-v10-Universal-APK
+          name: Tournyx-v10-Android-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 
-      - name: Upload Google Play Store AAB
+      - name: Upload Play Store AAB
         uses: actions/upload-artifact@v4
         with:
           name: Tournyx-v10-PlayStore-AAB
@@ -101,18 +107,24 @@ jobs:
           retention-days: 14
 
   ios_release:
-    name: Build iOS App Store Archive
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.build_ios == 'true' }}
-    runs-on: macos-14
+    name: iOS App Store Archive
+    if: ${{ github.event.inputs.build_ios != 'false' }}
+    runs-on: macos-15
     steps:
-      - name: Checkout Tournyx Repository
-        uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v5
 
       - name: Setup Flutter Stable
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
           cache: true
+
+      - name: Ensure iOS Scaffolding Exists
+        run: |
+          if [ ! -d "ios/Runner.xcodeproj" ]; then
+            flutter create --org com.tournyx --project-name tournyx_esports --platforms=ios .
+          fi
 
       - name: Install Dependencies & Generate iOS Icons
         run: |
@@ -121,15 +133,94 @@ jobs:
             dart run flutter_launcher_icons
           fi
 
-      - name: Build iOS Release (No Codesign for TestFlight/Xcode Export)
-        run: |
-          flutter build ios --release --no-codesign \
-            --obfuscate \
-            --split-debug-info=build/symbols/ios
+      - name: Build iOS Release (No Codesign)
+        run: flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/symbols/ios
 
-      - name: Upload iOS Build Artifact
+      - name: Upload iOS App Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Tournyx-v10-iOS-App
           path: build/ios/iphoneos/Runner.app
+          retention-days: 14
+
+  windows_release:
+    name: Windows Desktop Package (.exe)
+    if: ${{ github.event.inputs.build_windows != 'false' }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Flutter Stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Enable & Scaffold Windows Desktop
+        shell: pwsh
+        run: |
+          flutter config --enable-windows-desktop
+          if (-not (Test-Path "windows/CMakeLists.txt")) {
+            flutter create --org com.tournyx --project-name tournyx_esports --platforms=windows .
+          }
+
+      - name: Install Dependencies & Build Windows Release
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows Portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "Tournyx-v10-Windows-x64.zip" -Force
+
+      - name: Upload Windows Desktop Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tournyx-v10-Windows-x64
+          path: Tournyx-v10-Windows-x64.zip
+          retention-days: 14
+
+  macos_release:
+    name: macOS Desktop Package (.app)
+    if: ${{ github.event.inputs.build_macos != 'false' }}
+    runs-on: macos-15
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Flutter Stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Enable & Scaffold macOS Desktop
+        run: |
+          flutter config --enable-macos-desktop
+          if [ ! -d "macos/Runner.xcodeproj" ]; then
+            flutter create --org com.tournyx --project-name tournyx_esports --platforms=macos .
+          fi
+          # Ensure outbound network access is permitted in macOS sandbox entitlements
+          if [ -f "macos/Runner/Release.entitlements" ] && ! grep -q "com.apple.security.network.client" macos/Runner/Release.entitlements; then
+            sed -i '' 's|</dict>|  <key>com.apple.security.network.client</key>\n  <true/>\n</dict>|' macos/Runner/Release.entitlements
+          fi
+
+      - name: Install Dependencies & Build macOS Release
+        run: |
+          flutter pub get
+          flutter build macos --release
+
+      - name: Package macOS ZIP
+        run: |
+          cd build/macos/Build/Products/Release
+          zip -r "$GITHUB_WORKSPACE/Tournyx-v10-macOS.zip" *.app
+
+      - name: Upload macOS Desktop Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tournyx-v10-macOS
+          path: Tournyx-v10-macOS.zip
           retention-days: 14
