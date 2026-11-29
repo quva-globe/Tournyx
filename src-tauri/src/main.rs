@@ -21,7 +21,7 @@ fn main() {
             let mut builder = WebviewWindowBuilder::new(
                 app,
                 "main",
-                WebviewUrl::App("index.html".into()),
+                WebviewUrl::App("app-shell.html".into()),
             )
             .title("Tournyx Esports")
             .inner_size(1280.0, 820.0)
@@ -29,6 +29,14 @@ fn main() {
             .resizable(true)
             .center()
             .visible(false);
+
+            // Windows: Unlock WebView2 Video Autoplay, Hardware Decode & Low-Latency Audio/Capture
+            #[cfg(target_os = "windows")]
+            {
+                builder = builder.additional_browser_args(
+                    "--autoplay-policy=no-user-gesture-required --enable-features=MediaFoundationD3D11VideoCapture,HardwareMediaKeyHandling --disable-features=AudioServiceOutOfProcess",
+                );
+            }
 
             // macOS: Native Apple Liquid Glass (Transparent Vibrancy + Overlay Traffic Lights)
             #[cfg(target_os = "macos")]
@@ -39,10 +47,10 @@ fn main() {
                     .hidden_title(true);
             }
 
-            // Windows & Linux: Solid Obsidian #050508 Zero-Flash Surface
+            // Windows & Linux: Pure Black #000000 Zero-Flash Surface Matching Metallic Splash
             #[cfg(not(target_os = "macos"))]
             {
-                builder = builder.background_color(tauri::window::Color(5, 5, 8, 255));
+                builder = builder.background_color(tauri::window::Color(0, 0, 0, 255));
             }
 
             let window = builder.build()?;
