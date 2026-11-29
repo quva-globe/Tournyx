@@ -3802,6 +3802,20 @@
           if (!data?.ok) {
             throw new Error(data?.error || "WhatsApp gateway rejected the OTP request.");
           }
+
+          const grp = document.getElementById(els.group);
+          grp?.classList.remove("hidden");
+          grp?.classList.add("flex");
+          document.getElementById(els.otp)?.focus();
+          showToast("6-digit OTP sent to your WhatsApp!", true);
+          startOtpCooldown(ctx);
+        } catch (err) {
+          showToast(err?.message || "Failed to send WhatsApp OTP. Please retry.");
+        } finally {
+          inFlight.delete("sendOtp");
+          if (otpCooldownSec <= 0) btnReset(els.sendBtn);
+        }
+      }
           
 
       function onOtpInputTyped(inp, ctx) {
