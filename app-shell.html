@@ -41,7 +41,7 @@
       visibility: hidden;
       pointer-events: none;
       z-index: 1;
-      transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.12s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .tx-stage-frame.is-visible {
@@ -51,7 +51,7 @@
       z-index: 5;
     }
 
-    /* Instamart-Style Floating Active Clan Voice Pill Above Liquid Glass Dock */
+    /* Floating Active Clan Voice Pill Above Theme-Gradient Liquid Glass Dock */
     #tx-floating-voice-pill {
       position: fixed;
       left: 50%;
@@ -147,22 +147,26 @@
   </style>
 </head>
 <body class="is-native-app">
-  <!-- Stacked Native Frames: Main Content + Persistent Clan Voice Host (Full Media & Fullscreen Enabled) -->
+  <!-- 0ms Keep-Alive Multi-Tab Stage (Zero Reload on Tab Switch + Dynamic Sub-Page Frame) -->
   <div id="tx-shell-stage">
-    <iframe id="tx-main-frame" class="tx-stage-frame is-visible" allowfullscreen
+    <iframe id="tx-frame-index" data-pool-key="index.html" class="tx-stage-frame is-visible" allowfullscreen
       allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
-      title="Tournyx Arena"></iframe>
-    <iframe id="tx-clans-frame" class="tx-stage-frame" allowfullscreen
+      title="Tournyx Home"></iframe>
+    <iframe id="tx-frame-explore" data-pool-key="explore.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Explore"></iframe>
+    <iframe id="tx-frame-matches" data-pool-key="matches.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Matches"></iframe>
+    <iframe id="tx-frame-clans" data-pool-key="clans.html" class="tx-stage-frame" allowfullscreen
       allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
       title="Tournyx Clans & Voice"></iframe>
-  </div>
-
-  <!-- Sleek 2.5px Top Aurora Hairline + Minute Pulsing Crest Sync Pill -->
-  <div id="tx-micro-rail" aria-hidden="true"><div id="tx-micro-rail-fill"></div></div>
-  <div id="tx-common-loader" role="status" aria-live="polite">
-    <img class="tx-micro-crest" src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="">
-    <span class="tx-micro-dot" aria-hidden="true"></span>
-    <span id="tx-loader-label" class="tx-burst-label">Syncing</span>
+    <iframe id="tx-frame-profile" data-pool-key="profile.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Profile"></iframe>
+    <iframe id="tx-frame-sub" data-pool-key="__sub__" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Sub View"></iframe>
   </div>
 
   <!-- Obsidian Connectivity, Welcome Back & System Toast Stack -->
@@ -206,7 +210,7 @@
     </div>
   </div>
 
-  <!-- Zero-Internet Offline Match Vault Sheet (Opened Cleanly Only From Offline Pill or Profile/Matches) -->
+  <!-- Zero-Internet Offline Match Vault Sheet -->
   <div id="tx-offline-vault-modal" role="dialog" aria-modal="true" aria-labelledby="txVaultTitle">
     <div class="tx-vault-sheet">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
@@ -249,7 +253,7 @@
     </div>
   </div>
 
-  <!-- Theme-Gradient Liquid Glass Bottom Dock (Main Persistent Widget on All Pages Except Login & Active Modals) -->
+  <!-- Theme-Gradient Liquid Glass Bottom Dock -->
   <nav id="tx-native-dock" aria-label="Tournyx Primary Navigation" style="display:none;">
     <div id="tx-dock-lens" aria-hidden="true"></div>
     <button type="button" class="tx-dock-item is-active" data-dock-idx="0" data-dock-tab="index.html"><i class="fa-solid fa-house"></i><span>Home</span></button>
@@ -311,7 +315,6 @@
         }[s]));
       }
 
-      // 3-Tier Adaptive Performance Engine (Ultra / Balanced / Lite)
       function applyAdaptivePerfTier(manualTier) {
         let tier = manualTier || localStorage.getItem("tournyx_perf_tier") || "";
         if (!tier) {
@@ -334,27 +337,30 @@
           !navigator.onLine;
       }
 
-      const mainFrame = document.getElementById("tx-main-frame");
-      const clansFrame = document.getElementById("tx-clans-frame");
+      // 5 Persistent Keep-Alive Tab Frames + 1 Shared Sub-Page Frame
+      const POOL_FRAMES = {
+        "index.html": document.getElementById("tx-frame-index"),
+        "explore.html": document.getElementById("tx-frame-explore"),
+        "matches.html": document.getElementById("tx-frame-matches"),
+        "clans.html": document.getElementById("tx-frame-clans"),
+        "profile.html": document.getElementById("tx-frame-profile"),
+        "__sub__": document.getElementById("tx-frame-sub")
+      };
+      const ALL_FRAMES = Object.values(POOL_FRAMES).filter(Boolean);
+      const loadedFrameKeys = new Set();
+      const frameUsageOrder = [];
+
       const dockEl = document.getElementById("tx-native-dock");
       const dockLens = document.getElementById("tx-dock-lens");
       const dockItems = Array.from(dockEl?.querySelectorAll("[data-dock-tab]") || []);
       const voicePill = document.getElementById("tx-floating-voice-pill");
-      const microRail = document.getElementById("tx-micro-rail");
-      const loaderEl = document.getElementById("tx-common-loader");
-      const loaderLabelEl = document.getElementById("tx-loader-label");
       const exitConfirmEl = document.getElementById("tx-exit-confirm");
       const welcomeModalEl = document.getElementById("tx-welcome-modal");
       const vaultModalEl = document.getElementById("tx-offline-vault-modal");
       const toastStackEl = document.getElementById("tx-toast-stack");
 
-      let activeLayer = "main";
+      let activeFrameKey = "index.html";
       let currentPage = "index.html";
-      let clansLoaded = false;
-      let isNavigating = false;
-      let navLockTimer = null;
-      let loaderDelayTimer = null;
-      let loaderFailsafeTimer = null;
       let overlayHidesDock = false;
       let isSecureScreenOn = false;
       let hangupCooldownUntil = 0;
@@ -362,6 +368,10 @@
       let lastToastAt = 0;
       let lastToastKey = "";
       let voiceState = { active: false, roomName: "Tournyx Squad Voice", muted: false, speaker: true, sharing: false };
+
+      function getActiveFrame() {
+        return POOL_FRAMES[activeFrameKey] || POOL_FRAMES["index.html"];
+      }
 
       function isTrustedMessageOrigin(origin) {
         if (!origin || origin === "null" || origin === window.location.origin) return true;
@@ -382,18 +392,44 @@
         } catch (e) {}
       }
 
-      // Automatic Android FLAG_SECURE Payment Shield Toggle (tickets.html & withdraw.html)
+      // Pause videos in hidden frames so audio never bleeds across tabs
+      function pauseHiddenFrameVideos(keepKey) {
+        Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
+          if (k === keepKey || k === "clans.html" || !frame) return;
+          try {
+            frame.contentDocument?.querySelectorAll("video")?.forEach((v) => {
+              if (!v.paused) v.pause();
+            });
+          } catch (e) {}
+        });
+      }
+
+      // Low-RAM Guard: on Lite tier, keep max 3 background frames alive
+      function enforceLiteMemoryBudget(currentKey) {
+        if (document.documentElement.getAttribute("data-perf-tier") !== "lite") return;
+        const maxAlive = 3;
+        while (frameUsageOrder.length > maxAlive) {
+          const victim = frameUsageOrder.find((k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active));
+          if (!victim) break;
+          const f = POOL_FRAMES[victim];
+          if (f) {
+            f.removeAttribute("data-loaded-url");
+            f.src = "about:blank";
+          }
+          loadedFrameKeys.delete(victim);
+          const idx = frameUsageOrder.indexOf(victim);
+          if (idx >= 0) frameUsageOrder.splice(idx, 1);
+        }
+      }
+
       function syncSecureScreen(forceState = null) {
-        const pageFile = (activeLayer === "clans" ? "clans.html" : (currentPage.split("?")[0].split("#")[0] || "index.html")).toLowerCase();
+        const pageFile = (currentPage.split("?")[0].split("#")[0] || "index.html").toLowerCase();
         const shouldSecure = forceState !== null ? Boolean(forceState) : SECURE_PAYMENT_PAGES.has(pageFile);
         if (shouldSecure === isSecureScreenOn) return;
         isSecureScreenOn = shouldSecure;
-        try {
-          window.TournyxAndroidBridge?.setSecureScreen?.(isSecureScreenOn);
-        } catch (e) {}
+        try { window.TournyxAndroidBridge?.setSecureScreen?.(isSecureScreenOn); } catch (e) {}
       }
 
-      // Unified Obsidian Toast (Supports Welcome Back, Payment Shield, Offline & Low-Data)
       function showObsidianToast(message, opts = {}) {
         const key = String(opts.key || "");
         const now = Date.now();
@@ -426,28 +462,10 @@
         setTimeout(() => { if (el.parentNode) el.remove(); }, Number(opts.durationMs) || 3600);
       }
 
-      // Weightless 2.5px Top Aurora Hairline + Tiny Crest Pill
-      function showLoader(label = "Syncing", delayMs = 0) {
-        clearTimeout(loaderDelayTimer);
-        clearTimeout(loaderFailsafeTimer);
-        const activate = () => {
-          microRail?.classList.add("is-active");
-          if (loaderLabelEl) loaderLabelEl.textContent = String(label || "Syncing");
-          loaderEl?.classList.add("is-active");
-          loaderFailsafeTimer = setTimeout(() => hideLoader(), 5000);
-        };
-        if (delayMs > 0) loaderDelayTimer = setTimeout(activate, delayMs);
-        else activate();
-      }
+      // No-op stubs kept strictly for backward compatibility with older page scripts
+      function showLoader() {}
+      function hideLoader() {}
 
-      function hideLoader() {
-        clearTimeout(loaderDelayTimer);
-        clearTimeout(loaderFailsafeTimer);
-        microRail?.classList.remove("is-active");
-        loaderEl?.classList.remove("is-active");
-      }
-
-      // Zero-Internet Offline Match Vault Sheet
       function openOfflineVault() {
         if (!vaultModalEl) return;
         const body = document.getElementById("txVaultBody");
@@ -516,7 +534,7 @@
             `;
           }).join("") : `
             <div style="padding:18px;border-radius:16px;background:rgba(10,13,24,0.9);border:1px solid rgba(255,255,255,0.1);text-align:center;font-size:12px;color:#94A3B8;">
-              Open <strong>My Matches</strong> once while online — your Room IDs, Passwords &amp; Slots will stay available here even with zero internet.
+              Open <strong>My Matches</strong> once while online — your Room IDs, Passwords &amp; Slots stay cached here even with zero internet.
             </div>
           `;
 
@@ -557,7 +575,6 @@
         openOfflineVault();
       });
 
-      // One-Time New-User Welcome Greeting Modal
       function showWelcomeModal(info = {}) {
         if (!welcomeModalEl) return;
         const ign = String(info.ign || "Athlete");
@@ -582,14 +599,8 @@
       }
 
       document.getElementById("txWelcomeCloseBtn")?.addEventListener("click", closeWelcomeModal);
-      document.getElementById("txWelcomeUidBtn")?.addEventListener("click", () => {
-        closeWelcomeModal();
-        navigate("profile.html");
-      });
-      document.getElementById("txWelcomeScrimBtn")?.addEventListener("click", () => {
-        closeWelcomeModal();
-        navigate("explore.html?tab=scrims");
-      });
+      document.getElementById("txWelcomeUidBtn")?.addEventListener("click", () => { closeWelcomeModal(); navigate("profile.html"); });
+      document.getElementById("txWelcomeScrimBtn")?.addEventListener("click", () => { closeWelcomeModal(); navigate("explore.html?tab=scrims"); });
 
       function toggleExitConfirm(show) {
         if (!exitConfirmEl) return;
@@ -660,7 +671,7 @@
       }
 
       function getCurrentTabIndex() {
-        const fileOnly = (activeLayer === "clans" ? "clans.html" : (currentPage.split("?")[0].split("#")[0] || "index.html")).toLowerCase();
+        const fileOnly = (currentPage.split("?")[0].split("#")[0] || "index.html").toLowerCase();
         const directIdx = DOCK_ORDER.indexOf(fileOnly);
         if (directIdx >= 0) return directIdx;
         if (fileOnly === "tournament.html" || fileOnly === "resolve.html") return 1;
@@ -686,12 +697,8 @@
         );
       }
 
-      // Bulletproof Bottom Dock State Machine:
-      // - Visible on ALL app pages (including Reels, Explore, Matches, Clans, Profile, Tickets, Withdraw)
-      // - Hidden ONLY on login.html OR while an active modal/popup/drawer/video-player/keyboard is open
-      // - Guaranteed to reappear immediately when any modal or popup closes!
       function updateDockAndPillVisibility() {
-        const pageFile = (activeLayer === "clans" ? "clans.html" : (currentPage.split("?")[0].split("#")[0] || "index.html")).toLowerCase();
+        const pageFile = (currentPage.split("?")[0].split("#")[0] || "index.html").toLowerCase();
         const hideDockPermanent = pageFile === "login.html";
         const hideForActiveModal = overlayHidesDock || hasShellModalOpen();
         const activeIdx = getCurrentTabIndex();
@@ -704,7 +711,7 @@
           if (!hideDockPermanent) requestAnimationFrame(() => positionDockLens(activeIdx));
         }
 
-        const showPill = voiceState.active && activeLayer !== "clans" && pageFile !== "login.html" && !hasShellModalOpen();
+        const showPill = voiceState.active && activeFrameKey !== "clans.html" && pageFile !== "login.html" && !hasShellModalOpen();
         if (voicePill) {
           voicePill.classList.toggle("is-active", showPill);
           const dockVisibleNow = !hideDockPermanent && !hideForActiveModal;
@@ -793,14 +800,28 @@
 
         dockItems.forEach((btn, idx) => {
           btn.addEventListener("click", () => {
+            const targetTab = btn.dataset.dockTab;
+            const curFile = (currentPage.split("?")[0] || "index.html").toLowerCase();
+            // Tapping already-active tab scrolls smoothly to top (zero unnecessary reload!)
+            if (curFile === targetTab && activeFrameKey === targetTab) {
+              try {
+                const win = getActiveFrame()?.contentWindow;
+                if (win && win.scrollY > 40) {
+                  win.scrollTo({ top: 0, behavior: "smooth" });
+                  doHaptic("light");
+                  return;
+                }
+              } catch (e) {}
+            }
             positionDockLens(idx);
-            navigate(btn.dataset.dockTab);
+            navigate(targetTab);
           });
         });
 
         window.addEventListener("resize", () => positionDockLens(getCurrentTabIndex()), { passive: true });
       }
 
+      // 0ms Instant Keep-Alive Navigation
       function navigate(rawHref, options = {}) {
         const resolved = resolvePageUrl(rawHref) || "index.html";
         const fileOnly = resolved.split("?")[0].split("#")[0].toLowerCase();
@@ -809,48 +830,45 @@
           return navigate("login.html", { force: true });
         }
 
-        if (!options.force && isNavigating) return;
-        isNavigating = true;
-        clearTimeout(navLockTimer);
-        navLockTimer = setTimeout(() => { isNavigating = false; hideLoader(); }, 2200);
+        const targetKey = Object.prototype.hasOwnProperty.call(POOL_FRAMES, fileOnly) ? fileOnly : "__sub__";
+        const targetFrame = POOL_FRAMES[targetKey];
+        if (!targetFrame) return;
 
-        // Always restore bottom dock on every clean page transition
         overlayHidesDock = false;
         exitConfirmEl?.classList.remove("is-active");
         if (!options.silent) doHaptic("light");
 
-        if (fileOnly === "clans.html") {
-          activeLayer = "clans";
-          currentPage = resolved;
-          if (!clansLoaded || (resolved.includes("?") && !voiceState.active)) {
-            if (!options.silent) showLoader("Clans", 120);
-            clansFrame.src = resolved;
-            clansLoaded = true;
-          } else {
-            isNavigating = false;
-            hideLoader();
-          }
-          mainFrame.classList.remove("is-visible");
-          clansFrame.classList.add("is-visible");
-          syncSecureScreen();
-          updateDockAndPillVisibility();
-          return;
-        }
-
-        activeLayer = "main";
-        const prevMain = mainFrame.getAttribute("data-loaded-url") || "";
+        // Switch visibility instantly (0ms)
+        ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+        activeFrameKey = targetKey;
         currentPage = resolved;
-        clansFrame.classList.remove("is-visible");
-        mainFrame.classList.add("is-visible");
 
-        if (prevMain !== resolved || options.force) {
-          if (!options.silent) showLoader("Syncing", 120);
-          mainFrame.setAttribute("data-loaded-url", resolved);
-          mainFrame.src = resolved;
+        // Track LRU frame order for Lite RAM protection
+        const ordIdx = frameUsageOrder.indexOf(targetKey);
+        if (ordIdx >= 0) frameUsageOrder.splice(ordIdx, 1);
+        frameUsageOrder.push(targetKey);
+        enforceLiteMemoryBudget(targetKey);
+        pauseHiddenFrameVideos(targetKey);
+
+        const prevUrl = targetFrame.getAttribute("data-loaded-url") || "";
+        const hasQuery = resolved.includes("?");
+        const mustLoad =
+          !loadedFrameKeys.has(targetKey) ||
+          options.force === true ||
+          targetKey === "__sub__" ||
+          (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
+
+        if (mustLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
+          targetFrame.setAttribute("data-loaded-url", resolved);
+          loadedFrameKeys.add(targetKey);
+          targetFrame.src = resolved;
         } else {
-          isNavigating = false;
-          hideLoader();
+          // Already alive in memory! Notify frame silently so it can sync fresh deltas with zero reload/flash
+          try {
+            targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, window.location.origin);
+          } catch (e) {}
         }
+
         syncSecureScreen();
         updateDockAndPillVisibility();
       }
@@ -862,33 +880,24 @@
         navigate(DOCK_ORDER[nextIdx]);
       }
 
-      mainFrame.addEventListener("load", () => {
-        isNavigating = false;
-        overlayHidesDock = false;
-        hideLoader();
-        try {
-          const p = (mainFrame.contentWindow?.location?.pathname?.split("/").pop() || "index.html");
-          const s = mainFrame.contentWindow?.location?.search || "";
-          if (p.toLowerCase() === "clans.html") {
-            navigate(`clans.html${s}`, { force: true, silent: true });
-            return;
+      ALL_FRAMES.forEach((frame) => {
+        frame.addEventListener("load", () => {
+          if (frame.src === "about:blank") return;
+          if (frame === getActiveFrame()) {
+            overlayHidesDock = false;
+            try {
+              const p = (frame.contentWindow?.location?.pathname?.split("/").pop() || "index.html");
+              const s = frame.contentWindow?.location?.search || "";
+              const loaded = `${p}${s}`;
+              frame.setAttribute("data-loaded-url", loaded);
+              currentPage = loaded;
+            } catch (e) {}
+            syncSecureScreen();
+            updateDockAndPillVisibility();
           }
-          currentPage = `${p}${s}`;
-          mainFrame.setAttribute("data-loaded-url", currentPage);
-        } catch (e) {}
-        syncSecureScreen();
-        updateDockAndPillVisibility();
+        });
       });
 
-      clansFrame.addEventListener("load", () => {
-        isNavigating = false;
-        overlayHidesDock = false;
-        hideLoader();
-        syncSecureScreen();
-        updateDockAndPillVisibility();
-      });
-
-      // Strict Two-Way Anti-Ghost Voice State Sync
       function setVoiceState(patch, source = "page") {
         const nextActive = patch?.active !== undefined ? Boolean(patch.active) : voiceState.active;
         if (nextActive && Date.now() < hangupCooldownUntil) return;
@@ -952,7 +961,7 @@
         }
 
         try {
-          clansFrame.contentWindow?.postMessage(
+          POOL_FRAMES["clans.html"]?.contentWindow?.postMessage(
             { type: "TX_SHELL_VOICE_ACTION", action, state: Object.assign({}, voiceState) },
             window.location.origin
           );
@@ -961,9 +970,6 @@
 
       async function openNativeOAuth(url) {
         if (!url || !/^https?:\/\//i.test(url)) return false;
-        showLoader("Sign-In");
-        setTimeout(() => hideLoader(), 1200);
-
         if (platform === "android" && window.TournyxAndroidBridge?.openOAuthUrl) {
           try { window.TournyxAndroidBridge.openOAuthUrl(url); return true; } catch (e) {}
         }
@@ -982,13 +988,13 @@
         return false;
       }
 
-      document.getElementById("txFvReturnBtn")?.addEventListener("click", () => navigate("clans.html", { force: true }));
+      document.getElementById("txFvReturnBtn")?.addEventListener("click", () => navigate("clans.html"));
       document.getElementById("txFvMuteBtn")?.addEventListener("click", () => forwardVoiceActionToClans("mute"));
       document.getElementById("txFvSpeakerBtn")?.addEventListener("click", () => forwardVoiceActionToClans("speaker"));
       document.getElementById("txFvLeaveBtn")?.addEventListener("click", () => forwardVoiceActionToClans("leave"));
 
       function broadcastToFrames(eventName, detail) {
-        [mainFrame, clansFrame].forEach((f) => {
+        ALL_FRAMES.forEach((f) => {
           try { f?.contentWindow?.dispatchEvent(new CustomEvent(eventName, { detail })); } catch (err) {}
         });
       }
@@ -1011,7 +1017,7 @@
         if (d.action === "mute" || d.action === "speaker" || d.action === "leave") {
           forwardVoiceActionToClans(d.action, d, true);
         } else if (d.action === "open_room") {
-          navigate("clans.html", { force: true, silent: true });
+          navigate("clans.html", { silent: true });
         }
       });
 
@@ -1028,15 +1034,11 @@
         else if (msg.type === "TX_OPEN_VAULT") openOfflineVault();
         else if (msg.type === "TX_SET_SECURE_SCREEN") syncSecureScreen(Boolean(msg.secure));
         else if (msg.type === "TX_OVERLAY_STATE") {
-          // Only respect overlay hide messages coming from the currently visible iframe
-          const activeWin = activeLayer === "clans" ? clansFrame.contentWindow : mainFrame.contentWindow;
+          const activeWin = getActiveFrame()?.contentWindow;
           if (!e.source || e.source === activeWin) {
             overlayHidesDock = Boolean(msg.hidden);
             updateDockAndPillVisibility();
           }
-        } else if (msg.type === "TX_LOADER") {
-          if (msg.active) showLoader(msg.label || "Syncing", 0);
-          else hideLoader();
         }
       });
 
@@ -1062,7 +1064,6 @@
 
       async function handleOAuthReturn(urlStr) {
         try { await window.Capacitor?.Plugins?.Browser?.close?.(); } catch (e) {}
-        showLoader("Sign-In");
         try {
           const parsed = new URL(urlStr);
           const q = new URLSearchParams(parsed.search || "");
@@ -1079,12 +1080,10 @@
             navigate("login.html?native_oauth=1", { force: true, silent: true });
           }
         } catch (e) {
-          hideLoader();
           navigate("login.html", { force: true, silent: true });
         }
       }
 
-      // Smart Offline & Low-Data Network Monitor (Never Clutters Explore When Online)
       function initNetworkTelemetry() {
         const update = (online, announce) => {
           let pill = document.getElementById("tx-offline-pill");
@@ -1136,7 +1135,7 @@
         }
       }
 
-      // Frameless Border-Hugging 2.8s Metallic Dragon + TX Splash (Zero Square/Circle Box)
+      // Frameless Border-Hugging 2.8s Metallic Dragon + TX Splash
       function runColdSplash(onComplete) {
         const splash = document.createElement("div");
         splash.id = "tx-animated-splash";
@@ -1190,9 +1189,7 @@
             if (resolved) navigate(resolved, { force: true });
           });
 
-          // Bulletproof Multi-Layer Hardware Back Stack (Always Restores Dock on Modal Close)
           plugins.App?.addListener?.("backButton", () => {
-            // 1. Native Android Fullscreen Video View First
             try {
               if (window.TournyxAndroidBridge?.isFullscreenVideoActive?.()) {
                 window.TournyxAndroidBridge.exitFullscreenVideo();
@@ -1202,11 +1199,9 @@
               }
             } catch (e) {}
 
-            // 2. Shell Modals (Offline Vault / Welcome Modal)
             if (vaultModalEl?.classList.contains("is-active")) { closeOfflineVault(); return; }
             if (welcomeModalEl?.classList.contains("is-active")) { closeWelcomeModal(); return; }
 
-            // 3. Exit Confirmation Modal (Continuous Back Exits Cleanly)
             if (exitConfirmEl?.classList.contains("is-active")) {
               if (Date.now() - exitPromptOpenedAt > 250) {
                 toggleExitConfirm(false);
@@ -1215,8 +1210,7 @@
               return;
             }
 
-            // 4. Inside Active Iframe: Video Player -> Drawer -> Any Active Modal/Popup -> Clan Back
-            const activeWin = activeLayer === "clans" ? clansFrame.contentWindow : mainFrame.contentWindow;
+            const activeWin = getActiveFrame()?.contentWindow;
             try {
               const doc = activeWin?.document;
               const ytPlayer = doc?.getElementById("tx-yt-player-overlay");
@@ -1252,19 +1246,17 @@
                 updateDockAndPillVisibility();
                 return;
               }
-              if (activeLayer === "clans" && typeof activeWin.__txHandleClanBack === "function") {
+              if (activeFrameKey === "clans.html" && typeof activeWin.__txHandleClanBack === "function") {
                 if (activeWin.__txHandleClanBack() === true) return;
               }
             } catch (e) {}
 
-            // 5. Return to Home Tab From Any Secondary Page
-            const pageFile = (activeLayer === "clans" ? "clans.html" : (currentPage.split("?")[0] || "index.html")).toLowerCase();
+            const pageFile = (currentPage.split("?")[0] || "index.html").toLowerCase();
             if (pageFile !== "index.html" && pageFile !== "login.html") {
-              navigate("index.html", { force: true });
+              navigate("index.html");
               return;
             }
 
-            // 6. Keep Squad Voice Alive in Background When Connected
             if (voiceState.active && window.TournyxAndroidBridge?.moveToBackground) {
               window.TournyxAndroidBridge.moveToBackground();
               return;
