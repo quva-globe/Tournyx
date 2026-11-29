@@ -48,6 +48,19 @@ const ALLOWED_EXTS = new Set([
   ".mp4", ".webm", ".mp3", ".wav", ".woff", ".woff2", ".ttf", ".webmanifest"
 ]);
 
+function ensureFramelessCutoutReady() {
+  const iconScript = path.join(ROOT, "scripts", "build-icons.mjs");
+  if (!fs.existsSync(iconScript)) return;
+  try {
+    execFileSync(process.execPath, [iconScript, "source"], {
+      cwd: ROOT,
+      stdio: "inherit"
+    });
+  } catch (err) {
+    console.warn("⚠️ Frameless icon pre-pass skipped:", err?.message || err);
+  }
+}
+
 function cleanOutDir() {
   if (fs.existsSync(OUT_DIR)) {
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
@@ -76,7 +89,7 @@ function bundleLocalVendors() {
     videoCss: false
   };
 
-  // 1. Pre-compile Tailwind CSS into static www/vendor/tournyx.min.css (Zero CDN runtime lag)
+  // 1. Pre-compile Tailwind CSS into static www/vendor/tournyx.min.css
   const twInput = path.join(ROOT, "styles", "tailwind-input.css");
   const twOut = path.join(VENDOR_DIR, "tournyx.min.css");
   if (fs.existsSync(twInput)) {
@@ -140,6 +153,7 @@ function bundleLocalVendors() {
 
 function patchHtmlForNative(html, flags, fileName) {
   let out = html;
+  const lowerName = fileName.toLowerCase();
 
   // 1. Strip Google AdSense web scripts inside native binaries (AdSense WebView compliance)
   out = out.replace(/<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi, "");
@@ -163,7 +177,7 @@ function patchHtmlForNative(html, flags, fileName) {
   }
 
   // 4. Inject anti-white-flash surface lock + theme + app-shell CSS + native bridge
-  const isShell = fileName.toLowerCase() === "app-shell.html";
+  const isShell = lowerName === "app-shell.html";
   const injections = [
     '<style id="tx-native-boot-lock">html,body{background-color:#050508!important;color:#F8FAFC;}</style>'
   ];
@@ -182,6 +196,9 @@ function patchHtmlForNative(html, flags, fileName) {
   }
   if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-video-engine.js")) && !out.includes("tournyx-video-engine.js")) {
     injections.push('<script src="js/tournyx-video-engine.js" defer></script>');
+  }
+  if (lowerName === "index.html" && fs.existsSync(path.join(ROOT, "js", "tournyx-festival-banner.js")) && !out.includes("tournyx-festival-banner.js")) {
+    injections.push('<script src="js/tournyx-festival-banner.js" defer></script>');
   }
 
   if (/<\/head>/i.test(out)) {
@@ -227,14 +244,15 @@ function copyTree(srcDir, dstDir, flags) {
   }
 }
 
+ensureFramelessCutoutReady();
 cleanOutDir();
 const flags = bundleLocalVendors();
 copyTree(ROOT, OUT_DIR, flags);
 
-// Sync latest uploaded metallic logo into www/logo-transparent.png if present in assets/images/tx_logo.png
-const newTxLogo = path.join(ROOT, "assets", "images", "tx_logo.png");
-if (fs.existsSync(newTxLogo)) {
-  fs.copyFileSync(newTxLogo, path.join(OUT_DIR, "logo-transparent.png"));
+// Strictly use the frameless alpha cutout for splash & loaders (NEVER raw opaque square box)
+const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
+if (fs.existsSync(cleanCutout)) {
+  fs.copyFileSync(cleanCutout, path.join(OUT_DIR, "logo-transparent.png"));
 }
 
 if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
@@ -242,4 +260,4 @@ if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
   process.exit(1);
 }
 
-console.log(`✅ Tournyx v10.0 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s). Vendors:`, flags);
+console.log(`✅ Tournyx v10.5 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s). Vendors:`, flags);
