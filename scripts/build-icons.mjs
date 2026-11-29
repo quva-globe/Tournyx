@@ -20,7 +20,7 @@ async function resolveMasterLogo() {
   if (fs.existsSync(newUploadedCrest)) {
     const meta = await sharp(newUploadedCrest).metadata();
     if ((meta.width || 0) >= 128) {
-      console.log(`🎨 Using updated metallic crest: assets/images/tx_logo.png (${meta.width}x${meta.height})`);
+      console.log(`🎨 Using updated crest: assets/images/tx_logo.png (${meta.width}x${meta.height})`);
       return { filePath: newUploadedCrest, isRootTransparent: false };
     }
   }
@@ -30,7 +30,7 @@ async function resolveMasterLogo() {
   if (fs.existsSync(rootTransparent)) {
     const meta = await sharp(rootTransparent).metadata();
     if ((meta.width || 0) >= 128) {
-      console.log(`🎨 Using root transparent logo: logo-transparent.png (${meta.width}x${meta.height})`);
+      console.log(`🎨 Using root logo: logo-transparent.png (${meta.width}x${meta.height})`);
       return { filePath: rootTransparent, isRootTransparent: true };
     }
   }
@@ -45,7 +45,7 @@ async function resolveMasterLogo() {
     }
   }
 
-  // Priority 4: Root favicon.png if high-res
+  // Priority 4: High-res favicon
   const rootFavicon = path.join(ROOT, "favicon.png");
   if (fs.existsSync(rootFavicon)) {
     const meta = await sharp(rootFavicon).metadata();
@@ -61,6 +61,12 @@ async function resolveMasterLogo() {
   return { filePath: customAsset, isRootTransparent: false };
 }
 
+/**
+ * Produces a genuine frameless 512x512 transparent silhouette at assets/logo-transparent-clean.png.
+ * - Preserves alpha if source already has >8% real transparent pixels (e.g., clean PNG cutout).
+ * - Otherwise executes a border-seeded dark/purple backdrop flood fill + 2-pass smooth edge feathering
+ *   so solid obsidian/violet square backdrops are removed cleanly right up to the metallic crest contour.
+ */
 async function prepareTransparentMaster(sourcePath, outPath) {
   const { data, info } = await sharp(sourcePath)
     .ensureAlpha()
@@ -75,29 +81,57 @@ async function prepareTransparentMaster(sourcePath, outPath) {
 
   let transparentCount = 0;
   for (let i = 0; i < total; i++) {
-    if (px[i * 4 + 3] < 24) transparentCount++;
+    if (px[i * 4 + 3] < 20) transparentCount++;
   }
 
   let cutoutBuf;
-  if (transparentCount / total > 0.03) {
+  if (transparentCount / total > 0.08) {
     cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
   } else {
-    const bgR = px[0], bgG = px[1], bgB = px[2];
+    // Sample 8 perimeter anchor pixels (4 corners + 4 edge midpoints) to capture backdrop gradients
+    const anchors = [
+      [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3],
+      [Math.floor(w / 2), 2], [Math.floor(w / 2), h - 3],
+      [2, Math.floor(h / 2)], [w - 3, Math.floor(h / 2)]
+    ].map(([ax, ay]) => {
+      const o = (ay * w + ax) * 4;
+      return [px[o], px[o + 1], px[o + 2]];
+    });
+
     const visited = new Uint8Array(total);
     const removed = new Uint8Array(total);
     const queue = new Int32Array(total);
     let head = 0;
     let tail = 0;
 
-    const isBoxBg = (idx) => {
+    const isBackdropPixel = (idx) => {
       const o = idx * 4;
-      if (px[o + 3] < 24) return true;
-      return (Math.abs(px[o] - bgR) + Math.abs(px[o + 1] - bgG) + Math.abs(px[o + 2] - bgB)) <= 78;
+      const r = px[o], g = px[o + 1], b = px[o + 2], a = px[o + 3];
+      if (a < 24) return true;
+
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC - minC;
+
+      // 1. Direct Euclidean color match against any sampled outer edge backdrop anchor
+      for (let k = 0; k < anchors.length; k++) {
+        const dr = r - anchors[k][0];
+        const dg = g - anchors[k][1];
+        const db = b - anchors[k][2];
+        if ((dr * dr + dg * dg + db * db) <= 3600) return true; // dist <= 60
+      }
+
+      // 2. Dark obsidian or dark radial purple/navy halo connected to outer border
+      if (luma < 42 && sat < 48) return true;
+      if (luma < 72 && b >= r - 8 && b > g + 10 && g < 48) return true;
+
+      return false;
     };
 
     const seed = (x, y) => {
       const idx = y * w + x;
-      if (!visited[idx] && isBoxBg(idx)) {
+      if (!visited[idx] && isBackdropPixel(idx)) {
         visited[idx] = 1;
         queue[tail++] = idx;
       }
@@ -110,35 +144,47 @@ async function prepareTransparentMaster(sourcePath, outPath) {
       const idx = queue[head++];
       removed[idx] = 1;
       px[idx * 4 + 3] = 0;
+
       const x = idx % w;
       const y = (idx - x) / w;
-      if (x > 0 && !visited[idx - 1] && isBoxBg(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
-      if (x < w - 1 && !visited[idx + 1] && isBoxBg(idx + 1)) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
-      if (y > 0 && !visited[idx - w] && isBoxBg(idx - w)) { visited[idx - w] = 1; queue[tail++] = idx - w; }
-      if (y < h - 1 && !visited[idx + w] && isBoxBg(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+      if (x > 0 && !visited[idx - 1] && isBackdropPixel(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+      if (x < w - 1 && !visited[idx + 1] && isBackdropPixel(idx + 1)) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+      if (y > 0 && !visited[idx - w] && isBackdropPixel(idx - w)) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+      if (y < h - 1 && !visited[idx + w] && isBackdropPixel(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
     }
 
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const idx = y * w + x;
-        if (removed[idx]) continue;
-        if (removed[idx - 1] || removed[idx + 1] || removed[idx - w] || removed[idx + w]) {
+    // 2-Pass Anti-Aliased Contour Feathering (Eliminates Dark Square Fringe Around Emblem)
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = y * w + x;
+          if (removed[idx]) continue;
+          const touchesVoid =
+            removed[idx - 1] || removed[idx + 1] || removed[idx - w] || removed[idx + w] ||
+            px[(idx - 1) * 4 + 3] < 64 || px[(idx + 1) * 4 + 3] < 64 ||
+            px[(idx - w) * 4 + 3] < 64 || px[(idx + w) * 4 + 3] < 64;
+          if (!touchesVoid) continue;
+
           const o = idx * 4;
-          const dist = Math.abs(px[o] - bgR) + Math.abs(px[o + 1] - bgG) + Math.abs(px[o + 2] - bgB);
-          if (dist < 110) px[o + 3] = Math.round((dist / 110) * px[o + 3]);
+          const luma = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+          if (luma < 92) {
+            const keepRatio = Math.max(0.15, (luma - 24) / 72);
+            px[o + 3] = Math.round(px[o + 3] * keepRatio);
+          }
         }
       }
     }
+
     cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
   }
 
   let trimmedBuf = cutoutBuf;
   try {
-    trimmedBuf = await sharp(cutoutBuf).trim({ threshold: 8 }).png().toBuffer();
+    trimmedBuf = await sharp(cutoutBuf).trim({ threshold: 10 }).png().toBuffer();
   } catch (e) {}
 
   const centeredLogo = await sharp(trimmedBuf)
-    .resize(468, 468, { fit: "contain", background: BG_TRANS })
+    .resize(476, 476, { fit: "contain", background: BG_TRANS })
     .png()
     .toBuffer();
 
@@ -190,6 +236,7 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     fs.copyFileSync(cleanTransparentPath, rootTransparentOut);
   }
 
+  await renderSquareIcon(cleanTransparentPath, 512, 0.86, BG_OBS, path.join(ROOT, "logo-full.png"), "#050508");
   await renderSquareIcon(cleanTransparentPath, 512, 0.86, BG_OBS, path.join(ROOT, "favicon.png"), "#050508");
   await renderSquareIcon(cleanTransparentPath, 180, 0.86, BG_OBS, path.join(ROOT, "apple-touch-icon.png"), "#050508");
 
@@ -221,7 +268,7 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     .png()
     .toFile(path.join(ROOT, "og-banner.png"));
 
-  console.log("✅ Website icons & OG banner updated cleanly.");
+  console.log("✅ Website icons, logo-full.png & OG banner updated from frameless crest.");
 }
 
 async function generateSourceAssets(cleanTransparentPath) {
@@ -231,7 +278,7 @@ async function generateSourceAssets(cleanTransparentPath) {
     .png()
     .toFile(path.join(ASSETS_DIR, "icon-background.png"));
   await renderSquareIcon(cleanTransparentPath, 2732, 0.24, BG_OBS, path.join(ASSETS_DIR, "splash.png"), "#050508");
-  console.log("✅ Master 1024px icons & splash built in assets/.");
+  console.log("✅ Master 1024px icons & frameless clean cutout built in assets/.");
 }
 
 async function writeAndroidIcons(cleanTransparentPath) {
@@ -287,7 +334,7 @@ async function writeAndroidIcons(cleanTransparentPath) {
       await renderSquareIcon(cleanTransparentPath, 1080, 0.30, BG_OBS, sp, "#050508");
     }
   }
-  console.log("✅ Android adaptive icons & splash built.");
+  console.log("✅ Android adaptive icons & splash built cleanly.");
 }
 
 async function writeIOSIcons(cleanTransparentPath) {
@@ -304,7 +351,7 @@ async function writeIOSIcons(cleanTransparentPath) {
       }
     }
   }
-  console.log("✅ iOS opaque 1024px AppIcon & splash built.");
+  console.log("✅ iOS opaque 1024px AppIcon & splash built cleanly.");
 }
 
 async function main() {
