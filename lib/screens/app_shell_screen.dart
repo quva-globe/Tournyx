@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -44,6 +46,14 @@ class _AppShellScreenState extends State<AppShellScreen>
 
   late final TournyxBridgeCallbacks _bridgeCallbacks;
 
+  /// webview_flutter natively supports Android, iOS, and macOS.
+  /// Windows uses the built-in Tournyx Desktop Command Hub + Offline Vault.
+  bool get _supportsEmbeddedWebView =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+
+  bool get _supportsCameraQrScanner =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+
   @override
   void initState() {
     super.initState();
@@ -60,8 +70,10 @@ class _AppShellScreenState extends State<AppShellScreen>
       onNavigateUrl: _openUrlInMatchingTab,
     );
 
-    // Pre-warm Home tab during the 2.8s Metallic Splash
-    _ensureTabController(0);
+    // Pre-warm Home tab during the 2.8s Metallic Splash (Android, iOS & macOS)
+    if (_supportsEmbeddedWebView) {
+      _ensureTabController(0);
+    }
 
     // Wire native notification taps & universal deep links
     unawaited(GameLauncherService.instance.init(
@@ -104,8 +116,7 @@ class _AppShellScreenState extends State<AppShellScreen>
   void _onNetworkStateChanged() {
     final nowOffline = ConnectivityEngine.instance.isOffline;
     if (_wasOffline && !nowOffline) {
-      // Auto-reload active tab when internet returns after an offline error
-      if (_tabFailedOffline[_activeTab] == true) {
+      if (_supportsEmbeddedWebView && _tabFailedOffline[_activeTab] == true) {
         _tabFailedOffline[_activeTab] = false;
         _controllers[_activeTab]?.reload();
       }
@@ -145,12 +156,14 @@ class _AppShellScreenState extends State<AppShellScreen>
       onPermissionRequest: (WebViewPermissionRequest request) async {
         // Grant Microphone & Camera for Clan Voice / QR / Proof features after OS permission check
         final types = request.types;
-        if (types.contains(WebViewPermissionResourceType.microphone)) {
-          await Permission.microphone.request();
-        }
-        if (types.contains(WebViewPermissionResourceType.camera)) {
-          await Permission.camera.request();
-        }
+        try {
+          if (types.contains(WebViewPermissionResourceType.microphone)) {
+            await Permission.microphone.request();
+          }
+          if (types.contains(WebViewPermissionResourceType.camera)) {
+            await Permission.camera.request();
+          }
+        } catch (_) {}
         await request.grant();
       },
     )
@@ -264,17 +277,31 @@ class _AppShellScreenState extends State<AppShellScreen>
 
   void _selectTab(int index, {String? overrideUrl}) {
     if (index < 0 || index >= TournyxConfig.tabRoutes.length) return;
-    _ensureTabController(index, initialUrl: overrideUrl);
+    if (_supportsEmbeddedWebView) {
+      _ensureTabController(index, initialUrl: overrideUrl);
+    } else if (overrideUrl != null && overrideUrl.isNotEmpty) {
+      final uri = Uri.tryParse(overrideUrl);
+      if (uri != null) {
+        unawaited(GameLauncherService.instance.openExternalUri(uri));
+      }
+    }
     setState(() {
       _activeTab = index;
       _navVisible = true;
-      // Keep the Zomato/Blinkit Arena Banner compact on Matches/Clans/Profile so content has maximum room
+      // Keep the Arena Banner compact on Matches/Clans/Profile so content has maximum room
       if (index >= 2) _bannerCollapsed = true;
     });
   }
 
   void _openUrlInMatchingTab(String rawUrl) {
     final uri = Uri.tryParse(rawUrl);
+    if (!_supportsEmbeddedWebView) {
+      if (uri != null) {
+        unawaited(GameLauncherService.instance.openExternalUri(uri));
+      }
+      return;
+    }
+
     if (uri != null) {
       final resolved = DeepLinkService.instance.resolveUri(uri);
       if (resolved != null) {
@@ -292,7 +319,7 @@ class _AppShellScreenState extends State<AppShellScreen>
         builder: (_) => OfflineVaultScreen(
           onRetryOnline: () {
             Navigator.of(context).pop();
-            if (ConnectivityEngine.instance.isOnline) {
+            if (ConnectivityEngine.instance.isOnline && _supportsEmbeddedWebView) {
               _tabFailedOffline[_activeTab] = false;
               _controllers[_activeTab]?.reload();
               setState(() {});
@@ -304,6 +331,15 @@ class _AppShellScreenState extends State<AppShellScreen>
   }
 
   Future<void> _openQrScanner() async {
+    if (!_supportsCameraQrScanner) {
+      ConnectivityEngine.instance.showObsidianToast(
+        'Camera QR Scanner is available on Android, iOS & macOS.',
+        isWarning: true,
+        dedupeKey: 'qr_desktop_unsupported',
+      );
+      return;
+    }
+
     final scanned = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(builder: (_) => const QrScannerScreen()),
     );
@@ -341,7 +377,7 @@ class _AppShellScreenState extends State<AppShellScreen>
   /// 4. Double-back confirmation guard on Home tab
   Future<void> _handleHardwareBack() async {
     final ctrl = _controllers[_activeTab];
-    if (ctrl != null && _tabFailedOffline[_activeTab] != true) {
+    if (_supportsEmbeddedWebView && ctrl != null && _tabFailedOffline[_activeTab] != true) {
       try {
         final raw = await ctrl.runJavaScriptReturningResult('''
 (function() {
@@ -407,10 +443,94 @@ class _AppShellScreenState extends State<AppShellScreen>
     return null;
   }
 
+  Widget _buildWindowsDesktopHub(int tabIndex) {
+    const labels = [
+      'Home Feed',
+      'Explore Cups',
+      'My Matches',
+      'Clans & Voice',
+      'Scouting Dossier',
+    ];
+    final route = TournyxConfig.tabRoutes[tabIndex];
+
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: TournyxColors.surface1,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: TournyxColors.cyan.withAlpha(110)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.desktop_windows_rounded,
+                color: TournyxColors.cyan,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tournyx Desktop • ${labels[tabIndex]}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Launch live arena in your desktop browser or manage your Offline Match Vault below.',
+                      style: TextStyle(
+                        color: TournyxColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () =>
+                    GameLauncherService.instance.openExternalUri(Uri.parse(route)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: TournyxColors.violet,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text(
+                  'Open Live Arena',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: OfflineVaultScreen(
+            embedded: true,
+            onRetryOnline: () =>
+                GameLauncherService.instance.openExternalUri(Uri.parse(route)),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeProgress = _tabProgress[_activeTab] ?? 1.0;
-    final isTabLoading = activeProgress < 0.99 && _tabFailedOffline[_activeTab] != true;
+    final isTabLoading = _supportsEmbeddedWebView &&
+        activeProgress < 0.99 &&
+        _tabFailedOffline[_activeTab] != true;
     final showBanner = _activeTab == 0 || _activeTab == 1;
 
     return PopScope(
@@ -452,17 +572,22 @@ class _AppShellScreenState extends State<AppShellScreen>
                               _openUrlInMatchingTab('${TournyxConfig.webOrigin}$path'),
                           onSearchTap: () => _selectTab(
                             1,
-                            overrideUrl: '${TournyxConfig.webOrigin}/explore.html?native=1&focus=search',
+                            overrideUrl:
+                                '${TournyxConfig.webOrigin}/explore.html?native=1&focus=search',
                           ),
                           onToggleCollapse: () =>
                               setState(() => _bannerCollapsed = !_bannerCollapsed),
                         ),
 
-                      // Main 5-Tab Pre-Warmed WebView Pool (Auto-Falls Back to Offline Vault!)
+                      // Main 5-Tab Pre-Warmed WebView Pool (Auto-Falls Back to Offline Vault / Windows Hub)
                       Expanded(
                         child: IndexedStack(
                           index: _activeTab,
                           children: List.generate(TournyxConfig.tabRoutes.length, (i) {
+                            if (!_supportsEmbeddedWebView) {
+                              return _buildWindowsDesktopHub(i);
+                            }
+
                             if (_tabFailedOffline[i] == true) {
                               return OfflineVaultScreen(
                                 embedded: true,
