@@ -1636,41 +1636,32 @@
             </div>
           </div>
 
-          <!-- STEP 4: +91 WHATSAPP OTP SECURITY CHECK -->
+         <!-- STEP 4: +91 FREE SMS OTP SECURITY CHECK (PHONE.EMAIL) -->
           <div id="wizStep4" class="tx-wiz-step space-y-4">
             <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Anti-Smurf Shield</span>
-              <h2 class="font-display text-xl font-extrabold text-white">Verify your +91 WhatsApp Number</h2>
-              <p class="font-body text-xs text-[#94A3B8]">1 number = 1 verified esports athlete. Keeps lobbies fair &amp; hacker-free.</p>
+              <h2 class="font-display text-xl font-extrabold text-white">Verify your +91 Mobile via Free SMS</h2>
+              <p class="font-body text-xs text-[#94A3B8]">1 verified Indian mobile number = 1 competitive athlete account.</p>
             </div>
 
             <div class="tx-stagger-item p-4 rounded-2xl glass-inset border border-white/12 space-y-3" style="--si:1;">
               <div class="flex items-center justify-between">
-                <span class="font-mono text-[10px] text-[#10B981] font-bold uppercase"><i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp OTP</span>
+                <span class="font-mono text-[10px] text-[#38BDF8] font-bold uppercase">
+                  <i class="fa-solid fa-comment-sms mr-1"></i>Instant SMS OTP
+                </span>
                 <span id="wizPhoneStatus" class="font-mono text-[10px] text-[#94A3B8] uppercase">Unverified</span>
               </div>
-              <div class="flex gap-2">
-                <input type="tel" id="wizPhone" value="+91 " maxlength="14" placeholder="+91 9876543210" class="tx-input flex-1 font-mono text-sm">
-                <button type="button" id="btnWizSendOtp" onclick="sendPhoneOtp('wiz')"
-                  class="btn-gold min-h-[44px] px-4 rounded-xl font-mono text-[11px] uppercase whitespace-nowrap">
-                  Get OTP
-                </button>
-              </div>
-              <div id="wizOtpGroup" class="hidden flex-col gap-2 pt-1">
-                <div class="relative flex items-center">
-                  <input type="text" id="wizPhoneOtp" maxlength="6" inputmode="numeric" placeholder="6-Digit OTP"
-                    oninput="onOtpInputTyped(this, 'wiz')"
-                    class="tx-input pr-24 font-mono text-sm tracking-[0.25em] border-[#10B981]/50">
-                  <button type="button" id="btnWizVerifyOtp" onclick="verifyPhoneOtp('wiz')"
-                    class="btn-emerald absolute right-1.5 min-h-[34px] px-3.5 rounded-lg font-mono text-[10px] uppercase">
-                    Verify
-                  </button>
-                </div>
-                <div class="flex items-center justify-between px-1">
-                  <span id="wizOtpCooldownHint" class="font-mono text-[10px] text-[#10B981]">OTP sent on WhatsApp</span>
-                  <button type="button" onclick="unlockPhoneInput('wiz')" class="font-mono text-[10px] text-[#94A3B8] underline">Change Number</button>
-                </div>
-              </div>
+
+              <!-- Verified Number Display (Auto-Filled After SMS OTP) -->
+              <input type="tel" id="wizPhone" value="+91 " maxlength="14" readonly
+                placeholder="Tap Verify via SMS below" class="tx-input font-mono text-sm opacity-90">
+
+              <div class="pe_signin_button" data-client-id="16056218710418986220"><script src="https://www.phone.email/sign_in_button_v1.js" async></script></div>
+
+              <button id="btnWizChangePhone" type="button" onclick="unlockPhoneInput('wiz')"
+                class="hidden font-mono text-[10px] text-[#94A3B8] hover:text-white underline">
+                Verify a different number
+              </button>
             </div>
           </div>
 
@@ -3729,8 +3720,8 @@
         if (regPwd) { regPwd.required = true; regPwd.value = ""; }
       }
 
-      // ============================================================================
-      // 9. WHATSAPP +91 OTP ENGINE (45s COOLDOWN + AUTO-VERIFY ON 6 DIGITS)
+     // ============================================================================
+      // 9. FREE SMS OTP ENGINE (PHONE.EMAIL + SERVER-VERIFIED JSON ENDPOINT)
       // ============================================================================
       function initPhoneFormatLock() {
         ["regPhone", "wizPhone"].forEach((id) => {
@@ -3744,128 +3735,89 @@
         });
       }
 
-      function getOtpEls(ctx) {
-        return ctx === "wiz"
-          ? { phone: "wizPhone", otp: "wizPhoneOtp", group: "wizOtpGroup", sendBtn: "btnWizSendOtp", verBtn: "btnWizVerifyOtp", status: "wizPhoneStatus", hint: "wizOtpCooldownHint" }
-          : { phone: "regPhone", otp: "regPhoneOtp", group: "phoneOtpGroup", sendBtn: "btnSendPhoneOtp", verBtn: "btnVerifyPhoneOtp", status: "phoneOtpStatusTag", hint: "otpCooldownHint" };
-      }
+      // Automatically triggered by Phone.Email once the user completes SMS OTP
+      window.phoneEmailListener = async function(userObj) {
+        const userJsonUrl = String(userObj?.user_json_url || "").trim();
+        if (!userJsonUrl) {
+          showToast("SMS verification did not return a token. Please retry.");
+          return;
+        }
+        if (inFlight.has("verifySms")) return;
+        inFlight.add("verifySms");
 
-      function startOtpCooldown(ctx) {
-        const els = getOtpEls(ctx);
-        otpCooldownSec = 45;
-        clearInterval(otpCooldownTimer);
-        const tick = () => {
-          const sendBtn = document.getElementById(els.sendBtn);
-          const hint = document.getElementById(els.hint);
-          if (otpCooldownSec > 0 && !isPhoneVerified) {
-            if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = `${otpCooldownSec}s`; }
-            if (hint) hint.textContent = `Resend available in ${otpCooldownSec}s`;
-            otpCooldownSec -= 1;
-          } else {
-            clearInterval(otpCooldownTimer);
-            if (sendBtn && !isPhoneVerified) { sendBtn.disabled = false; sendBtn.textContent = "Resend"; }
-            if (hint && !isPhoneVerified) hint.textContent = "Didn't receive it? Tap Resend.";
-          }
-        };
-        tick();
-        otpCooldownTimer = setInterval(tick, 1000);
-      }
+        ["phoneOtpStatusTag", "wizPhoneStatus"].forEach((sid) => {
+          const s = document.getElementById(sid);
+          if (s) { s.textContent = "VERIFYING..."; s.className = "font-mono text-[10px] text-[#38BDF8] uppercase font-bold"; }
+        });
 
-      async function sendPhoneOtp(ctx = "web") {
-        doHaptic();
-        if (inFlight.has("sendOtp") || otpCooldownSec > 0) return;
-        const els = getOtpEls(ctx);
-        const digits = (document.getElementById(els.phone)?.value || "").substring(4).replace(/\D/g, "");
-        if (!/^[6-9]\d{9}$/.test(digits)) { showToast("Enter a valid 10-digit Indian mobile number (+91)."); return; }
-        if (!isSupabaseReady || !supabaseClient) { showToast("Security gateway initializing..."); return; }
-
-        inFlight.add("sendOtp");
-        btnLoading(els.sendBtn, "...");
         try {
-          const { data: avail } = await supabaseClient.rpc("tx_check_handle_availability", { p_ign: "", p_email: "", p_phone: digits });
-          if (avail?.ok && avail.phone_available === false) { shakeAuthCard(); showToast("Mobile number is already linked to another account."); return; }
-
-          const gwResp = await fetch(`${SUPABASE_URL}/functions/v1/tournyx-auth-gateway`, {
+          const resp = await fetch(`${SUPABASE_URL}/functions/v1/tournyx-auth-gateway`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               "apikey": SUPABASE_ANON_KEY,
               "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
             },
-            body: JSON.stringify({ action: "send_otp", phone: "91" + digits })
+            body: JSON.stringify({ action: "verify_phone_email", user_json_url: userJsonUrl })
           });
 
-          const rawText = await gwResp.text();
-          let data = null;
-          try { data = JSON.parse(rawText); } catch (e) {}
-
-          if (!gwResp.ok || !data?.ok) {
-            const reason = data?.error || data?.message || rawText.slice(0, 120) || gwResp.statusText;
-            throw new Error(`HTTP ${gwResp.status}: ${reason}`);
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok || !data?.ok || !data?.digits) {
+            throw new Error(data?.error || `SMS verify failed (HTTP ${resp.status})`);
           }
 
-          const grp = document.getElementById(els.group);
-          grp?.classList.remove("hidden");
-          grp?.classList.add("flex");
-          document.getElementById(els.otp)?.focus();
-          showToast("6-digit OTP sent to your WhatsApp!", true);
-          startOtpCooldown(ctx);
-        } catch (err) {
-          showToast(err?.message || "Failed to send WhatsApp OTP. Please retry.");
-        } finally {
-          inFlight.delete("sendOtp");
-          if (otpCooldownSec <= 0) btnReset(els.sendBtn);
-        }
-      }
-          
-
-      function onOtpInputTyped(inp, ctx) {
-        inp.value = inp.value.replace(/\D/g, "").slice(0, 6);
-        if (inp.value.length === 6 && !isPhoneVerified) verifyPhoneOtp(ctx);
-      }
-
-      async function verifyPhoneOtp(ctx = "web") {
-        if (inFlight.has("verifyOtp")) return;
-        const els = getOtpEls(ctx);
-        const digits = (document.getElementById(els.phone)?.value || "").substring(4).replace(/\D/g, "");
-        const entered = (document.getElementById(els.otp)?.value || "").trim();
-        if (entered.length !== 6) { showToast("Enter the 6-digit OTP code."); return; }
-
-        inFlight.add("verifyOtp");
-        btnLoading(els.verBtn, "...");
-        try {
-          const { data, error } = await supabaseClient.functions.invoke("tournyx-auth-gateway", { body: { action: "verify_otp", phone: "91" + digits, otp: entered } });
-          if (error || !data?.ok) { showToast("Invalid or expired OTP code."); return; }
+          // Anti-Smurf Check: Block duplicate mobile numbers already linked to another account
+          if (isSupabaseReady && supabaseClient) {
+            const { data: avail } = await supabaseClient.rpc("tx_check_handle_availability", {
+              p_ign: "", p_email: "", p_phone: data.digits
+            });
+            if (avail?.ok && avail.phone_available === false) {
+              throw new Error("This mobile number is already linked to another Tournyx account.");
+            }
+          }
 
           isPhoneVerified = true;
-          clearInterval(otpCooldownTimer);
-          ["regPhone", "wizPhone"].forEach((pid) => { const p = document.getElementById(pid); if (p) { p.value = "+91 " + digits; p.readOnly = true; } });
-          ["phoneOtpStatusTag", "wizPhoneStatus"].forEach((sid) => { const s = document.getElementById(sid); if (s) { s.textContent = "● VERIFIED"; s.className = "font-mono text-[10px] text-[#10B981] uppercase font-bold"; } });
-          const vBtn = document.getElementById(els.verBtn);
-          if (vBtn) { vBtn.textContent = "VERIFIED ✓"; vBtn.disabled = true; }
-          showToast("WhatsApp number verified!", true);
+          ["regPhone", "wizPhone"].forEach((pid) => {
+            const p = document.getElementById(pid);
+            if (p) { p.value = `+91 ${data.digits}`; p.readOnly = true; }
+          });
+          ["phoneOtpStatusTag", "wizPhoneStatus"].forEach((sid) => {
+            const s = document.getElementById(sid);
+            if (s) { s.textContent = "● SMS VERIFIED"; s.className = "font-mono text-[10px] text-[#10B981] uppercase font-bold"; }
+          });
+          document.getElementById("wizPeSmsWrap")?.classList.add("hidden");
+          document.getElementById("btnWizChangePhone")?.classList.remove("hidden");
+          doHaptic("heavy");
+          showToast(`+91 ${data.digits} verified via SMS!`, true);
         } catch (err) {
-          showToast("OTP verification failed. Please retry.");
+          isPhoneVerified = false;
+          ["phoneOtpStatusTag", "wizPhoneStatus"].forEach((sid) => {
+            const s = document.getElementById(sid);
+            if (s) { s.textContent = "UNVERIFIED"; s.className = "font-mono text-[10px] text-[#FB7185] uppercase font-bold"; }
+          });
+          showToast(err?.message || "SMS verification failed. Please retry.");
         } finally {
-          inFlight.delete("verifyOtp");
-          if (!isPhoneVerified) btnReset(els.verBtn);
+          inFlight.delete("verifySms");
         }
-      }
+      };
 
-      function unlockPhoneInput(ctx = "web") {
+      // Keep legacy stubs so no handler references break
+      function sendPhoneOtp() { showToast("Tap the Verify via SMS button to receive your free SMS OTP."); }
+      function onOtpInputTyped() {}
+      function verifyPhoneOtp() {}
+
+      function unlockPhoneInput() {
         isPhoneVerified = false;
-        clearInterval(otpCooldownTimer);
-        otpCooldownSec = 0;
-        const els = getOtpEls(ctx);
-        ["regPhone", "wizPhone"].forEach((pid) => { const p = document.getElementById(pid); if (p) p.readOnly = false; });
-        document.getElementById(els.group)?.classList.add("hidden");
-        document.getElementById(els.group)?.classList.remove("flex");
-        const st = document.getElementById(els.status);
-        if (st) { st.textContent = "Unverified"; st.className = "font-mono text-[9.5px] text-[#94A3B8] uppercase"; }
-        const sBtn = document.getElementById(els.sendBtn);
-        if (sBtn) { sBtn.disabled = false; sBtn.textContent = "Get OTP"; }
-        const vBtn = document.getElementById(els.verBtn);
-        if (vBtn) { vBtn.disabled = false; vBtn.textContent = "Verify"; }
+        ["regPhone", "wizPhone"].forEach((pid) => {
+          const p = document.getElementById(pid);
+          if (p) { p.value = "+91 "; p.readOnly = true; }
+        });
+        ["phoneOtpStatusTag", "wizPhoneStatus"].forEach((sid) => {
+          const s = document.getElementById(sid);
+          if (s) { s.textContent = "Unverified"; s.className = "font-mono text-[10px] text-[#94A3B8] uppercase"; }
+        });
+        document.getElementById("wizPeSmsWrap")?.classList.remove("hidden");
+        document.getElementById("btnWizChangePhone")?.classList.add("hidden");
       }
 
       // ============================================================================
