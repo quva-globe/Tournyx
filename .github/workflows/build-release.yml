@@ -59,6 +59,71 @@ jobs:
             fi
           fi
 
+          # Upgrade all Android plugin subprojects (e.g. flutter_displaymode) to compileSdk 36
+          python3 - <<'PY'
+          from pathlib import Path
+
+          kts_file = Path("android/build.gradle.kts")
+          groovy_file = Path("android/build.gradle")
+
+          if kts_file.exists():
+              text = kts_file.read_text()
+              if "TX_FORCE_COMPILE_SDK" not in text:
+                  patch = '''
+          // TX_FORCE_COMPILE_SDK
+          subprojects {
+              if (name != "app") {
+                  afterEvaluate {
+                      extensions.findByName("android")?.let { ext ->
+                          val setSdk = ext.javaClass.methods.firstOrNull {
+                              it.name == "setCompileSdk" && it.parameterTypes.size == 1 &&
+                                  (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                                   it.parameterTypes[0] == Int::class.javaObjectType)
+                          }
+                          val legacySdk = ext.javaClass.methods.firstOrNull {
+                              it.name == "compileSdkVersion" && it.parameterTypes.size == 1 &&
+                                  it.parameterTypes[0] == Int::class.javaPrimitiveType
+                          }
+                          if (setSdk != null) {
+                              setSdk.invoke(ext, 36)
+                          } else {
+                              legacySdk?.invoke(ext, 36)
+                          }
+                      }
+                  }
+              }
+          }
+          '''
+                  if "subprojects {" in text:
+                      text = text.replace("subprojects {", patch + "\nsubprojects {", 1)
+                  else:
+                      text = text + "\n" + patch
+                  kts_file.write_text(text)
+
+          elif groovy_file.exists():
+              text = groovy_file.read_text()
+              if "TX_FORCE_COMPILE_SDK" not in text:
+                  patch = '''
+          // TX_FORCE_COMPILE_SDK
+          subprojects {
+              if (name != "app") {
+                  afterEvaluate { p ->
+                      if (p.hasProperty("android")) {
+                          p.android {
+                              compileSdkVersion 36
+                          }
+                      }
+                  }
+              }
+          }
+          '''
+                  if "subprojects {" in text:
+                      text = text.replace("subprojects {", patch + "\nsubprojects {", 1)
+                  else:
+                      text = text + "\n" + patch
+                  groovy_file.write_text(text)
+          PY
+
       - name: Install Dependencies & Generate Android Icons Only
         run: |
           flutter pub get
