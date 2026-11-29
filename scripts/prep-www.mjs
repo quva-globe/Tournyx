@@ -155,7 +155,7 @@ function patchHtmlForNative(html, flags, fileName) {
   let out = html;
   const lowerName = fileName.toLowerCase();
 
-  // 1. Strip Google AdSense web scripts inside native binaries (AdSense WebView compliance)
+  // 1. Strip Google AdSense web scripts inside native binaries
   out = out.replace(/<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi, "");
   out = out.replace(/<meta[^>]*name=["']google-adsense-account["'][^>]*>\s*/gi, "");
 
@@ -176,10 +176,10 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/[^"']+\/css\/all\.min\.css/gi, "vendor/fa/css/all.min.css");
   }
 
-  // 4. Inject anti-white-flash surface lock + theme + app-shell CSS + native bridge
+  // 4. Inject anti-white-flash dark lock + theme + app-shell CSS + bridge + high-cache shield
   const isShell = lowerName === "app-shell.html";
   const injections = [
-    '<style id="tx-native-boot-lock">html,body{background-color:#050508!important;color:#F8FAFC;}</style>'
+    `<style id="tx-native-boot-lock">html,body{background-color:${isShell ? "#000000" : "#050508"}!important;color:#F8FAFC;}</style>`
   ];
 
   if (flags.themeCss && !out.includes("tournyx-theme.css")) {
@@ -191,7 +191,6 @@ function patchHtmlForNative(html, flags, fileName) {
   if (!isShell && !out.includes("native-bridge.js")) {
     injections.push('<script src="native-bridge.js"></script>');
   }
-  
   if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-cache-shield.js")) && !out.includes("tournyx-cache-shield.js")) {
     injections.push('<script src="js/tournyx-cache-shield.js"></script>');
   }
@@ -253,17 +252,17 @@ cleanOutDir();
 const flags = bundleLocalVendors();
 copyTree(ROOT, OUT_DIR, flags);
 
-// Strictly use the frameless alpha cutout for splash & loaders (NEVER raw opaque square box)
+// Copy edge-safe frameless transparent cutout for pure-black metallic splash
 const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
 if (fs.existsSync(cleanCutout)) {
   fs.copyFileSync(cleanCutout, path.join(OUT_DIR, "logo-transparent.png"));
 }
-
-if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
-  console.error("❌ Error: index.html was not found in repository root!");
-  process.exit(1);
+const rootLogoFull = path.join(ROOT, "logo-full.png");
+if (fs.existsSync(rootLogoFull)) {
+  fs.copyFileSync(rootLogoFull, path.join(OUT_DIR, "logo-full.png"));
 }
-// Build bundled device asset manifest for instant 0ms offline Cache Storage pre-warming
+
+// Generate bundled device asset manifest for instant 0ms Cache Storage pre-warming
 const assetManifestList = [];
 function collectLocalAssets(dir, relBase = "") {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -279,7 +278,13 @@ function collectLocalAssets(dir, relBase = "") {
 collectLocalAssets(OUT_DIR);
 fs.writeFileSync(
   path.join(OUT_DIR, "tx-asset-manifest.json"),
-  JSON.stringify({ version: "10.6.0", builtAt: new Date().toISOString(), assets: assetManifestList.slice(0, 120) }, null, 2),
+  JSON.stringify({ version: "11.0.0", builtAt: new Date().toISOString(), assets: assetManifestList.slice(0, 140) }, null, 2),
   "utf8"
 );
-console.log(`✅ Tournyx v10.5 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s). Vendors:`, flags);
+
+if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
+  console.error("❌ Error: index.html was not found in repository root!");
+  process.exit(1);
+}
+
+console.log(`✅ Tournyx v11.0 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s), ${assetManifestList.length} cached assets. Vendors:`, flags);
