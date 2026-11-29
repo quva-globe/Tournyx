@@ -253,13 +253,15 @@ jobs:
           test -f www/vendor/tournyx-theme.css
           test -f www/vendor/native-app-shell.css
 
-      - name: Initialize, Patch & Inject Official Tournyx iOS Icons
+      - name: Initialize, Patch & Inject Official Tournyx Icons
         run: |
-          npx cap add ios
-          node scripts/patch-native.mjs ios
-          node scripts/build-icons.mjs ios
-          test -f ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
-          npx cap sync ios
+          rm -rf android
+          npx cap add android
+          node scripts/patch-native.mjs android
+          node scripts/build-icons.mjs android
+          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+          test -f android/app/src/main/res/values/ic_launcher_background.xml
+          npx cap sync android
 
       - name: Build Unsigned iOS App & Package IPA
         run: |
