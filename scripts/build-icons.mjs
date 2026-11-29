@@ -15,7 +15,17 @@ const BG_TRANS = { r: 0, g: 0, b: 0, alpha: 0 };
 async function resolveMasterLogo() {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
-  // Priority 1: User's transparent cutout in repository root (NEVER overwritten if transparent)
+  // Priority 1: Newly uploaded metallic crest at assets/images/tx_logo.png
+  const newUploadedCrest = path.join(ASSETS_DIR, "images", "tx_logo.png");
+  if (fs.existsSync(newUploadedCrest)) {
+    const meta = await sharp(newUploadedCrest).metadata();
+    if ((meta.width || 0) >= 128) {
+      console.log(`🎨 Using updated metallic crest: assets/images/tx_logo.png (${meta.width}x${meta.height})`);
+      return { filePath: newUploadedCrest, isRootTransparent: false };
+    }
+  }
+
+  // Priority 2: Transparent cutout in repository root
   const rootTransparent = path.join(ROOT, "logo-transparent.png");
   if (fs.existsSync(rootTransparent)) {
     const meta = await sharp(rootTransparent).metadata();
@@ -25,7 +35,7 @@ async function resolveMasterLogo() {
     }
   }
 
-  // Priority 2: Custom uploaded logo in assets/
+  // Priority 3: Custom uploaded logo in assets/
   const customAsset = path.join(ASSETS_DIR, "tournyx-icon.png");
   if (fs.existsSync(customAsset)) {
     const meta = await sharp(customAsset).metadata();
@@ -35,7 +45,7 @@ async function resolveMasterLogo() {
     }
   }
 
-  // Priority 3: Root favicon.png if high-res
+  // Priority 4: Root favicon.png if high-res
   const rootFavicon = path.join(ROOT, "favicon.png");
   if (fs.existsSync(rootFavicon)) {
     const meta = await sharp(rootFavicon).metadata();
@@ -51,11 +61,6 @@ async function resolveMasterLogo() {
   return { filePath: customAsset, isRootTransparent: false };
 }
 
-/**
- * Produces a clean 512x512 transparent working master at assets/logo-transparent-clean.png.
- * - If source already has >3% transparent pixels (like root logo-transparent.png), keeps its EXACT alpha untouched.
- * - Otherwise runs O(N) corner-sampled BFS flood-fill to strip solid black OR solid purple/colored outer boxes.
- */
 async function prepareTransparentMaster(sourcePath, outPath) {
   const { data, info } = await sharp(sourcePath)
     .ensureAlpha()
@@ -75,10 +80,8 @@ async function prepareTransparentMaster(sourcePath, outPath) {
 
   let cutoutBuf;
   if (transparentCount / total > 0.03) {
-    // Source already has genuine transparency — preserve pixel-perfect original alpha
     cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
   } else {
-    // Sample corner pixel as reference box background color
     const bgR = px[0], bgG = px[1], bgB = px[2];
     const visited = new Uint8Array(total);
     const removed = new Uint8Array(total);
@@ -89,10 +92,7 @@ async function prepareTransparentMaster(sourcePath, outPath) {
     const isBoxBg = (idx) => {
       const o = idx * 4;
       if (px[o + 3] < 24) return true;
-      const dr = Math.abs(px[o] - bgR);
-      const dg = Math.abs(px[o + 1] - bgG);
-      const db = Math.abs(px[o + 2] - bgB);
-      return (dr + dg + db) <= 78;
+      return (Math.abs(px[o] - bgR) + Math.abs(px[o + 1] - bgG) + Math.abs(px[o + 2] - bgB)) <= 78;
     };
 
     const seed = (x, y) => {
@@ -110,7 +110,6 @@ async function prepareTransparentMaster(sourcePath, outPath) {
       const idx = queue[head++];
       removed[idx] = 1;
       px[idx * 4 + 3] = 0;
-
       const x = idx % w;
       const y = (idx - x) / w;
       if (x > 0 && !visited[idx - 1] && isBoxBg(idx - 1)) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
@@ -119,7 +118,6 @@ async function prepareTransparentMaster(sourcePath, outPath) {
       if (y < h - 1 && !visited[idx + w] && isBoxBg(idx + w)) { visited[idx + w] = 1; queue[tail++] = idx + w; }
     }
 
-    // 1px soft feather along cutout perimeter
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < w - 1; x++) {
         const idx = y * w + x;
@@ -131,7 +129,6 @@ async function prepareTransparentMaster(sourcePath, outPath) {
         }
       }
     }
-
     cutoutBuf = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
   }
 
@@ -188,7 +185,6 @@ function buildPngIcoBuffer(pngBuf, size = 48) {
 }
 
 async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent) {
-  // Only write root logo-transparent.png if user didn't already supply one directly in root
   const rootTransparentOut = path.join(ROOT, "logo-transparent.png");
   if (!hadRootTransparent) {
     fs.copyFileSync(cleanTransparentPath, rootTransparentOut);
@@ -200,7 +196,6 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
   const icoPng = await sharp(path.join(ROOT, "favicon.png")).resize(48, 48).png().toBuffer();
   fs.writeFileSync(path.join(ROOT, "favicon.ico"), buildPngIcoBuffer(icoPng, 48));
 
-  // Crisp 1200x630 3-Color OpenGraph Card (WhatsApp / Discord / X)
   const glowSvg = Buffer.from(`
     <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -226,7 +221,7 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
     .png()
     .toFile(path.join(ROOT, "og-banner.png"));
 
-  console.log("✅ Website icons updated cleanly from logo-transparent.png (favicon.png, favicon.ico, apple-touch-icon.png, og-banner.png).");
+  console.log("✅ Website icons & OG banner updated cleanly.");
 }
 
 async function generateSourceAssets(cleanTransparentPath) {
@@ -292,7 +287,7 @@ async function writeAndroidIcons(cleanTransparentPath) {
       await renderSquareIcon(cleanTransparentPath, 1080, 0.30, BG_OBS, sp, "#050508");
     }
   }
-  console.log("✅ Android adaptive icons & splash built from logo-transparent.png.");
+  console.log("✅ Android adaptive icons & splash built.");
 }
 
 async function writeIOSIcons(cleanTransparentPath) {
@@ -309,7 +304,7 @@ async function writeIOSIcons(cleanTransparentPath) {
       }
     }
   }
-  console.log("✅ iOS opaque 1024px AppIcon & splash built from logo-transparent.png.");
+  console.log("✅ iOS opaque 1024px AppIcon & splash built.");
 }
 
 async function main() {
