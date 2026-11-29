@@ -2565,16 +2565,10 @@
                     <span>${m.isCheckedIn ? "Ready" : "Check In"}</span>
                   </button>
 
-                  ${isLive
-                    ? `<button onclick="openSubmitProofModal('${escapeHtml(m.matchId)}')" type="button"
-                         class="liquid-btn min-h-[44px] px-2.5 rounded-xl font-display text-xs font-bold text-[#38BDF8] flex items-center justify-center gap-1.5">
-                         <i class="fa-solid fa-cloud-arrow-up text-xs"></i><span>${m.proofUrl ? "Update Proof" : "Proof"}</span>
-                       </button>`
-                    : `<button onclick="openSquadVoiceOrChat('${escapeHtml(m.matchId)}')" type="button"
-                         class="liquid-btn min-h-[44px] px-2.5 rounded-xl font-display text-xs font-bold text-[#C4B5FD] flex items-center justify-center gap-1.5">
-                         <i class="fa-solid fa-headset text-xs"></i><span>Voice</span>
-                       </button>`
-                  }
+                  <button onclick="openSquadVoiceOrChat('${escapeHtml(m.matchId)}')" type="button"
+                    class="liquid-btn min-h-[44px] px-2.5 rounded-xl font-display text-xs font-bold text-[#C4B5FD] flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-headset text-xs"></i><span>Voice</span>
+                  </button>
 
                   ${isLive
                     ? `<button onclick="openEntryPassModal('${escapeHtml(m.matchId)}')" type="button"
@@ -2659,24 +2653,26 @@
               <div class="grid grid-cols-3 gap-2.5">
                 <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Frags</span><strong class="font-orbitron text-base font-bold text-white mt-0.5 block" data-no-translate>${m.finalKills}</strong></div>
                 <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Points</span><strong class="font-orbitron text-base font-bold text-[#38BDF8] mt-0.5 block" data-no-translate>${m.finalPoints}</strong></div>
-                <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">${hasPayout ? (m.payoutStatus === "SETTLED" ? "Credited" : "Prize") : "Proof"}</span><strong class="font-orbitron text-xs sm:text-sm font-bold ${hasPayout ? "text-[#10B981]" : "text-[#CBD5E1]"} mt-1 block truncate">${hasPayout ? escapeHtml(prizeParts.join(" + ")) : (m.proofUrl ? "Submitted ✓" : (isVerified ? "Settled" : "Pending"))}</strong></div>
-              </div>
+               <!-- 3rd Stat Tile -->
+                <div class="p-3.5 rounded-2xl glass-inset text-center">
+                  <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">${hasPayout ? (m.payoutStatus === "SETTLED" ? "Credited" : "Prize") : "Status"}</span>
+                  <strong class="font-orbitron text-xs sm:text-sm font-bold ${hasPayout ? "text-[#10B981]" : "text-[#CBD5E1]"} mt-1 block truncate">${hasPayout ? escapeHtml(prizeParts.join(" + ")) : (isVerified ? "Verified ✓" : "Verifying")}</strong>
+                </div>
 
               ${standingsHtml}
             </div>
 
             <div class="space-y-2.5 pt-1">
-              ${canDownloadCert ? `
+             ${canDownloadCert ? `
                 <button onclick="downloadEventCertificate('${escapeHtml(m.matchId)}')" type="button"
                   class="btn-gold w-full min-h-[48px] px-4 rounded-2xl font-display text-sm uppercase flex items-center justify-center gap-2">
                   <i class="fa-solid fa-award"></i><span>Download Official E-Certificate</span>
                 </button>
-              ` : `
-                <button onclick="openSubmitProofModal('${escapeHtml(m.matchId)}')" type="button"
-                  class="btn-primary w-full min-h-[46px] px-4 rounded-2xl font-display text-xs uppercase flex items-center justify-center gap-2">
-                  <i class="fa-solid fa-cloud-arrow-up"></i><span>${m.proofUrl ? "Update Scoreboard Proof" : "Submit Scoreboard Proof"}</span>
-                </button>
-              `}
+              ` : (m.hasCertificates && !isVerified ? `
+                <div class="px-4 py-3 rounded-2xl glass-inset font-mono text-xs text-[#94A3B8] text-center">
+                  <i class="fa-solid fa-award text-[#38BDF8] mr-1.5"></i>E-Certificate unlocks once Organizer verifies final results
+                </div>
+              ` : "")}
 
               <div class="grid grid-cols-3 gap-2">
                 <button onclick="downloadMatchSummaryPdf('${escapeHtml(m.matchId)}')" type="button" class="liquid-btn min-h-[42px] px-2.5 rounded-xl font-display text-xs font-bold flex items-center justify-center gap-1.5"><i class="fa-solid fa-file-pdf text-[#FBBF24]"></i> PDF</button>
