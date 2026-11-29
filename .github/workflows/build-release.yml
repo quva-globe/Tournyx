@@ -32,10 +32,12 @@ jobs:
           channel: "stable"
           cache: true
 
-      - name: Ensure Android & iOS Platform Folders Exist
+      - name: Ensure Android & iOS Platform Scaffolding Exists
         run: |
-          if [ ! -d "android" ]; then
+          if [ ! -f "android/gradlew" ] || [ ! -d "ios/Runner.xcodeproj" ]; then
             flutter create --org com.tournyx --project-name tournyx_esports --platforms=android,ios .
+            # Remove any duplicate auto-generated MainActivity outside com/tournyx/esports
+            rm -rf android/app/src/main/kotlin/com/tournyx/tournyx_esports
           fi
 
       - name: Install Dependencies
