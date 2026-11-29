@@ -1,28 +1,31 @@
 (() => {
   "use strict";
 
-  // Strictly run ONLY on the Home tab (index.html / root) — NEVER on Explore or subpages
-  const pathName = (window.location.pathname || "").toLowerCase();
-  const fileName = pathName.split("/").pop() || "index.html";
-  if (fileName !== "" && fileName !== "index.html" && fileName !== "index") return;
+  // Mount strictly on Home (index.html) — verified by DOM anchor so clean paths never break it
+  function isHomeDocument() {
+    const seg = (window.location.pathname.split("/").pop() || "").toLowerCase();
+    const byPath = seg === "" || seg === "index.html" || seg === "index";
+    const byDom = Boolean(document.getElementById("tx-gaming-hero-stage") || document.getElementById("socialFeedSection"));
+    return byPath && byDom;
+  }
 
   const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
   const SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
-  const REMOTE_CACHE_KEY = "tx_fest_remote_v105";
+  const REMOTE_CACHE_KEY = "tx_fest_remote_v110";
   const REMOTE_TTL_MS = 15 * 60 * 1000;
 
   const ROTATING_HINTS = [
+    'Search "₹0 Entry Scrims" live now...',
     'Search "Free Fire MAX" mega cups...',
-    'Search "BGMI ₹0 Daily Scrims"...',
-    'Search "CODM Ranked" lobbies...',
+    'Search "BGMI T1 / T2" custom rooms...',
     'Search "Tamil Nadu / Vellore" cups...',
-    'Search "Clan Voice" squad rooms...',
-    'Search "₹0 Entry" prize lobbies...'
+    'Search "CODM Ranked" squad lobbies...',
+    'Search "Giveaway Passes" & offers...'
   ];
 
   // =========================================================================
-  // 1. INDIAN FESTIVAL & MEGA-DROP CALENDAR (IST-AWARE)
+  // 1. INDIAN FESTIVAL CALENDAR & DAY-OF-WEEK ESPORTS THEMES (IST-AWARE)
   // =========================================================================
   const FESTIVAL_CALENDAR = [
     {
@@ -30,16 +33,22 @@
       ranges: [[12, 30, 12, 31], [1, 1, 1, 3]],
       pill: "NEW YEAR ARENA DROP",
       title: "NEW YEAR MEGA CUP",
-      sub: "Start the year with ₹0 Scrims, 2× Points & Instant 0% UPI Payouts",
-      theme: { bg1: "#170C36", bg2: "#090B1C", accent: "#FBBF24", glow: "rgba(251,191,36,0.34)", beam: "rgba(56,189,248,0.18)", border: "rgba(251,191,36,0.48)" }
+      sub: "2× Streak Points • ₹0 Custom Scrims • Instant 0% UPI Payouts",
+      icon: "fa-champagne-glasses",
+      cta: "Join New Year Cup",
+      href: "explore.html?tab=tournaments",
+      theme: { bg1: "#170C36", bg2: "#090B1C", accent: "#FBBF24", glow: "rgba(251,191,36,0.38)", beam: "rgba(56,189,248,0.20)", border: "rgba(251,191,36,0.50)" }
     },
     {
       id: "pongal",
       ranges: [[1, 13, 1, 17]],
       pill: "PONGAL & SANKRANTI SPECIAL",
       title: "THAI PONGAL CLASH",
-      sub: "Tamil Nadu & Bharat Harvest Cups • Bonus TX Passes & Squad Scrims",
-      theme: { bg1: "#2A1508", bg2: "#100A14", accent: "#F59E0B", glow: "rgba(245,158,11,0.38)", beam: "rgba(251,191,36,0.18)", border: "rgba(245,158,11,0.50)" }
+      sub: "Tamil Nadu & Bharat Harvest Cups • Bonus Passes & Squad Scrims",
+      icon: "fa-sun",
+      cta: "Enter Harvest Cups",
+      href: "explore.html",
+      theme: { bg1: "#2A1508", bg2: "#100A14", accent: "#F59E0B", glow: "rgba(245,158,11,0.40)", beam: "rgba(251,191,36,0.20)", border: "rgba(245,158,11,0.52)" }
     },
     {
       id: "republic_day",
@@ -47,7 +56,10 @@
       pill: "BHARAT REPUBLIC SERIES",
       title: "REPUBLIC DAY CUP",
       sub: "National Skill-Based Squad Showdowns • Verified Room Vaults",
-      theme: { bg1: "#141132", bg2: "#08121B", accent: "#38BDF8", glow: "rgba(16,185,129,0.30)", beam: "rgba(245,158,11,0.18)", border: "rgba(56,189,248,0.48)" }
+      icon: "fa-flag",
+      cta: "Play National Series",
+      href: "explore.html",
+      theme: { bg1: "#141132", bg2: "#08121B", accent: "#38BDF8", glow: "rgba(16,185,129,0.34)", beam: "rgba(245,158,11,0.18)", border: "rgba(56,189,248,0.48)" }
     },
     {
       id: "holi",
@@ -55,7 +67,10 @@
       pill: "FESTIVAL OF CLUTCHES",
       title: "HOLI NEON BRAWL",
       sub: "High-Voltage Free Fire MAX & BGMI Color-Drop Lobbies",
-      theme: { bg1: "#290B3A", bg2: "#0B1228", accent: "#EC4899", glow: "rgba(236,72,153,0.36)", beam: "rgba(56,189,248,0.20)", border: "rgba(236,72,153,0.48)" }
+      icon: "fa-burst",
+      cta: "Join Neon Brawl",
+      href: "explore.html",
+      theme: { bg1: "#290B3A", bg2: "#0B1228", accent: "#EC4899", glow: "rgba(236,72,153,0.40)", beam: "rgba(56,189,248,0.22)", border: "rgba(236,72,153,0.50)" }
     },
     {
       id: "independence_day",
@@ -63,7 +78,10 @@
       pill: "BHARAT PRO INVITATIONAL",
       title: "FREEDOM CLASH CUP",
       sub: "India's Biggest Skill-Based Squad Lobbies • 0% UPI Winnings",
-      theme: { bg1: "#0F1E2E", bg2: "#081414", accent: "#10B981", glow: "rgba(16,185,129,0.34)", beam: "rgba(245,158,11,0.18)", border: "rgba(16,185,129,0.48)" }
+      icon: "fa-award",
+      cta: "Join Freedom Cup",
+      href: "explore.html",
+      theme: { bg1: "#0F1E2E", bg2: "#081414", accent: "#10B981", glow: "rgba(16,185,129,0.36)", beam: "rgba(245,158,11,0.20)", border: "rgba(16,185,129,0.48)" }
     },
     {
       id: "navratri",
@@ -71,7 +89,10 @@
       pill: "NAVRATRI & DUSSEHRA SERIES",
       title: "SHAKTI ARENA CUP",
       sub: "9 Nights of Verified Squad Lobbies, Streak Boosts & Rare Spins",
-      theme: { bg1: "#2E0C24", bg2: "#0F0A1D", accent: "#F59E0B", glow: "rgba(244,63,94,0.34)", beam: "rgba(251,191,36,0.18)", border: "rgba(245,158,11,0.48)" }
+      icon: "fa-crown",
+      cta: "Join 9-Night Cup",
+      href: "explore.html",
+      theme: { bg1: "#2E0C24", bg2: "#0F0A1D", accent: "#F59E0B", glow: "rgba(244,63,94,0.38)", beam: "rgba(251,191,36,0.20)", border: "rgba(245,158,11,0.50)" }
     },
     {
       id: "diwali",
@@ -79,15 +100,21 @@
       pill: "DIWALI GRAND CELEBRATION",
       title: "DIWALI DHAMAKA CUP",
       sub: "Festive Jackpot Wheel, Bonus Passes & Mega Prize Pool Lobbies",
-      theme: { bg1: "#2D1606", bg2: "#12091E", accent: "#FBBF24", glow: "rgba(251,191,36,0.40)", beam: "rgba(245,158,11,0.22)", border: "rgba(251,191,36,0.55)" }
+      icon: "fa-fire-flame-curved",
+      cta: "Claim Festive Drops",
+      href: "giveaway.html",
+      theme: { bg1: "#2D1606", bg2: "#12091E", accent: "#FBBF24", glow: "rgba(251,191,36,0.42)", beam: "rgba(245,158,11,0.24)", border: "rgba(251,191,36,0.56)" }
     },
     {
       id: "black_friday",
       ranges: [[11, 24, 12, 2]],
-      pill: "CYBER ESPORTS SPOTLIGHT",
-      title: "BLACK FRIDAY ARENA",
-      sub: "Mega Pass Drops • ₹0 Scrims All Weekend • Instant 0% UPI Vault",
-      theme: { bg1: "#140D2E", bg2: "#070812", accent: "#FBBF24", glow: "rgba(139,92,246,0.42)", beam: "rgba(56,189,248,0.20)", border: "rgba(251,191,36,0.48)" }
+      pill: "BLACK FRIDAY ARENA DROP",
+      title: "CYBER FRIDAY MEGA",
+      sub: "Mega Pass Drops • ₹0 Scrims All Weekend • 0% UPI Winnings",
+      icon: "fa-bolt",
+      cta: "Unlock Drops",
+      href: "offer.html",
+      theme: { bg1: "#160D34", bg2: "#070812", accent: "#FBBF24", glow: "rgba(139,92,246,0.44)", beam: "rgba(56,189,248,0.22)", border: "rgba(251,191,36,0.52)" }
     },
     {
       id: "christmas",
@@ -95,64 +122,72 @@
       pill: "WINTER ARENA FESTIVAL",
       title: "FROST CLUTCH SERIES",
       sub: "Holiday Custom Rooms, Clan Voice Showdowns & Gift Pass Drops",
-      theme: { bg1: "#0B1E36", bg2: "#090B1A", accent: "#38BDF8", glow: "rgba(56,189,248,0.38)", beam: "rgba(244,63,94,0.16)", border: "rgba(56,189,248,0.50)" }
+      icon: "fa-snowflake",
+      cta: "Play Winter Cup",
+      href: "explore.html",
+      theme: { bg1: "#0B1E36", bg2: "#090B1A", accent: "#38BDF8", glow: "rgba(56,189,248,0.40)", beam: "rgba(244,63,94,0.18)", border: "rgba(56,189,248,0.52)" }
     }
   ];
 
-  // Dynamic Day-of-Week Themes (Every Day Feels Fresh Like BigBasket / Blinkit)
   const DAILY_THEMES = [
     {
-      pill: "SUNDAY PRIME FINALS",
-      title: "SUNDAY GRAND FINALS",
-      sub: "Peak Prize Pools • Live Room Vaults • Instant UPI Winnings",
-      theme: { bg1: "#21113B", bg2: "#090B1A", accent: "#FBBF24", glow: "rgba(251,191,36,0.34)", beam: "rgba(139,92,246,0.20)", border: "rgba(251,191,36,0.46)" }
+      pill: "SUNDAY PRIME FINALS", title: "SUNDAY GRAND FINALS",
+      sub: "Peak Prize Pools • Verified Room Vaults • Instant UPI Winnings",
+      icon: "fa-trophy", cta: "Enter Finals", href: "explore.html",
+      theme: { bg1: "#21113B", bg2: "#090B1A", accent: "#FBBF24", glow: "rgba(251,191,36,0.36)", beam: "rgba(139,92,246,0.22)", border: "rgba(251,191,36,0.48)" }
     },
     {
-      pill: "MONDAY RANK RESET",
-      title: "MONDAY GRIND ARENA",
+      pill: "MONDAY RANK RESET", title: "MONDAY GRIND ARENA",
       sub: "Fresh Leaderboard Reset • ₹0 Warmup Scrims & Streak Boost",
-      theme: { bg1: "#0E1A36", bg2: "#070A16", accent: "#38BDF8", glow: "rgba(56,189,248,0.34)", beam: "rgba(139,92,246,0.18)", border: "rgba(56,189,248,0.44)" }
+      icon: "fa-ranking-star", cta: "Climb Ranks", href: "leaderboard.html",
+      theme: { bg1: "#0E1A36", bg2: "#070A16", accent: "#38BDF8", glow: "rgba(56,189,248,0.36)", beam: "rgba(139,92,246,0.20)", border: "rgba(56,189,248,0.46)" }
     },
     {
-      pill: "TUESDAY CLUTCH DROP",
-      title: "TACTICAL SCRIM NIGHT",
+      pill: "TUESDAY CLUTCH DROP", title: "TACTICAL SCRIM NIGHT",
       sub: "T1 / T2 / T3 Custom Rooms • Zero-Ping Clan Voice Ready",
-      theme: { bg1: "#0A2424", bg2: "#070B16", accent: "#10B981", glow: "rgba(16,185,129,0.34)", beam: "rgba(56,189,248,0.18)", border: "rgba(16,185,129,0.44)" }
+      icon: "fa-crosshairs", cta: "Book Free Slot", href: "explore.html?tab=scrims",
+      theme: { bg1: "#0A2424", bg2: "#070B16", accent: "#10B981", glow: "rgba(16,185,129,0.36)", beam: "rgba(56,189,248,0.20)", border: "rgba(16,185,129,0.46)" }
     },
     {
-      pill: "WEDNESDAY WARZONE",
-      title: "MIDWEEK CLASH CUPS",
+      pill: "WEDNESDAY WARZONE", title: "MIDWEEK CLASH CUPS",
       sub: "Free Fire MAX & BGMI Squad Drops • Verified E-Certificates",
-      theme: { bg1: "#1D103A", bg2: "#080A18", accent: "#A78BFA", glow: "rgba(139,92,246,0.38)", beam: "rgba(56,189,248,0.18)", border: "rgba(167,139,250,0.46)" }
+      icon: "fa-shield-halved", cta: "Explore Cups", href: "explore.html",
+      theme: { bg1: "#1D103A", bg2: "#080A18", accent: "#A78BFA", glow: "rgba(139,92,246,0.40)", beam: "rgba(56,189,248,0.20)", border: "rgba(167,139,250,0.48)" }
     },
     {
-      pill: "THURSDAY SQUAD SHOWDOWN",
-      title: "CLAN DOMINANCE LIVE",
+      pill: "THURSDAY SQUAD SHOWDOWN", title: "CLAN DOMINANCE LIVE",
       sub: "Form Your 4-Man Roster • Instant Room ID & 60s Pass Vault",
-      theme: { bg1: "#261428", bg2: "#090B18", accent: "#F59E0B", glow: "rgba(245,158,11,0.32)", beam: "rgba(168,85,247,0.18)", border: "rgba(245,158,11,0.44)" }
+      icon: "fa-people-group", cta: "Join Giveaway", href: "giveaway.html",
+      theme: { bg1: "#261428", bg2: "#090B18", accent: "#F59E0B", glow: "rgba(245,158,11,0.34)", beam: "rgba(168,85,247,0.20)", border: "rgba(245,158,11,0.46)" }
     },
     {
-      pill: "FRIDAY MEGA DROP",
-      title: "FRIDAY NIGHT MEGA CUP",
+      pill: "FRIDAY MEGA DROP", title: "FRIDAY NIGHT MEGA",
       sub: "High-Stakes Custom Lobbies • Daily Spin Jackpot Unlocked",
-      theme: { bg1: "#260D2A", bg2: "#0A0A1A", accent: "#FB7185", glow: "rgba(244,63,94,0.36)", beam: "rgba(251,191,36,0.18)", border: "rgba(251,113,133,0.46)" }
+      icon: "fa-fire", cta: "Spin & Win", action: "spin",
+      theme: { bg1: "#260D2A", bg2: "#0A0A1A", accent: "#FB7185", glow: "rgba(244,63,94,0.38)", beam: "rgba(251,191,36,0.20)", border: "rgba(251,113,133,0.48)" }
     },
     {
-      pill: "SATURDAY PRO SERIES",
-      title: "WEEKEND CHAMPIONSHIP",
+      pill: "SATURDAY PRO SERIES", title: "WEEKEND CHAMPIONSHIP",
       sub: "Back-to-Back Skill Cups • 0% Fee UPI Prize Withdrawals",
-      theme: { bg1: "#1A1038", bg2: "#090C1C", accent: "#FBBF24", glow: "rgba(139,92,246,0.38)", beam: "rgba(56,189,248,0.20)", border: "rgba(251,191,36,0.48)" }
+      icon: "fa-crown", cta: "Claim Offers", href: "offer.html",
+      theme: { bg1: "#1A1038", bg2: "#090C1C", accent: "#FBBF24", glow: "rgba(139,92,246,0.40)", beam: "rgba(56,189,248,0.22)", border: "rgba(251,191,36,0.50)" }
     }
   ];
 
-  // 6-Tile Interactive BigBasket-Style Bento Drops
-  const BENTO_TILES = [
-    { name: "FF MAX Cups", sub: "₹0 & Cash", badge: "HOT", icon: "fa-fire", color: "#FB7185", href: "explore.html?game=Free%20Fire%20MAX" },
-    { name: "BGMI Scrims", sub: "T1 • T2 • T3", badge: "LIVE", icon: "fa-crosshairs", color: "#38BDF8", href: "explore.html?game=BGMI" },
-    { name: "Daily Spin", sub: "Win Passes", badge: "FREE", icon: "fa-dharmachakra", color: "#FBBF24", action: "spin" },
-    { name: "Clan Voice", sub: "Zero-Ping", badge: "PRO", icon: "fa-headset", color: "#A78BFA", href: "clans.html" },
-    { name: "UPI Vault", sub: "0% Payout", badge: "SAFE", icon: "fa-wallet", color: "#10B981", href: "withdraw.html" },
-    { name: "Host Studio", sub: "Create Cup", badge: "HOST", icon: "fa-satellite-dish", color: "#38BDF8", href: "tournament.html" }
+  // Blinkit-Style Left Cycling Feature Drops (Auto-Rotates Live Utility Perks)
+  const FEATURE_DROPS = [
+    { tag: "₹0 PRACTICE", title: "Daily Free Scrims", sub: "Instant Slot + Room Vault", icon: "fa-bolt", color: "#38BDF8", href: "explore.html?tab=scrims&entry=free" },
+    { tag: "JACKPOT WHEEL", title: "1 Free Spin Daily", sub: "Win Passes & +120 PTS", icon: "fa-dharmachakra", color: "#FBBF24", action: "spin" },
+    { tag: "CREATOR BOUNTY", title: "Earn From Clutches", sub: "+25 PTS per 1K Views", icon: "fa-video", color: "#FB7185", action: "upload" },
+    { tag: "0% FEE VAULT", title: "Instant UPI Payout", sub: "Protected Escrow Wallet", icon: "fa-indian-rupee-sign", color: "#10B981", href: "withdraw.html" }
+  ];
+
+  // 4 Unique Right-Side Utility Cards (ZERO Duplication of Home/Explore/Matches/Reels/Clans/Profile!)
+  const UNIQUE_UTILITIES = [
+    { name: "Daily Spin", sub: "1× Free Pass", badge: "FREE", icon: "fa-dharmachakra", color: "#FBBF24", action: "spin" },
+    { name: "Giveaways", sub: "Live Drops", badge: "HOT", icon: "fa-gift", color: "#10B981", href: "giveaway.html" },
+    { name: "Offers Wall", sub: "Bonus PTS", badge: "NEW", icon: "fa-tags", color: "#FB7185", href: "offer.html" },
+    { name: "Refer & Rank", sub: "Earn Together", badge: "PRO", icon: "fa-ranking-star", color: "#38BDF8", href: "refer.html" }
   ];
 
   function escapeHtml(str) {
@@ -163,7 +198,7 @@
 
   function safeRoute(raw, fallback = "explore.html") {
     const s = String(raw || "").trim().replace(/^\/+/, "");
-    if (/^[a-z0-9_-]+(\.html)?(\?[a-z0-9=&_%+%-]+)?$/i.test(s)) return s;
+    if (/^[a-z0-9_-]+(\.html)?(\?[a-z0-9=&_%+-]+)?$/i.test(s)) return s;
     return fallback;
   }
 
@@ -186,48 +221,327 @@
     return cur >= (sm * 100 + sd) && cur <= (em * 100 + ed);
   }
 
-  function resolveLocalBannerSpec() {
+  function resolvePrimaryFestivalOrDay() {
     const ist = getIstNow();
     const m = ist.getMonth() + 1;
     const d = ist.getDate();
     for (const fest of FESTIVAL_CALENDAR) {
-      if (fest.ranges.some((rng) => isDateInRange(m, d, rng))) {
-        return fest;
-      }
+      if (fest.ranges.some((rng) => isDateInRange(m, d, rng))) return fest;
     }
     return DAILY_THEMES[ist.getDay()] || DAILY_THEMES[0];
+  }
+
+  function buildLoopingScenes(primarySpec, remoteOverride) {
+    const lead = remoteOverride && remoteOverride.title
+      ? {
+          pill: remoteOverride.tag || primarySpec.pill,
+          title: remoteOverride.title,
+          sub: remoteOverride.subtitle || primarySpec.sub,
+          icon: primarySpec.icon || "fa-bolt",
+          cta: remoteOverride.cta_text || primarySpec.cta || "Explore Drop",
+          href: remoteOverride.cta_href || primarySpec.href || "explore.html",
+          theme: remoteOverride.theme || primarySpec.theme
+        }
+      : primarySpec;
+
+    return [
+      lead,
+      {
+        pill: "₹0 DAILY PRACTICE",
+        title: "FREE CUSTOM SCRIMS",
+        sub: "Instant Slot Confirmation • Auto Room ID & 60s Password Vault",
+        icon: "fa-bolt",
+        cta: "Book ₹0 Slot",
+        href: "explore.html?tab=scrims&entry=free",
+        theme: { bg1: "#0B2436", bg2: "#070A16", accent: "#38BDF8", glow: "rgba(56,189,248,0.40)", beam: "rgba(16,185,129,0.20)", border: "rgba(56,189,248,0.48)" }
+      },
+      {
+        pill: "CREATOR EARNINGS",
+        title: "DROP CLUTCH & EARN",
+        sub: "Upload 1080p Clutches • Unlock +25 TX PTS Every 1K Verified Views",
+        icon: "fa-clapperboard",
+        cta: "Upload HD Clip",
+        action: "upload",
+        theme: { bg1: "#2A0C26", bg2: "#0A0A18", accent: "#FB7185", glow: "rgba(244,63,94,0.40)", beam: "rgba(139,92,246,0.22)", border: "rgba(251,113,133,0.48)" }
+      },
+      {
+        pill: "ESCROW PROTECTED",
+        title: "0% FEE UPI PAYOUTS",
+        sub: "Verified Skill Winnings Transferred Directly to Your UPI Vault",
+        icon: "fa-wallet",
+        cta: "Open UPI Vault",
+        href: "withdraw.html",
+        theme: { bg1: "#072620", bg2: "#070B16", accent: "#10B981", glow: "rgba(16,185,129,0.40)", beam: "rgba(251,191,36,0.18)", border: "rgba(16,185,129,0.48)" }
+      }
+    ];
   }
 
   function getPrimeScrimCountdownLabel() {
     const ist = getIstNow();
     const target = new Date(ist.getTime());
-    target.setHours(20, 0, 0, 0); // 8:00 PM IST Prime Esports Drop
-    if (ist.getHours() >= 20 && ist.getHours() < 23) {
-      return "PRIME LOBBIES LIVE NOW";
-    }
-    if (ist.getHours() >= 23) {
-      target.setDate(target.getDate() + 1);
-    }
+    target.setHours(20, 0, 0, 0);
+    if (ist.getHours() >= 20 && ist.getHours() < 23) return "8 PM IST PRIME LOBBIES LIVE";
+    if (ist.getHours() >= 23) target.setDate(target.getDate() + 1);
     const diffMins = Math.max(1, Math.floor((target.getTime() - ist.getTime()) / 60000));
     const hrs = Math.floor(diffMins / 60);
     const mins = diffMins % 60;
     return `8 PM IST DROP IN ${hrs}H ${String(mins).padStart(2, "0")}M`;
   }
 
-  function ensureDesktopGridPolishCss() {
-    if (document.getElementById("tx-fest-inline-polish")) return;
+  function injectKineticBannerStyles() {
+    if (document.getElementById("tx-fest-v11-css")) return;
     const st = document.createElement("style");
-    st.id = "tx-fest-inline-polish";
+    st.id = "tx-fest-v11-css";
     st.textContent = `
-      @media (min-width: 768px) {
-        #tx-festival-spotlight { padding: 18px 20px 16px; }
-        #tx-festival-spotlight .tx-fest-bento { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+      .tx-fest-stage-row {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 11px;
+        min-height: 92px;
       }
-      @media (max-width: 360px) {
-        #tx-festival-spotlight { padding: 13px 10px 11px; }
-        #tx-festival-spotlight .tx-fest-bento { gap: 6px; }
-        #tx-festival-spotlight .tx-fest-tile { padding: 9px 4px 8px; }
+      .tx-fest-copy-col {
+        flex: 1;
+        min-width: 0;
+        text-align: left;
       }
+      .tx-fest-copy-col.is-anim {
+        animation: txKineticSlideIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      @keyframes txKineticSlideIn {
+        from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); }
+        to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      }
+      .tx-fest-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 9999px;
+        background: rgba(5, 6, 14, 0.78);
+        border: 1px solid var(--tx-fest-accent, #FBBF24);
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--tx-fest-accent, #FBBF24);
+        margin-bottom: 5px;
+      }
+      .tx-fest-title {
+        font-family: "Orbitron", "Plus Jakarta Sans", sans-serif;
+        font-size: clamp(17px, 4.9vw, 24px);
+        font-weight: 900;
+        line-height: 1.1;
+        letter-spacing: 0.03em;
+        margin: 0;
+        background: linear-gradient(95deg, #FFFFFF 10%, var(--tx-fest-accent, #FDE68A) 52%, #FFFFFF 90%);
+        background-size: 200% auto;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: txTitleMetallicFlow 3.4s linear infinite;
+      }
+      @keyframes txTitleMetallicFlow {
+        0%   { background-position: 0% center; }
+        100% { background-position: 200% center; }
+      }
+      .tx-fest-sub {
+        font-size: 11px;
+        font-weight: 600;
+        color: #CBD5E1;
+        margin: 4px 0 7px;
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .tx-fest-cta-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 0 11px;
+        border-radius: 9999px;
+        border: none;
+        background: linear-gradient(135deg, var(--tx-fest-accent, #FBBF24) 0%, #FFFFFF 140%);
+        color: #050508;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        font-size: 10.5px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      }
+      .tx-fest-cta-btn:active { transform: scale(0.94); }
+
+      /* Floating Kinetic Emblem Prop on Right (BigBasket Drone / Spotlight Prop Feel) */
+      .tx-fest-prop-orb {
+        position: relative;
+        width: 70px;
+        height: 70px;
+        border-radius: 22px;
+        background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.24) 0%, rgba(139, 92, 246, 0.28) 54%, rgba(7, 9, 18, 0.90) 100%);
+        border: 1px solid var(--tx-fest-accent, #FBBF24);
+        box-shadow: 0 12px 26px rgba(0, 0, 0, 0.60), 0 0 22px -4px var(--tx-fest-glow, rgba(139, 92, 246, 0.55));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 26px;
+        color: var(--tx-fest-accent, #FBBF24);
+        flex-shrink: 0;
+        animation: txPropHoverFloat 3.1s ease-in-out infinite;
+      }
+      .tx-fest-prop-orb::after {
+        content: "";
+        position: absolute;
+        inset: -5px;
+        border-radius: 26px;
+        border: 1px dashed rgba(255, 255, 255, 0.24);
+        animation: txPropOrbitSpin 12s linear infinite;
+        pointer-events: none;
+      }
+      @keyframes txPropHoverFloat {
+        0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+        50%      { transform: translate3d(0, -6px, 0) rotate(3deg); }
+      }
+      @keyframes txPropOrbitSpin {
+        to { transform: rotate(360deg); }
+      }
+
+      /* Scene Progress Dots */
+      .tx-fest-dots {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-bottom: 10px;
+      }
+      .tx-fest-dot {
+        height: 4px;
+        width: 10px;
+        border-radius: 9999px;
+        border: none;
+        padding: 0;
+        background: rgba(255, 255, 255, 0.22);
+        cursor: pointer;
+        transition: width 0.24s ease, background-color 0.24s ease;
+      }
+      .tx-fest-dot.is-active {
+        width: 24px;
+        background: var(--tx-fest-accent, #38BDF8);
+      }
+
+      /* Blinkit / Instamart Flipping Search Bar */
+      .tx-fest-search-bar {
+        position: relative;
+        z-index: 3;
+        width: 100%;
+        height: 38px;
+        padding: 0 11px;
+        margin-bottom: 10px;
+        border-radius: 13px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(6, 8, 16, 0.86);
+        color: #94A3B8;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        text-align: left;
+      }
+      .tx-fest-search-hint {
+        flex: 1;
+        min-width: 0;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        animation: txHintFlipUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes txHintFlipUp {
+        from { opacity: 0; transform: translate3d(0, 8px, 0); }
+        to   { opacity: 1; transform: translate3d(0, 0, 0); }
+      }
+
+      /* Blinkit Asymmetric Spotlight Bento: Left Tall Cycling Drop + Right 2x2 Unique Utilities */
+      .tx-fest-asym {
+        position: relative;
+        z-index: 3;
+        display: grid;
+        grid-template-columns: 1.05fr 1.45fr;
+        gap: 8px;
+      }
+      .tx-fest-drop-card {
+        position: relative;
+        overflow: hidden;
+        padding: 11px 10px;
+        border-radius: 18px;
+        border: 1px solid rgba(56, 189, 248, 0.36);
+        background: linear-gradient(155deg, rgba(139, 92, 246, 0.28) 0%, rgba(12, 16, 34, 0.94) 55%, rgba(7, 9, 18, 0.98) 100%);
+        color: #FFFFFF;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: flex-start;
+        text-align: left;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      }
+      .tx-fest-drop-card:active { transform: scale(0.96); }
+      .tx-fest-drop-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.10);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        animation: txPropHoverFloat 3.4s ease-in-out infinite;
+      }
+      .tx-fest-util-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .tx-fest-util-tile {
+        position: relative;
+        padding: 9px 7px;
+        border-radius: 15px;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(13, 16, 30, 0.92) 55%, rgba(8, 10, 18, 0.98) 100%);
+        color: #FFFFFF;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        gap: 4px;
+        cursor: pointer;
+        transition: transform 0.14s ease, border-color 0.18s ease;
+      }
+      .tx-fest-util-tile:active { transform: scale(0.94); }
+      .tx-fest-util-badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        padding: 1.5px 5px;
+        border-radius: 5px;
+        background: rgba(251, 191, 36, 0.18);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        color: #FBBF24;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 7.5px;
+        font-weight: 900;
+      }
+
       .tx-fest-meta-row {
         position: relative;
         z-index: 3;
@@ -236,7 +550,7 @@
         justify-content: space-between;
         gap: 8px;
         margin-top: 10px;
-        padding-top: 9px;
+        padding-top: 8px;
         border-top: 1px solid rgba(255, 255, 255, 0.09);
         font-family: "JetBrains Mono", ui-monospace, monospace;
         font-size: 9.5px;
@@ -252,11 +566,27 @@
         box-shadow: 0 0 8px #10B981;
         margin-right: 5px;
       }
+
+      @media (min-width: 768px) {
+        .tx-fest-asym { grid-template-columns: 1.15fr 2fr; gap: 10px; }
+        .tx-fest-util-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      }
+      @media (max-width: 359px) {
+        .tx-fest-asym { grid-template-columns: 1fr; }
+        .tx-fest-prop-orb { width: 58px; height: 58px; font-size: 22px; }
+      }
+
+      html[data-perf-tier="lite"] .tx-fest-title,
+      html[data-perf-tier="lite"] .tx-fest-prop-orb,
+      html[data-perf-tier="lite"] .tx-fest-prop-orb::after,
+      html[data-perf-tier="lite"] .tx-fest-drop-icon,
+      html[data-perf-tier="lite"] .tx-fest-copy-col.is-anim {
+        animation: none !important;
+      }
     `;
     document.head.appendChild(st);
   }
 
-  // Optional Remote Override From Supabase app_remote_config (Safe Cached Fetch)
   async function fetchRemoteBannerOverride() {
     try {
       const cachedRaw = localStorage.getItem(REMOTE_CACHE_KEY);
@@ -291,29 +621,104 @@
     }
   }
 
-  function navigateOrAction(tile) {
+  function runItemAction(item) {
     try { window.TournyxNative?.haptic?.("light"); } catch (e) {}
+    if (!item) return;
 
-    if (tile.action === "spin") {
+    if (item.action === "spin") {
       if (typeof window.openDailySpinModal === "function") {
         window.openDailySpinModal();
         return;
       }
-      window.location.href = "index.html";
-      return;
+    } else if (item.action === "upload") {
+      if (typeof window.openUploadComposerModal === "function") {
+        window.openUploadComposerModal("reel");
+        return;
+      }
     }
 
-    const target = safeRoute(tile.href, "explore.html");
-    if (window.TournyxNative?.navigate) {
-      window.TournyxNative.navigate(target);
-    } else {
-      window.location.href = target;
-    }
+    const target = safeRoute(item.href, "explore.html");
+    if (window.TournyxNative?.navigate) window.TournyxNative.navigate(target);
+    else window.location.href = target;
   }
 
-  function mountFestivalSpotlight(spec) {
+  let scenes = [];
+  let activeSceneIdx = 0;
+  let activeDropIdx = 0;
+  let sceneTimer = null;
+  let dropTimer = null;
+  let hintTimer = null;
+  let countdownTimer = null;
+
+  function applySceneToDom(section, idx) {
+    if (!section || !scenes.length) return;
+    activeSceneIdx = ((idx % scenes.length) + scenes.length) % scenes.length;
+    const sc = scenes[activeSceneIdx];
+    const t = sc.theme || {};
+
+    section.style.setProperty("--tx-fest-bg1", safeCssColor(t.bg1, "#140B32"));
+    section.style.setProperty("--tx-fest-bg2", safeCssColor(t.bg2, "#070812"));
+    section.style.setProperty("--tx-fest-accent", safeCssColor(t.accent, "#FBBF24"));
+    section.style.setProperty("--tx-fest-glow", safeCssColor(t.glow, "rgba(139,92,246,0.40)"));
+    section.style.setProperty("--tx-fest-beam", safeCssColor(t.beam, "rgba(56,189,248,0.18)"));
+    section.style.setProperty("--tx-fest-border", safeCssColor(t.border, "rgba(139,92,246,0.46)"));
+
+    const copyCol = section.querySelector("#txFestCopyCol");
+    const propOrb = section.querySelector("#txFestPropOrb");
+    const iconName = /^fa-[a-z0-9-]+$/i.test(String(sc.icon || "")) ? sc.icon : "fa-bolt";
+
+    if (copyCol) {
+      copyCol.classList.remove("is-anim");
+      copyCol.innerHTML = `
+        <div class="tx-fest-pill"><i class="fa-solid fa-sparkles"></i><span>${escapeHtml(sc.pill)}</span></div>
+        <h2 class="tx-fest-title">${escapeHtml(sc.title)}</h2>
+        <p class="tx-fest-sub">${escapeHtml(sc.sub)}</p>
+        <button id="txFestSceneCta" type="button" class="tx-fest-cta-btn">
+          <span>${escapeHtml(sc.cta || "Explore Now")}</span>
+          <i class="fa-solid fa-arrow-right" style="font-size:9.5px;"></i>
+        </button>
+      `;
+      void copyCol.offsetWidth;
+      copyCol.classList.add("is-anim");
+      copyCol.querySelector("#txFestSceneCta")?.addEventListener("click", () => runItemAction(sc));
+    }
+
+    if (propOrb) {
+      propOrb.innerHTML = `<i class="fa-solid ${iconName}"></i>`;
+    }
+
+    section.querySelectorAll(".tx-fest-dot").forEach((d, i) => {
+      d.classList.toggle("is-active", i === activeSceneIdx);
+    });
+  }
+
+  function applyFeatureDropToDom(section, idx) {
+    const card = section?.querySelector("#txFestDropCard");
+    if (!card) return;
+    activeDropIdx = ((idx % FEATURE_DROPS.length) + FEATURE_DROPS.length) % FEATURE_DROPS.length;
+    const drop = FEATURE_DROPS[activeDropIdx];
+    const iconName = /^fa-[a-z0-9-]+$/i.test(String(drop.icon || "")) ? drop.icon : "fa-bolt";
+
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+        <div class="tx-fest-drop-icon" style="color:${safeCssColor(drop.color, "#38BDF8")};">
+          <i class="fa-solid ${iconName}"></i>
+        </div>
+        <span style="font-family:JetBrains Mono,monospace;font-size:8px;font-weight:900;padding:2px 6px;border-radius:6px;background:rgba(56,189,248,0.18);color:#38BDF8;">${escapeHtml(drop.tag)}</span>
+      </div>
+      <div>
+        <div style="font-size:12.5px;font-weight:900;color:#FFFFFF;line-height:1.2;">${escapeHtml(drop.title)}</div>
+        <div style="font-size:10px;color:#94A3B8;margin-top:3px;line-height:1.25;">${escapeHtml(drop.sub)}</div>
+      </div>
+      <span style="font-family:JetBrains Mono,monospace;font-size:9.5px;font-weight:800;color:${safeCssColor(drop.color, "#38BDF8")};">
+        OPEN NOW <i class="fa-solid fa-chevron-right" style="font-size:8px;"></i>
+      </span>
+    `;
+  }
+
+  function mountKineticSpotlight() {
     const mainEl = document.querySelector("main");
-    if (!mainEl) return;
+    if (!mainEl) return null;
 
     let section = document.getElementById("tx-festival-spotlight");
     if (!section) {
@@ -321,55 +726,49 @@
       section.id = "tx-festival-spotlight";
       section.setAttribute("aria-label", "Featured Esports Festival Spotlight");
       const hero = document.getElementById("tx-gaming-hero-stage");
-      if (hero && hero.parentElement === mainEl) {
-        mainEl.insertBefore(section, hero);
-      } else {
-        mainEl.prepend(section);
-      }
+      if (hero && hero.parentElement === mainEl) mainEl.insertBefore(section, hero);
+      else mainEl.prepend(section);
     }
 
-    const t = spec.theme || {};
-    section.style.setProperty("--tx-fest-bg1", safeCssColor(t.bg1, "#140D2E"));
-    section.style.setProperty("--tx-fest-bg2", safeCssColor(t.bg2, "#070812"));
-    section.style.setProperty("--tx-fest-accent", safeCssColor(t.accent, "#FBBF24"));
-    section.style.setProperty("--tx-fest-glow", safeCssColor(t.glow, "rgba(139,92,246,0.40)"));
-    section.style.setProperty("--tx-fest-beam", safeCssColor(t.beam, "rgba(56,189,248,0.18)"));
-    section.style.setProperty("--tx-fest-border", safeCssColor(t.border, "rgba(139,92,246,0.45)"));
+    const boostHz = Number(document.documentElement.dataset.txRefreshHz || 0);
+    const boostLabel = boostHz >= 90 ? ` • ${boostHz}HZ` : "";
 
     section.innerHTML = `
       <div class="tx-fest-beam" aria-hidden="true"></div>
       <div class="tx-fest-sparkles" aria-hidden="true"></div>
 
-      <div class="tx-fest-header">
-        <div class="tx-fest-pill">
-          <i class="fa-solid fa-sparkles"></i>
-          <span>${escapeHtml(spec.pill || "TOURNYX ARENA SPOTLIGHT")}</span>
-        </div>
-        <h2 class="tx-fest-title">${escapeHtml(spec.title || "TOURNYX MEGA CUP")}</h2>
-        <p class="tx-fest-sub">${escapeHtml(spec.sub || "Skill-based Indian Esports • Verified Room Vaults")}</p>
+      <div class="tx-fest-stage-row">
+        <div id="txFestCopyCol" class="tx-fest-copy-col"></div>
+        <div id="txFestPropOrb" class="tx-fest-prop-orb" aria-hidden="true"></div>
+      </div>
+
+      <div class="tx-fest-dots" role="tablist" aria-label="Spotlight Scenes">
+        ${scenes.map((_, i) => `<button type="button" class="tx-fest-dot ${i === 0 ? "is-active" : ""}" data-scene-dot="${i}" aria-label="Scene ${i + 1}"></button>`).join("")}
       </div>
 
       <button id="txFestSearchTrigger" type="button" class="tx-fest-search-bar" aria-label="Search Tournaments and Scrims">
-        <i class="fa-solid fa-magnifying-glass" style="color:#38BDF8;font-size:13px;"></i>
+        <i class="fa-solid fa-magnifying-glass" style="color:#38BDF8;font-size:12.5px;"></i>
         <span id="txFestSearchHint" class="tx-fest-search-hint">${escapeHtml(ROTATING_HINTS[0])}</span>
-        <span style="padding:3px 8px;border-radius:8px;background:rgba(139,92,246,0.24);border:1px solid rgba(139,92,246,0.42);color:#E2E8F0;font-family:JetBrains Mono,monospace;font-size:9.5px;font-weight:800;">EXPLORE</span>
+        <span style="padding:3px 8px;border-radius:8px;background:rgba(139,92,246,0.26);border:1px solid rgba(139,92,246,0.46);color:#E2E8F0;font-family:JetBrains Mono,monospace;font-size:9px;font-weight:800;">FIND</span>
       </button>
 
-      <div class="tx-fest-bento">
-        ${BENTO_TILES.map((tile, idx) => `
-          <button type="button" class="tx-fest-tile" data-fest-tile="${idx}">
-            ${tile.badge ? `<span class="tx-fest-tile-badge">${escapeHtml(tile.badge)}</span>` : ""}
-            <div class="tx-fest-tile-icon" style="color:${safeCssColor(tile.color, "#38BDF8")};">
-              <i class="fa-solid ${escapeHtml(tile.icon)}"></i>
-            </div>
-            <span class="tx-fest-tile-name">${escapeHtml(tile.name)}</span>
-            <span class="tx-fest-tile-sub">${escapeHtml(tile.sub)}</span>
-          </button>
-        `).join("")}
+      <div class="tx-fest-asym">
+        <button id="txFestDropCard" type="button" class="tx-fest-drop-card"></button>
+
+        <div class="tx-fest-util-grid">
+          ${UNIQUE_UTILITIES.map((u, idx) => `
+            <button type="button" class="tx-fest-util-tile" data-util-idx="${idx}">
+              ${u.badge ? `<span class="tx-fest-util-badge">${escapeHtml(u.badge)}</span>` : ""}
+              <i class="fa-solid ${escapeHtml(u.icon)}" style="font-size:15px;color:${safeCssColor(u.color, "#38BDF8")};"></i>
+              <span style="font-size:11px;font-weight:800;color:#FFFFFF;line-height:1.15;margin-top:2px;">${escapeHtml(u.name)}</span>
+              <span style="font-family:JetBrains Mono,monospace;font-size:8.5px;color:#94A3B8;line-height:1.1;">${escapeHtml(u.sub)}</span>
+            </button>
+          `).join("")}
+        </div>
       </div>
 
       <div class="tx-fest-meta-row">
-        <span><span class="tx-fest-live-dot"></span><span id="txFestCountdown">${escapeHtml(getPrimeScrimCountdownLabel())}</span></span>
+        <span><span class="tx-fest-live-dot"></span><span id="txFestCountdown">${escapeHtml(getPrimeScrimCountdownLabel() + boostLabel)}</span></span>
         <button id="txFestVaultQuickBtn" type="button"
           style="background:none;border:none;padding:0;color:#FBBF24;font-family:inherit;font-size:9.5px;font-weight:800;cursor:pointer;">
           <i class="fa-solid fa-shield-halved" style="margin-right:4px;"></i>OFFLINE VAULT
@@ -377,10 +776,26 @@
       </div>
     `;
 
+    applySceneToDom(section, 0);
+    applyFeatureDropToDom(section, 0);
+
+    section.querySelectorAll("[data-scene-dot]").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        try { window.TournyxNative?.haptic?.("light"); } catch (e) {}
+        applySceneToDom(section, Number(dot.dataset.sceneDot));
+      });
+    });
+
+    section.querySelector("#txFestDropCard")?.addEventListener("click", () => {
+      runItemAction(FEATURE_DROPS[activeDropIdx]);
+    });
+
+    section.querySelectorAll("[data-util-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => runItemAction(UNIQUE_UTILITIES[Number(btn.dataset.utilIdx)]));
+    });
+
     section.querySelector("#txFestSearchTrigger")?.addEventListener("click", () => {
-      try { window.TournyxNative?.haptic?.("light"); } catch (e) {}
-      if (window.TournyxNative?.navigate) window.TournyxNative.navigate("explore.html?focus=search");
-      else window.location.href = "explore.html?focus=search";
+      runItemAction({ href: "explore.html?focus=search" });
     });
 
     section.querySelector("#txFestVaultQuickBtn")?.addEventListener("click", () => {
@@ -389,18 +804,23 @@
       else window.location.href = "matches.html";
     });
 
-    section.querySelectorAll("[data-fest-tile]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tile = BENTO_TILES[Number(btn.dataset.festTile)];
-        if (tile) navigateOrAction(tile);
-      });
-    });
+    // Swipe Left/Right on Top Scene Header to Switch Kinetic Scenes
+    let swipeX = 0;
+    const stageRow = section.querySelector(".tx-fest-stage-row");
+    stageRow?.addEventListener("touchstart", (e) => { swipeX = e.touches[0]?.clientX || 0; }, { passive: true });
+    stageRow?.addEventListener("touchend", (e) => {
+      if (!swipeX) return;
+      const dx = (e.changedTouches[0]?.clientX || 0) - swipeX;
+      swipeX = 0;
+      if (Math.abs(dx) > 42) applySceneToDom(section, activeSceneIdx + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+
+    return section;
   }
 
-  let hintTimer = null;
-  let countdownTimer = null;
-
-  function startAdaptiveLoops() {
+  function startKineticLoops(section) {
+    clearInterval(sceneTimer);
+    clearInterval(dropTimer);
     clearInterval(hintTimer);
     clearInterval(countdownTimer);
 
@@ -409,48 +829,59 @@
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
     if (!isLite) {
+      sceneTimer = setInterval(() => {
+        if (!document.hidden && !document.body.classList.contains("modal-open")) {
+          applySceneToDom(section, activeSceneIdx + 1);
+        }
+      }, 4400);
+
+      dropTimer = setInterval(() => {
+        if (!document.hidden && !document.body.classList.contains("modal-open")) {
+          applyFeatureDropToDom(section, activeDropIdx + 1);
+        }
+      }, 5200);
+
       let hintIdx = 0;
       hintTimer = setInterval(() => {
         if (document.hidden) return;
-        const el = document.getElementById("txFestSearchHint");
+        const el = section.querySelector("#txFestSearchHint");
         if (!el) return;
         hintIdx = (hintIdx + 1) % ROTATING_HINTS.length;
         el.textContent = ROTATING_HINTS[hintIdx];
         el.style.animation = "none";
         void el.offsetWidth;
         el.style.animation = "";
-      }, 3100);
+      }, 2900);
     }
 
     countdownTimer = setInterval(() => {
       if (document.hidden) return;
-      const cd = document.getElementById("txFestCountdown");
-      if (cd) cd.textContent = getPrimeScrimCountdownLabel();
+      const cd = section.querySelector("#txFestCountdown");
+      const boostHz = Number(document.documentElement.dataset.txRefreshHz || 0);
+      if (cd) cd.textContent = getPrimeScrimCountdownLabel() + (boostHz >= 90 ? ` • ${boostHz}HZ` : "");
     }, 30000);
   }
 
   window.addEventListener("pagehide", () => {
+    clearInterval(sceneTimer);
+    clearInterval(dropTimer);
     clearInterval(hintTimer);
     clearInterval(countdownTimer);
   });
 
   window.addEventListener("DOMContentLoaded", async () => {
-    ensureDesktopGridPolishCss();
+    if (!isHomeDocument()) return;
+    injectKineticBannerStyles();
 
-    // Instant 0ms render from local IST Festival / Daily Calendar
-    const localSpec = resolveLocalBannerSpec();
-    mountFestivalSpotlight(localSpec);
-    startAdaptiveLoops();
+    const primary = resolvePrimaryFestivalOrDay();
+    scenes = buildLoopingScenes(primary, null);
+    const section = mountKineticSpotlight();
+    if (section) startKineticLoops(section);
 
-    // Optional live remote festival override from Supabase app_remote_config
     const remote = await fetchRemoteBannerOverride();
-    if (remote && remote.title) {
-      mountFestivalSpotlight({
-        pill: remote.tag || localSpec.pill,
-        title: remote.title,
-        sub: remote.subtitle || localSpec.sub,
-        theme: remote.theme || localSpec.theme
-      });
+    if (remote && remote.title && section) {
+      scenes = buildLoopingScenes(primary, remote);
+      applySceneToDom(section, 0);
     }
   });
 })();
