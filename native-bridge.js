@@ -3,7 +3,7 @@
 
   if (window.location.pathname.toLowerCase().endsWith("app-shell.html")) return;
 
-  const APP_VERSION = "10.0.0";
+  const APP_VERSION = "10.5.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -21,6 +21,8 @@
     "discord", "instagram", "youtube", "privacy", "terms", "refund",
     "Globe-support", "maintenance"
   ]);
+
+  const SECURE_PAYMENT_PAGES = new Set(["tickets.html", "withdraw.html"]);
 
   const PERSISTED_KEYS = [
     "tournyx_user",
@@ -183,7 +185,7 @@
   }
 
   // =========================================================================
-  // 2. SLEEK MINUTE MICRO-LOADER (2.5px TOP AURORA + TINY CREST PILL)
+  // 2. WEIGHTLESS 2.5px TOP AURORA MICRO-LOADER + TINY CREST PILL
   // =========================================================================
   let loaderAutoHideTimer = null;
 
@@ -222,7 +224,7 @@
       if (lbl) lbl.textContent = String(label || "Syncing");
       if (pill) pill.classList.add("is-active");
       clearTimeout(loaderAutoHideTimer);
-      loaderAutoHideTimer = setTimeout(() => this.hide(), 5500);
+      loaderAutoHideTimer = setTimeout(() => this.hide(), 5000);
     },
     hide() {
       if (isInShell) {
@@ -238,12 +240,14 @@
   window.TournyxLoader = TournyxLoader;
 
   // =========================================================================
-  // 3. PERSISTENT DESKTOP LEFT SIDEBAR (WINDOWS, macOS & WEB >= 1024px)
+  // 3. DESKTOP-ONLY PERSISTENT LEFT SIDEBAR (NEVER MOUNTS ON MOBILE!)
   // =========================================================================
   function mountDesktopPersistentSidebar() {
     const page = currentPageFile();
     if (page === "login.html") return;
-    if (document.getElementById("tx-desktop-sidebar")) return;
+    // Never mount on Android/iOS mobile OR narrow viewports OR pages that already ship #desktopSidebar
+    if (isMobileNative || window.innerWidth < 1024) return;
+    if (document.getElementById("desktopSidebar") || document.getElementById("tx-desktop-sidebar")) return;
 
     const activeId = page.replace(/\.html$/i, "") || "index";
     const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
@@ -415,7 +419,7 @@
   // =========================================================================
   const SWR_PREFIX = "tx_swr_v10:";
   const SWR_ONLINE_TTL_MS = 90 * 1000;
-  const SWR_OFFLINE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // Survives 7 days offline!
+  const SWR_OFFLINE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const SWR_MAX_ENTRIES = 32;
   const SWR_MAX_BYTES = 180000;
   let sessionDataBytes = 0;
@@ -462,9 +466,7 @@
       ct: ct || "application/json; charset=utf-8",
       body
     });
-    try {
-      sessionStorage.setItem(key, serialized);
-    } catch (e) {}
+    try { sessionStorage.setItem(key, serialized); } catch (e) {}
     try {
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -477,13 +479,14 @@
   }
 
   function maybeMirrorOfflineVaultMatches(urlStr, bodyText) {
-    if (!/registrations|matches|get_my_matches|tournaments/i.test(urlStr)) return;
+    if (!/registrations|matches|get_my_matches|get_my_strict_registered_matches|tournaments/i.test(urlStr)) return;
     try {
       const parsed = JSON.parse(bodyText);
-      if (!Array.isArray(parsed) || parsed.length === 0) return;
-      const sample = parsed[0];
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.alerts) ? parsed.alerts : []);
+      if (!list.length) return;
+      const sample = list[0];
       if (sample && (sample.room_id !== undefined || sample.slot_number !== undefined || sample.match_id !== undefined)) {
-        localStorage.setItem("tournyx_offline_matches_v10", JSON.stringify(parsed.slice(0, 25)));
+        localStorage.setItem("tournyx_offline_matches_v10", JSON.stringify(list.slice(0, 25)));
       }
     } catch (e) {}
   }
@@ -508,7 +511,6 @@
       const cacheKey = swrKeyHash(`${method}|${urlStr}|${bodySig}`);
       const forceFresh = sessionStorage.getItem("tx_force_fresh") === "1";
 
-      // Instant Zero-Data Offline Fallback
       if (!navigator.onLine) {
         const offlineHit = readSwr(cacheKey, true);
         if (offlineHit) {
@@ -668,7 +670,6 @@
     const low = isLowDataMode() || eff === "2g" || eff === "slow-2g";
     const isWifi = conn.type === "wifi" || conn.type === "ethernet";
 
-    // Low-latency audio prioritized; video capped so Free Fire MAX / BGMI ping never spikes
     const profile = low
       ? { maxShortSide: 360, frameIntervalMs: 220, jpegQuality: 38, maxBitrateKbps: 280, maxFps: 8 }
       : (isWifi
@@ -784,7 +785,6 @@
       navigator.mediaDevices.__txGumWrapped = true;
 
       navigator.mediaDevices.getUserMedia = async function(constraints) {
-        // Inject clean voice echo/noise suppression defaults without breaking caller constraints
         let finalConstraints = constraints;
         if (constraints && constraints.audio === true) {
           finalConstraints = Object.assign({}, constraints, {
@@ -806,7 +806,6 @@
       };
     }
 
-    // Android Adaptive MediaProjection Screen Share (Never Spikes In-Game Ping!)
     if (platform === "android" && androidBridge?.requestScreenShare) {
       navigator.mediaDevices.getDisplayMedia = function() {
         return new Promise((resolve, reject) => {
@@ -929,12 +928,39 @@
   installNativeMediaAndVoiceBridge();
 
   // =========================================================================
-  // 8. IDEMPOTENT ONE-TIME NEW-USER WELCOME GREETING (IN-APP + PUSH + EMAIL + WA)
+  // 8. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" NOTIFICATION ENGINE
   // =========================================================================
   let welcomeCheckRunning = false;
 
-  async function maybeDispatchOneTimeWelcome() {
-    if (!isNative || !navigator.onLine || welcomeCheckRunning) return;
+  function dispatchWelcomeBackNotification(userObj) {
+    const email = String(userObj?.email || "").trim().toLowerCase();
+    if (!email || email === "guest@tournyx.com") return;
+
+    const wbKey = `tx_welcome_back_ts_${email}`;
+    const lastWb = Number(localStorage.getItem(wbKey) || 0);
+    // Fire once per fresh login / 6-hour return window so it never spams between tab clicks
+    if (Date.now() - lastWb < 6 * 60 * 60 * 1000) return;
+    localStorage.setItem(wbKey, String(Date.now()));
+
+    const ign = String(userObj.ign || userObj.username || "Player").trim() || "Player";
+    const pts = Number(userObj.points || 0).toLocaleString("en-IN");
+    const title = `Welcome back, ${ign}! ⚡`;
+    const body = `Your Tournyx Arena is synced (${pts} PTS). Daily check-in & live cups are ready!`;
+
+    try {
+      androidBridge?.showWelcomeBackNotification?.(title, body);
+    } catch (e) {}
+
+    emitShellToast(`Welcome back, ${ign}! Your arena & rewards are synced.`, {
+      tag: "WELCOME BACK • TOURNYX ESPORTS",
+      icon: "fa-fire",
+      key: `wb_${email}`,
+      durationMs: 4200
+    });
+  }
+
+  async function maybeDispatchWelcomeAndWelcomeBack() {
+    if (!isNative || welcomeCheckRunning) return;
     if (currentPageFile() === "login.html") return;
 
     let user = null;
@@ -942,8 +968,16 @@
     const email = String(user?.email || "").trim().toLowerCase();
     if (!email || email === "guest@tournyx.com") return;
 
-    const localFlag = `tx_welcome_done_${email}`;
-    if (localStorage.getItem(localFlag) === "1") return;
+    const localNewWelcomeKey = `tx_welcome_done_${email}`;
+    if (localStorage.getItem(localNewWelcomeKey) === "1") {
+      dispatchWelcomeBackNotification(user);
+      return;
+    }
+
+    if (!navigator.onLine) {
+      dispatchWelcomeBackNotification(user);
+      return;
+    }
 
     welcomeCheckRunning = true;
     try {
@@ -957,11 +991,22 @@
         body: JSON.stringify({ p_email: email, p_force_check_only: false })
       });
 
-      localStorage.setItem(localFlag, "1");
-      if (!rpcRes.ok) return;
-      const rpcData = await rpcRes.json().catch(() => ({}));
-      if (rpcData?.should_send !== true) return;
+      localStorage.setItem(localNewWelcomeKey, "1");
 
+      let isBrandNewUser = false;
+      if (rpcRes.ok) {
+        const rpcData = await rpcRes.json().catch(() => ({}));
+        isBrandNewUser = rpcData?.should_send === true;
+      }
+
+      if (!isBrandNewUser) {
+        // Existing player logging in -> trigger Welcome Back notification!
+        dispatchWelcomeBackNotification(user);
+        return;
+      }
+
+      // Brand-new signup -> trigger strictly one-time Multi-Channel Welcome Greeting
+      localStorage.setItem(`tx_welcome_back_ts_${email}`, String(Date.now()));
       const ign = String(user.ign || user.username || "Athlete").trim() || "Athlete";
       const dossierId = String(user.invite_code || "TRNX-PRO").trim();
       const phone10 = String(user.phone || "").replace(/\D/g, "").slice(-10);
@@ -987,7 +1032,7 @@
 
       try {
         androidBridge?.showWelcomeNotification?.(
-          `Welcome to Tournyx Esports, ${ign}!`,
+          `Welcome to Tournyx Esports, ${ign}! 🏆`,
           `Your Athlete Dossier (${dossierId}) is live. Tap to join your first ₹0 Daily Scrim.`
         );
       } catch (e) {}
@@ -999,59 +1044,156 @@
         }, window.location.origin);
       }
     } catch (e) {
+      dispatchWelcomeBackNotification(user);
     } finally {
       welcomeCheckRunning = false;
     }
   }
 
   // =========================================================================
-  // 9. YOUTUBE + INSTAGRAM HYBRID DOCK CONTROLLER (EXPLICIT OVERLAYS ONLY!)
+  // 9. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT (tickets.html & withdraw.html)
+  //    - Enables Android FLAG_SECURE Screenshot/Capture Protection
+  //    - Adds Encrypted Escrow Security Banner + Anti-Double-Tap Payment Lock
   // =========================================================================
-  function initHybridDockAndScrollController() {
-    if (!isInShell || !isMobileNative) return;
+  function initSecurePaymentEnvironment() {
     const page = currentPageFile();
+    const isPayPage = SECURE_PAYMENT_PAGES.has(page);
+
+    try { androidBridge?.setSecureScreen?.(isPayPage); } catch (e) {}
+    if (isInShell) {
+      window.parent.postMessage({ type: "TX_SET_SECURE_SCREEN", secure: isPayPage }, window.location.origin);
+    }
+
+    if (!isPayPage) return;
+
+    if (!document.getElementById("tx-secure-pay-bar")) {
+      const bar = document.createElement("div");
+      bar.id = "tx-secure-pay-bar";
+      bar.innerHTML = `
+        <span><i class="fa-solid fa-shield-halved" style="margin-right:6px;"></i>ENCRYPTED PAYMENT VAULT • SCREEN SHIELD ON</span>
+        <span style="color:#38BDF8;">0% UPI</span>
+      `;
+      document.body.prepend(bar);
+    }
+
+    // Double-Tap Transaction Lock on Pay / Withdraw Submit Buttons
+    document.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.("button");
+      if (!btn || btn.disabled) return;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      const isTxAction =
+        btn.hasAttribute("data-pay-submit") ||
+        /^(pay|proceed to pay|buy pass|buy tickets|withdraw|request payout|confirm payout)/i.test(txt);
+
+      if (!isTxAction) return;
+      if (btn.dataset.txLocked === "1") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        emitShellToast("Transaction already in progress — please wait...", { warn: true, key: "tx_dup_guard" });
+        return;
+      }
+      btn.dataset.txLocked = "1";
+      emitShellToast("Securing encrypted UPI gateway...", { tag: "PAYMENT SHIELD", icon: "fa-lock", key: "tx_sec_go" });
+      setTimeout(() => { delete btn.dataset.txLocked; }, 4500);
+    }, true);
+  }
+
+  // =========================================================================
+  // 10. VIDEO OVERLAY SELF-HEAL BRIDGE & BULLETPROOF MODAL-ONLY DOCK CONTROLLER
+  //     - Fixes Audio-Only Invisible Video Overlay Bug
+  //     - Fixes Off-Screen Drawers Permanently Hiding Bottom Navigation
+  // =========================================================================
+  function initVideoSelfHealAndModalDockController() {
+    if (!isNative) return;
+
+    // A. Video Overlay Self-Heal: Ensures any opened video player is hoisted to body & visible
+    const ensureVideoOverlayVisible = (el) => {
+      if (!el) return;
+      if (el.parentElement !== document.body) {
+        document.body.appendChild(el);
+      }
+      el.style.position = "fixed";
+      el.style.inset = "0";
+      el.style.width = "100vw";
+      el.style.height = "100dvh";
+      el.style.zIndex = "99940";
+      el.style.display = "flex";
+      el.style.opacity = "1";
+      el.style.visibility = "visible";
+      el.style.pointerEvents = "auto";
+    };
+
+    // Pause inline background feed videos when full player opens so audio never clashes
+    document.addEventListener("play", (e) => {
+      const playingEl = e.target;
+      if (!playingEl || playingEl.tagName !== "VIDEO") return;
+      const ytOverlay = document.getElementById("tx-yt-player-overlay");
+      if (ytOverlay && ytOverlay.contains(playingEl)) {
+        ytOverlay.classList.add("is-active");
+        ensureVideoOverlayVisible(ytOverlay);
+        document.querySelectorAll("video").forEach((v) => {
+          if (v !== playingEl && !v.paused) {
+            try { v.pause(); } catch (err) {}
+          }
+        });
+      }
+    }, true);
+
+    if (!isInShell || !isMobileNative) return;
 
     let lastOverlayHidden = null;
     let scanTimer = null;
 
-    const isVisibleEl = (el) => {
+    // Strict On-Screen Geometry Check (Off-screen translateX(102%) drawers return FALSE!)
+    const isTrulyOnScreenOverlay = (el) => {
       if (!el || el.classList.contains("hidden")) return false;
       const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0) return false;
+      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.05 || st.pointerEvents === "none") {
+        return false;
+      }
       const r = el.getBoundingClientRect();
-      return r.width > 40 && r.height > 40;
+      if (r.width < 60 || r.height < 60) return false;
+      const onScreenX = r.right > 16 && r.left < window.innerWidth - 16;
+      const onScreenY = r.bottom > 16 && r.top < window.innerHeight - 16;
+      return onScreenX && onScreenY;
     };
 
-    const detectExplicitOverlay = () => {
+    const detectActiveModalOrKeyboard = () => {
+      // 1. Active editable input (virtual keyboard open)
       const ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.readOnly && !ae.disabled) {
         const t = String(ae.type || "").toLowerCase();
         if (!["checkbox", "radio", "range", "button", "submit"].includes(t)) return true;
       }
-      if (document.body.classList.contains("modal-open")) return true;
 
-      const explicitSelectors = [
+      // 2. Explicit active modals, drawers, sheets, video players & voice rooms
+      const activeSelectors = [
         "#tx-yt-player-overlay.is-active",
-        "#commandDrawer.active", ".command-drawer.active",
-        ".sheet-overlay.active", ".modal.active", ".modal.show",
-        "#theaterPlayerModal.active", "#videoModal.active", "#postVideoModal.active",
-        "#voiceRoomModal.active", "#clanVoiceModal.active",
-        "[data-tx-modal='open']", "[role='dialog'][aria-modal='true']"
+        "#commandDrawer.active",
+        ".command-drawer.active",
+        ".sheet-overlay.active",
+        ".modal.active",
+        ".modal.show",
+        ".auth-popup-overlay.active",
+        "#ultimateSystemModal.active",
+        "#theaterPlayerModal.active",
+        "#videoModal.active",
+        "#postVideoModal.active",
+        "#voiceRoomModal.active",
+        "#clanVoiceModal.active",
+        "[data-tx-modal='open']"
       ];
-      for (const sel of explicitSelectors) {
+
+      for (const sel of activeSelectors) {
         const el = document.querySelector(sel);
-        if (el && isVisibleEl(el)) return true;
+        if (el && isTrulyOnScreenOverlay(el)) {
+          if (el.id === "tx-yt-player-overlay" || el.id === "theaterPlayerModal" || el.id === "videoModal") {
+            ensureVideoOverlayVisible(el);
+          }
+          return true;
+        }
       }
 
-      const namedOverlays = document.querySelectorAll(
-        '[id*="Modal"], [id*="modal"], [id*="Drawer"], [id*="drawer"], [id*="VoiceRoom"], [id*="Player"]'
-      );
-      for (const el of namedOverlays) {
-        if (el.id === "tx-common-loader" || el.id === "tx-animated-splash") continue;
-        if (!isVisibleEl(el)) continue;
-        const st = window.getComputedStyle(el);
-        if (st.position === "fixed" && (parseInt(st.zIndex, 10) || 0) >= 40) return true;
-      }
       return false;
     };
 
@@ -1059,12 +1201,12 @@
       if (scanTimer) return;
       scanTimer = setTimeout(() => {
         scanTimer = null;
-        const hidden = detectExplicitOverlay();
+        const hidden = detectActiveModalOrKeyboard();
         if (hidden !== lastOverlayHidden) {
           lastOverlayHidden = hidden;
           window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden }, window.location.origin);
         }
-      }, 65);
+      }, 60);
     };
 
     const obs = new MutationObserver(scheduleOverlayScan);
@@ -1072,45 +1214,16 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "style", "hidden", "aria-hidden"]
+      attributeFilter: ["class", "style", "hidden"]
     });
     document.addEventListener("focusin", scheduleOverlayScan, true);
     document.addEventListener("focusout", () => setTimeout(scheduleOverlayScan, 110), true);
     document.addEventListener("click", () => setTimeout(scheduleOverlayScan, 80), true);
     scheduleOverlayScan();
-
-    if (page !== "reels.html" && page !== "login.html") {
-      let lastY = window.scrollY;
-      let scrollHidden = false;
-      let ticking = false;
-
-      window.addEventListener("scroll", () => {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(() => {
-          const y = Math.max(0, window.scrollY);
-          const dy = y - lastY;
-          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-          const nearTop = y <= 24;
-          const nearBottom = maxScroll > 120 && y >= maxScroll - 24;
-
-          let nextHidden = scrollHidden;
-          if (nearTop || nearBottom || dy < -10) nextHidden = false;
-          else if (y > 56 && dy > 14) nextHidden = true;
-
-          if (nextHidden !== scrollHidden) {
-            scrollHidden = nextHidden;
-            window.parent.postMessage({ type: "TX_DOCK_SCROLL", hidden: scrollHidden }, window.location.origin);
-          }
-          lastY = y;
-          ticking = false;
-        });
-      }, { passive: true });
-    }
   }
 
   // =========================================================================
-  // 10. FIXED MY CLAN DASHBOARD -> ALL CLANS / MY CLANS BACK HANDLER
+  // 11. FIXED MY CLAN DASHBOARD -> ALL CLANS / MY CLANS BACK HANDLER
   // =========================================================================
   if (currentPageFile() === "clans.html") {
     window.__txHandleClanBack = function() {
@@ -1160,7 +1273,7 @@
   }
 
   // =========================================================================
-  // 11. EDGE-SWIPE TABS, PULL-TO-REFRESH, NATIVE FILE EXPORT & GAME LAUNCHER
+  // 12. EDGE-SWIPE TABS, PULL-TO-REFRESH, NATIVE FILE EXPORT & GAME LAUNCHER
   // =========================================================================
   function initEdgeSwipeTabs() {
     if (!isInShell || !isMobileNative) return;
@@ -1172,7 +1285,7 @@
     const insideHorizontalScroller = (node) => {
       let el = node;
       while (el && el !== document.body) {
-        if (el.id === "tx-gaming-hero-stage" || el.id === "tx-festival-banner" || el.tagName === "INPUT" || el.tagName === "TEXTAREA") return true;
+        if (el.id === "tx-gaming-hero-stage" || el.id === "tx-festival-spotlight" || el.tagName === "INPUT" || el.tagName === "TEXTAREA") return true;
         const st = window.getComputedStyle(el);
         if ((st.overflowX === "auto" || st.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 12) return true;
         el = el.parentElement;
@@ -1203,7 +1316,7 @@
     if (!isNative) return;
     const sweep = () => {
       document.querySelectorAll("div, section").forEach((el) => {
-        if (el.id === "tx-gaming-hero-stage" || el.children.length > 5) return;
+        if (el.id === "tx-gaming-hero-stage" || el.id === "tx-festival-spotlight" || el.children.length > 5) return;
         const txt = (el.textContent || "");
         if (txt.includes("Playing in Background?") && txt.includes("GET APP")) el.style.display = "none";
       });
@@ -1324,6 +1437,7 @@
     getSessionDataMb: () => Number((sessionDataBytes / (1024 * 1024)).toFixed(2)),
     getQoSConfig: computeAdaptiveQoSConfig,
     isLowDataMode,
+    notifyWelcomeBack: dispatchWelcomeBackNotification,
     setLowData(enabled) {
       const val = enabled ? "1" : "0";
       localStorage.setItem("tournyx_low_data", val);
@@ -1428,7 +1542,7 @@
     });
   }
 
-  // Web Browser Boot: Mount Desktop Persistent Left Sidebar + Ctrl+K Only
+  // Web Browser Boot: Mount Desktop Persistent Left Sidebar (Desktop Only) + Ctrl+K
   if (!isNative) {
     window.addEventListener("DOMContentLoaded", () => {
       mountDesktopPersistentSidebar();
@@ -1446,7 +1560,6 @@
     if (!anchor || e.defaultPrevented) return;
     const rawHref = anchor.getAttribute("href") || "";
 
-    // Native Downloads/Tournyx export for exported Resume PDFs, E-Certs & Entry Pass PNGs
     if (anchor.hasAttribute("download") && rawHref.startsWith("data:") && platform === "android" && androidBridge?.saveBase64File) {
       e.preventDefault();
       const mimeMatch = rawHref.match(/^data:([^;]+);/i);
@@ -1577,7 +1690,7 @@
     sessionStorage.removeItem("tx_force_fresh");
     const page = currentPageFile();
     document.body.classList.add("is-native-app", `platform-${platform}`, "tx-page-entering");
-    if (isMobileNative && page !== "login.html" && page !== "reels.html") {
+    if (isMobileNative && page !== "login.html") {
       document.body.classList.add("tx-has-dock");
     }
     setTimeout(() => document.body.classList.remove("tx-page-entering"), 180);
@@ -1585,7 +1698,8 @@
     suppressDuplicateLoginSplash();
     hideWebAppPromoCards();
     mountDesktopPersistentSidebar();
-    initHybridDockAndScrollController();
+    initSecurePaymentEnvironment();
+    initVideoSelfHealAndModalDockController();
     initPullToRefresh();
     initEdgeSwipeTabs();
 
@@ -1603,7 +1717,7 @@
       });
     }
 
-    setTimeout(maybeDispatchOneTimeWelcome, 1400);
+    setTimeout(maybeDispatchWelcomeAndWelcomeBack, 1200);
     setTimeout(checkAppUpdateSoft, 3600);
   });
 
