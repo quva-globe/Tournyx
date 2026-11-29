@@ -3785,22 +3785,23 @@
           const { data: avail } = await supabaseClient.rpc("tx_check_handle_availability", { p_ign: "", p_email: "", p_phone: digits });
           if (avail?.ok && avail.phone_available === false) { shakeAuthCard(); showToast("Mobile number is already linked to another account."); return; }
 
-          const { data, error } = await supabaseClient.functions.invoke("tournyx-auth-gateway", {
-            body: { action: "send_otp", phone: "91" + digits }
+          const gwResp = await fetch(`${SUPABASE_URL}/functions/v1/tournyx-auth-gateway`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": SUPABASE_ANON_KEY,
+              "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+            },
+            body: JSON.stringify({ action: "send_otp", phone: "91" + digits })
           });
 
-          if (error) {
-            let detail = error.message || "Edge Function error";
-            try {
-              if (error.context && typeof error.context.json === "function") {
-                const errBody = await error.context.json();
-                detail = errBody?.error || errBody?.message || detail;
-              }
-            } catch (e) {}
-            throw new Error(`OTP Gateway Error: ${detail}`);
-          }
-          if (!data?.ok) {
-            throw new Error(data?.error || "WhatsApp gateway rejected the OTP request.");
+          const rawText = await gwResp.text();
+          let data = null;
+          try { data = JSON.parse(rawText); } catch (e) {}
+
+          if (!gwResp.ok || !data?.ok) {
+            const reason = data?.error || data?.message || rawText.slice(0, 120) || gwResp.statusText;
+            throw new Error(`HTTP ${gwResp.status}: ${reason}`);
           }
 
           const grp = document.getElementById(els.group);
