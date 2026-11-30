@@ -46,6 +46,43 @@
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" as="image" href="logo-full.png">
+
+  <!-- PRE-PAINT NATIVE APP SHELL & 3-TIER 120Hz/144Hz GRAPHICS DETECTOR -->
+  <script>
+    (function() {
+      try {
+        var qs = window.location.search || "";
+        var inFrame = false;
+        try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+        var isNative = Boolean(
+          window.TournyxNative?.isNative ||
+          window.TournyxAndroidBridge ||
+          window.Capacitor?.isNativePlatform?.() ||
+          window.__TAURI__ ||
+          window.__TAURI_INTERNALS__ ||
+          inFrame ||
+          qs.indexOf("native=1") !== -1 ||
+          qs.indexOf("app=1") !== -1 ||
+          /TournyxApp|Capacitor|Tauri/i.test(navigator.userAgent || "")
+        );
+        window.__TX_IS_DEDICATED_APP = isNative;
+        if (isNative) document.documentElement.classList.add("is-native-app");
+
+        var savedTier = localStorage.getItem("tournyx_perf_tier");
+        var isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
+        if (!isAuto && (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite")) {
+          document.documentElement.setAttribute("data-perf-tier", savedTier);
+        } else if (
+          localStorage.getItem("tournyx_psm") === "true" ||
+          navigator.connection?.saveData ||
+          (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        ) {
+          document.documentElement.setAttribute("data-perf-tier", "lite");
+        }
+      } catch (e) {}
+    })();
+  </script>
 
   <script>
     if ("serviceWorker" in navigator) {
@@ -55,7 +92,7 @@
     }
   </script>
 
-  <!-- Google AdSense (Web Display Only — Stripped in Native Binaries) -->
+  <!-- Google AdSense (Web Display Only) -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2610280925070403" crossorigin="anonymous"></script>
 
   <!-- AEO + SEO STRUCTURED DATA -->
@@ -125,9 +162,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Video Player Engine CSS & Mobile App Redirect -->
+  <!-- Shared Theme, Video Player Engine CSS, Native Bridge & App Redirect -->
   <link rel="stylesheet" href="styles/tournyx-theme.css">
   <link rel="stylesheet" href="styles/video-player.css">
+  <script src="native-bridge.js" defer></script>
+  <script src="js/tournyx-i18n.js" defer></script>
   <script src="app-redirect.js" defer></script>
 
   <!-- Adaptive HLS Engine, Supabase & Tailwind CSS -->
@@ -232,22 +271,19 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
 
-    /* Refined Obsidian Depth Backdrop (Crisp, Not Washed-Out Purple) */
+    /* Refined Obsidian Depth Backdrop */
     .ambient-backdrop {
       position: fixed;
       inset: 0;
       z-index: 0;
       pointer-events: none;
       background-image:
-        radial-gradient(680px circle at 12% -8%, rgba(139, 92, 246, 0.12), transparent 58%),
-        radial-gradient(560px circle at 90% 6%, rgba(56, 189, 248, 0.08), transparent 54%),
+        radial-gradient(680px circle at 12% -8%, rgba(139, 92, 246, 0.13), transparent 58%),
+        radial-gradient(560px circle at 90% 6%, rgba(56, 189, 248, 0.09), transparent 54%),
         radial-gradient(500px circle at 50% 106%, rgba(245, 158, 11, 0.06), transparent 60%);
     }
 
-    /* =========================================================================
-       SUBTLE PAGE-SWITCHING LOADER (TOP PROGRESS LINE + CORNER CIRCLE SPINNER)
-       Zero Full-Screen Blocking Loader — Sections Use Instant Skeletons!
-       ========================================================================= */
+    /* SUBTLE PAGE-SWITCHING PROGRESS LINE & CORNER SPINNER */
     #txPageSwitchLine {
       position: fixed;
       top: env(safe-area-inset-top, 0px);
@@ -301,38 +337,55 @@
     }
     @keyframes txSpin { to { transform: rotate(360deg); } }
 
-    /* =========================================================================
-       CRAFTED LIQUID GLASS SURFACES & MULTI-ACCENT BUTTONS
-       ========================================================================= */
+    /* LIQUID GLASS SURFACES + 120Hz/144Hz ZERO-OVERDRAW SCROLLING CARDS */
     .glass-surface {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(16, 19, 32, 0.88) 38%, rgba(9, 11, 20, 0.96) 100%);
-      backdrop-filter: blur(16px) saturate(150%);
-      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(16, 19, 32, 0.90) 38%, rgba(9, 11, 20, 0.97) 100%);
+      backdrop-filter: blur(14px) saturate(145%);
+      -webkit-backdrop-filter: blur(14px) saturate(145%);
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      transition: border-color 0.2s ease, transform 0.18s ease;
+      transition: border-color 0.2s ease, transform 0.16s ease;
     }
     .glass-surface-hover:hover { border-color: rgba(139, 92, 246, 0.45); }
+
+    /* Zero-Overdraw Pre-Composited Specular Glass for 120Hz/144Hz Scrolling Feed & Lobbies */
+    .tx-fast-card {
+      background: linear-gradient(155deg, rgba(24, 28, 50, 0.94) 0%, rgba(12, 14, 24, 0.97) 48%, rgba(8, 10, 18, 0.99) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      content-visibility: auto;
+      contain-intrinsic-size: auto 320px;
+      contain: layout style paint;
+      transition: border-color 0.18s ease, transform 0.16s ease;
+    }
+    .tx-fast-card:hover { border-color: rgba(56, 189, 248, 0.46); }
+    .tx-fast-lobby {
+      background: linear-gradient(155deg, rgba(24, 28, 50, 0.94) 0%, rgba(12, 14, 24, 0.97) 48%, rgba(8, 10, 18, 0.99) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      contain: layout style paint;
+      transition: border-color 0.18s ease, transform 0.16s ease;
+    }
+    .tx-fast-lobby:hover { border-color: rgba(139, 92, 246, 0.55); transform: translate3d(0, -2px, 0); }
+
     .glass-inset {
-      background: rgba(10, 12, 22, 0.82);
+      background: rgba(10, 12, 22, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.09);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
     }
 
-    /* Tactile Liquid Glass Header & Utility Buttons */
     .liquid-btn {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(22, 25, 44, 0.70) 50%, rgba(11, 13, 24, 0.86) 100%);
-      backdrop-filter: saturate(190%) blur(20px);
-      -webkit-backdrop-filter: saturate(190%) blur(20px);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(22, 25, 44, 0.72) 50%, rgba(11, 13, 24, 0.88) 100%);
+      backdrop-filter: saturate(190%) blur(18px);
+      -webkit-backdrop-filter: saturate(190%) blur(18px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(139, 92, 246, 0.16);
       color: #F8FAFC;
-      transition: transform 0.14s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.14s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.18s ease;
     }
     .liquid-btn:hover { border-color: rgba(56, 189, 248, 0.55); }
-    .liquid-btn:active { transform: scale(0.92); }
+    .liquid-btn:active { transform: scale(0.93); }
 
-    /* Curated Functional Accent Buttons (Vibrant, Balanced — Zero AI Monotone) */
     .btn-primary {
       background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 48%, #38BDF8 100%);
       color: #FFFFFF;
@@ -377,38 +430,34 @@
     .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.26); color: #FFFFFF; }
     .btn-ghost:active:not(:disabled) { transform: scale(0.96); }
 
-    html[data-perf-tier="lite"] .glass-surface,
-    html[data-perf-tier="lite"] .liquid-btn,
-    body.power-save .glass-surface,
-    body.power-save .liquid-btn {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      background: #101322 !important;
-    }
-
     /* =========================================================================
-       FRAMED LIQUID-GLASS HERO BANNER (NO BELOW-BANNER CLUTTER)
+       UPGRADED ANIMATED DESKTOP & MOBILE LIQUID-GLASS HERO SHOWCASE
+       Fixes Empty Right Column & Missing Animated Inner Components on Desktop!
        ========================================================================= */
     .tx-glass-hero-frame {
       position: relative;
       padding: 1.5px;
       border-radius: 28px;
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.42) 0%, rgba(139, 92, 246, 0.55) 36%, rgba(56, 189, 248, 0.48) 72%, rgba(255, 255, 255, 0.18) 100%);
-      box-shadow: 0 24px 54px -18px rgba(0, 0, 0, 0.88), 0 0 36px -12px rgba(139, 92, 246, 0.34);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0%, rgba(139, 92, 246, 0.62) 34%, rgba(56, 189, 248, 0.56) 68%, rgba(245, 158, 11, 0.34) 100%);
+      box-shadow: 0 24px 58px -18px rgba(0, 0, 0, 0.90), 0 0 42px -14px rgba(139, 92, 246, 0.38);
     }
     .tx-glass-hero-inner {
       position: relative;
       border-radius: 26.5px;
       overflow: hidden;
       background: #080A14;
-      min-height: clamp(220px, 32vh, 295px);
+      min-height: clamp(232px, 34vh, 326px);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       padding: 20px 18px 18px;
     }
-    @media (min-width: 768px) {
-      .tx-glass-hero-inner { padding: 26px 28px 24px; }
+    @media (min-width: 1024px) {
+      .tx-glass-hero-inner {
+        padding: 28px 32px 26px;
+        min-height: 318px;
+        justify-content: center;
+      }
     }
     .tx-glass-hero-inner::after {
       content: "";
@@ -420,7 +469,86 @@
       z-index: 6;
     }
 
-    /* Full-Color TX Logo Squircle Frame (Prevents Hollow Transparency) */
+    /* Animated Cyber Perspective Grid + Sweeping Specular Light Beam */
+    .tx-hero-cyber-grid {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(139, 92, 246, 0.08) 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: radial-gradient(ellipse 80% 75% at 75% 45%, #000 18%, transparent 78%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 75% at 75% 45%, #000 18%, transparent 78%);
+      animation: txHeroGridFloat 14s linear infinite;
+      will-change: transform;
+    }
+    @keyframes txHeroGridFloat {
+      0%   { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-38px, 38px, 0); }
+    }
+
+    .tx-hero-light-sweep {
+      position: absolute;
+      top: -30%;
+      bottom: -30%;
+      left: -40%;
+      width: 34%;
+      z-index: 3;
+      pointer-events: none;
+      background: linear-gradient(95deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
+      transform: skewX(-22deg);
+      animation: txHeroSweep 5.8s cubic-bezier(0.25, 0.85, 0.3, 1) infinite;
+      will-change: transform;
+    }
+    @keyframes txHeroSweep {
+      0%   { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
+      18%  { opacity: 1; }
+      52%  { transform: translate3d(440%, 0, 0) skewX(-22deg); opacity: 0; }
+      100% { transform: translate3d(440%, 0, 0) skewX(-22deg); opacity: 0; }
+    }
+
+    /* Desktop Right-Side Animated Floating Command Card + Orbital Emblem */
+    .tx-hero-float-card {
+      background: linear-gradient(150deg, rgba(22, 26, 52, 0.86) 0%, rgba(10, 12, 24, 0.94) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      animation: txHeroCardHover 4.8s ease-in-out infinite;
+      will-change: transform;
+    }
+    @keyframes txHeroCardHover {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      50%      { transform: translate3d(0, -6px, 0); }
+    }
+
+    .tx-hero-orbit-ring {
+      position: absolute;
+      inset: -7px;
+      border-radius: 22px;
+      border: 1.5px dashed rgba(56, 189, 248, 0.65);
+      animation: txHeroOrbit 16s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes txHeroOrbit {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    .tx-eq-bar {
+      width: 3px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #38BDF8, #10B981);
+      animation: txEqPulse 1.1s ease-in-out infinite alternate;
+    }
+    .tx-eq-bar:nth-child(2) { animation-delay: 0.18s; }
+    .tx-eq-bar:nth-child(3) { animation-delay: 0.36s; }
+    .tx-eq-bar:nth-child(4) { animation-delay: 0.54s; }
+    @keyframes txEqPulse {
+      from { transform: scaleY(0.32); }
+      to   { transform: scaleY(1); }
+    }
+
     .tx-brand-crest {
       border-radius: 12px;
       overflow: hidden;
@@ -430,9 +558,7 @@
       flex-shrink: 0;
     }
 
-    /* =========================================================================
-       DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px)
-       ========================================================================= */
+    /* DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px) */
     .desktop-sidebar { display: none; }
     @media (min-width: 1024px) {
       #tx-desktop-sidebar { display: none !important; }
@@ -476,16 +602,13 @@
     }
     .sidebar-nav-item.is-active i { color: #38BDF8; }
 
-    /* =========================================================================
-       INSTAGRAM-STYLE COMPACT PORTRAIT REELS & MINIMAL FEED CARDS
-       Strictly Fixed Dimensions -> Zero Blown-Up Video Widths!
-       ========================================================================= */
-   .tx-reel-card-compact {
+    /* COMPACT PORTRAIT REELS & MINIMAL FEED VIDEO BOXES */
+    .tx-reel-card-compact {
       position: relative;
-      width: 150px;
-      min-width: 150px;
-      max-width: 150px;
-      height: 252px;
+      width: 152px;
+      min-width: 152px;
+      max-width: 152px;
+      height: 256px;
       border-radius: 20px;
       overflow: hidden;
       background: #090B14;
@@ -493,21 +616,21 @@
       box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.80);
       flex-shrink: 0;
       scroll-snap-align: start;
+      contain: layout style paint;
       transition: border-color 0.18s ease, transform 0.16s ease;
     }
     @media (min-width: 640px) {
       .tx-reel-card-compact {
-        width: 168px;
-        min-width: 168px;
-        max-width: 168px;
-        height: 278px;
+        width: 170px;
+        min-width: 170px;
+        max-width: 170px;
+        height: 282px;
       }
     }
     .tx-reel-card-compact.is-previewing {
       border-color: rgba(56, 189, 248, 0.78);
       box-shadow: 0 14px 32px -10px rgba(56, 189, 248, 0.34);
     }
-    /* Strictly Scope Full-Bleed Media Sizing So Creator Avatar NEVER Blows Up! */
     .tx-reel-media {
       position: absolute;
       inset: 0;
@@ -515,6 +638,7 @@
       height: 100%;
       background: #070812;
       z-index: 1;
+      cursor: pointer;
     }
     .tx-reel-media > video,
     .tx-reel-media > img {
@@ -522,6 +646,7 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      transform: translateZ(0);
     }
     .tx-reel-av {
       width: 22px !important;
@@ -565,13 +690,12 @@
     }
     .tx-sreel-gate.is-visible { display: flex; }
 
-    /* Compact Minimal Portrait Reel Inside Arena Feed (Matches Instagram Feed Scale) */
     .tx-feed-portrait-box {
       position: relative;
       width: 100%;
-      max-width: 240px;
+      max-width: 246px;
       aspect-ratio: 4 / 5;
-      max-height: 310px;
+      max-height: 316px;
       border-radius: 18px;
       overflow: hidden;
       background: #070912;
@@ -585,14 +709,14 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      transform: translateZ(0);
     }
 
-    /* Compact Minimal 16:9 Landscape Video / Stream Inside Arena Feed */
     .tx-feed-landscape-box {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      max-height: 228px;
+      max-height: 236px;
       border-radius: 16px;
       overflow: hidden;
       background: #070912;
@@ -600,7 +724,7 @@
       cursor: pointer;
     }
     @media (min-width: 768px) {
-      .tx-feed-landscape-box { max-height: 256px; }
+      .tx-feed-landscape-box { max-height: 266px; }
     }
     .tx-feed-landscape-box video,
     .tx-feed-landscape-box img {
@@ -608,9 +732,9 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      transform: translateZ(0);
     }
 
-    /* Mid-Preview "Continue in Reels Tab" Engagement Gate */
     .tx-reel-continue-gate {
       position: absolute;
       inset: 0;
@@ -628,18 +752,32 @@
     }
     .tx-reel-continue-gate.is-visible { display: flex; }
 
-    /* Streak Gold Crest */
+    /* YouTube-Style Quality Selector Chip on Home Videos */
+    .tx-vid-qual-chip {
+      min-height: 26px;
+      padding: 0 8px;
+      border-radius: 9999px;
+      background: rgba(5, 7, 14, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      color: #38BDF8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
     .streak-gold-badge {
       background: linear-gradient(145deg, #FBBF24 0%, #F59E0B 52%, #EA580C 100%);
       box-shadow: 0 10px 24px -6px rgba(245, 158, 11, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
 
-    /* 8-Slice Vector SVG Spin Wheel */
     .wheel-stage { position: relative; width: 286px; height: 286px; display: flex; align-items: center; justify-content: center; }
     .wheel-svg-rotator { width: 100%; height: 100%; will-change: transform; transition: transform 4.6s cubic-bezier(0.12, 0.86, 0.18, 1); filter: drop-shadow(0 16px 34px rgba(0, 0, 0, 0.72)); }
     .wheel-hub-pointer { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; pointer-events: none; }
 
-    /* Mobile Slide-Out Command Drawer */
     .drawer-backdrop {
       position: fixed; inset: 0; z-index: 6800; background: rgba(3, 4, 9, 0.78);
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
@@ -652,13 +790,11 @@
     }
     .command-drawer.active { transform: translateX(0); }
 
-    /* Skeleton Shimmer */
     @keyframes skelShimmer { 0% { background-position: -220% 0; } 100% { background-position: 220% 0; } }
     .skel {
       background: linear-gradient(90deg, rgba(22, 25, 42, 0.88) 20%, rgba(44, 49, 78, 0.94) 50%, rgba(22, 25, 42, 0.88) 80%);
       background-size: 220% 100%; animation: skelShimmer 1.35s infinite linear; border-radius: 12px;
     }
-    html[data-perf-tier="lite"] .skel { animation: none; background: #161829; }
 
     @keyframes softPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.42; transform: scale(0.84); } }
     .pulse-dot { animation: softPulse 1.5s infinite ease-in-out; }
@@ -669,13 +805,11 @@
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92) !important;
     }
 
-    /* Native-Style Liquid Glass Sheets / Modals */
     .sheet-overlay {
       position: fixed; inset: 0; z-index: 6200; background: rgba(3, 4, 9, 0.86);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       display: none; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity 0.2s ease;
     }
-    html[data-perf-tier="lite"] .sheet-overlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(2, 2, 6, 0.96); }
     @media (min-width: 768px) { .sheet-overlay { align-items: center; padding: 20px; } }
     .sheet-overlay.active { display: flex; opacity: 1; }
 
@@ -692,82 +826,67 @@
     @keyframes sheetSlideUp { from { transform: translateY(20px) scale(0.98); opacity: 0.4; } to { transform: translateY(0) scale(1); opacity: 1; } }
     .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
-    /* =========================================================================
-       UNIQUE MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (DISTINCT FROM APP CAPSULE)
-       Full-Width Translucent Glass Edge Bar + Elevated Center Glowing Action Orb
-       Auto-Hidden Inside Installed Native Apps (app-shell.html runs its own capsule)
-       ========================================================================= */
+    /* MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (AUTO-HIDDEN IN NATIVE APPS!) */
     .tx-aurora-web-nav {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 50;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
       padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
       background: linear-gradient(180deg, rgba(16, 19, 34, 0.86) 0%, rgba(7, 8, 15, 0.96) 100%);
-      backdrop-filter: saturate(200%) blur(24px);
-      -webkit-backdrop-filter: saturate(200%) blur(24px);
+      backdrop-filter: saturate(200%) blur(24px); -webkit-backdrop-filter: saturate(200%) blur(24px);
       border-top: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.20);
-      display: grid;
-      grid-template-columns: 1fr 1fr 68px 1fr 1fr;
-      align-items: center;
+      display: grid; grid-template-columns: 1fr 1fr 68px 1fr 1fr; align-items: center;
       transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
     @media (min-width: 1024px) { .tx-aurora-web-nav { display: none !important; } }
+    html.is-native-app .tx-aurora-web-nav,
     body.is-native-app .tx-aurora-web-nav { display: none !important; }
-    .tx-aurora-web-nav.is-hidden {
-      transform: translate3d(0, 110%, 0);
-      opacity: 0;
-      pointer-events: none;
-    }
+    .tx-aurora-web-nav.is-hidden { transform: translate3d(0, 110%, 0); opacity: 0; pointer-events: none; }
     .tx-aurora-tab {
-      position: relative;
-      min-height: 46px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      color: #94A3B8;
-      text-decoration: none;
-      font-size: 10px;
-      font-weight: 700;
-      transition: color 0.16s ease, transform 0.14s ease;
+      position: relative; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      color: #94A3B8; text-decoration: none; font-size: 10px; font-weight: 700; transition: color 0.16s ease, transform 0.14s ease;
     }
     .tx-aurora-tab:active { transform: scale(0.92); }
     .tx-aurora-tab i { font-size: 16px; }
     .tx-aurora-tab.is-active { color: #FFFFFF; }
     .tx-aurora-tab.is-active i { color: #38BDF8; filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.65)); }
     .tx-aurora-tab.is-active::before {
-      content: "";
-      position: absolute;
-      top: -7px;
-      width: 24px;
-      height: 3px;
-      border-radius: 9999px;
-      background: linear-gradient(90deg, #8B5CF6, #38BDF8);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      content: ""; position: absolute; top: -7px; width: 24px; height: 3px; border-radius: 9999px;
+      background: linear-gradient(90deg, #8B5CF6, #38BDF8); box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
     }
-
-    /* Elevated Center Liquid Glass Quick-Action Orb */
     .tx-aurora-center-orb {
-      width: 52px;
-      height: 52px;
-      margin: -22px auto 0;
-      border-radius: 18px;
+      width: 52px; height: 52px; margin: -22px auto 0; border-radius: 18px;
       background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 46%, #38BDF8 100%);
       border: 2px solid rgba(255, 255, 255, 0.36);
       box-shadow: 0 12px 28px rgba(139, 92, 246, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.50);
-      color: #FFFFFF;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 19px;
-      cursor: pointer;
+      color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 19px; cursor: pointer;
       transition: transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1);
     }
     .tx-aurora-center-orb:active { transform: scale(0.90) rotate(90deg); }
+
+    /* STRICT 3-TIER ADAPTIVE PERFORMANCE DEGRADATION */
+    html[data-perf-tier="balanced"] .glass-surface { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    html[data-perf-tier="lite"] .glass-surface,
+    html[data-perf-tier="lite"] .liquid-btn,
+    html[data-perf-tier="lite"] .sheet-overlay,
+    body.power-save .glass-surface,
+    body.power-save .liquid-btn {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: #101322 !important;
+    }
+    html[data-perf-tier="lite"] .tx-hero-cyber-grid,
+    html[data-perf-tier="lite"] .tx-hero-light-sweep,
+    html[data-perf-tier="lite"] .tx-hero-float-card,
+    html[data-perf-tier="lite"] .tx-hero-orbit-ring,
+    html[data-perf-tier="lite"] .tx-eq-bar,
+    html[data-perf-tier="lite"] .skel {
+      animation: none !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tx-hero-cyber-grid, .tx-hero-light-sweep, .tx-hero-float-card, .tx-hero-orbit-ring, .tx-eq-bar, .skel, .pulse-dot {
+        animation: none !important;
+      }
+    }
 
     .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -777,7 +896,7 @@
 <body class="selection:bg-[#8B5CF6] selection:text-white">
   <div class="ambient-backdrop" aria-hidden="true"></div>
 
-  <!-- SUBTLE PAGE-SWITCHING PROGRESS LINE & CORNER CIRCLE SPINNER (ZERO FULLSCREEN BLOCKER) -->
+  <!-- SUBTLE PAGE-SWITCHING PROGRESS LINE & CORNER SPINNER -->
   <div id="txPageSwitchLine" aria-hidden="true"><div id="txPageSwitchFill"></div></div>
   <div id="txPageSwitchPill" role="status" aria-live="polite">
     <span class="tx-mini-ring" aria-hidden="true"></span>
@@ -830,8 +949,9 @@
       <div class="space-y-1">
         <span class="sidebar-section-lbl px-3 font-mono text-[10px] font-bold text-[#64748B] uppercase tracking-wider block mb-1.5">Rewards &amp; More</span>
         <a href="tickets.html" onclick="return requireAuthOrOpen(event)" class="sidebar-nav-item"><i class="fa-solid fa-ticket w-5 text-center text-sm text-[#38BDF8]"></i><span class="sidebar-label">Tickets &amp; Wallet</span></a>
-        <a href="giveaway.html" class="sidebar-nav-item"><i class="fa-solid fa-gift w-5 text-center text-sm text-[#10B981]"></i><span class="sidebar-label">Giveaways</span></a>
-        <a href="offer.html" onclick="return requireAuthOrOpen(event)" class="sidebar-nav-item"><i class="fa-solid fa-bullhorn w-5 text-center text-sm text-[#F59E0B]"></i><span class="sidebar-label">Offers Wall</span></a>
+        <a href="redeem.html" onclick="return requireAuthOrOpen(event)" class="sidebar-nav-item"><i class="fa-solid fa-gift w-5 text-center text-sm text-[#FBBF24]"></i><span class="sidebar-label">Rewards Store</span></a>
+        <a href="giveaway.html" class="sidebar-nav-item"><i class="fa-solid fa-box-open w-5 text-center text-sm text-[#10B981]"></i><span class="sidebar-label">Giveaways</span></a>
+        <a href="offer.html" class="sidebar-nav-item"><i class="fa-solid fa-bullhorn w-5 text-center text-sm text-[#F59E0B]"></i><span class="sidebar-label">Offers Wall</span></a>
         <a href="refer.html" onclick="return requireAuthOrOpen(event)" class="sidebar-nav-item"><i class="fa-solid fa-handshake-angle w-5 text-center text-sm text-[#A855F7]"></i><span class="sidebar-label">Refer &amp; Earn</span></a>
         <a href="premium.html" class="sidebar-nav-item"><i class="fa-solid fa-crown w-5 text-center text-sm text-[#FBBF24]"></i><span class="sidebar-label text-[#FDE68A]">VIP Plans</span></a>
         <a href="settings.html" onclick="return requireAuthOrOpen(event)" class="sidebar-nav-item"><i class="fa-solid fa-sliders w-5 text-center text-sm text-[#94A3B8]"></i><span class="sidebar-label">Settings</span></a>
@@ -910,7 +1030,8 @@
       <div class="space-y-1">
         <span class="px-2 font-mono text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Rewards &amp; Studio</span>
         <a href="tickets.html" onclick="return requireAuthOrOpen(event)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-ticket w-5 text-center text-[#38BDF8]"></i> Tickets &amp; Wallet</a>
-        <a href="giveaway.html" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-gift w-5 text-center text-[#10B981]"></i> Giveaways</a>
+        <a href="redeem.html" onclick="return requireAuthOrOpen(event)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-gift w-5 text-center text-[#FBBF24]"></i> Rewards Store</a>
+        <a href="giveaway.html" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-box-open w-5 text-center text-[#10B981]"></i> Giveaways</a>
         <a href="offer.html" onclick="return requireAuthOrOpen(event)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-bullhorn w-5 text-center text-[#F59E0B]"></i> Offers Wall</a>
         <a href="refer.html" onclick="return requireAuthOrOpen(event)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-handshake-angle w-5 text-center text-[#A855F7]"></i> Refer &amp; Earn</a>
         <a href="premium.html" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-[#F59E0B]/12 font-display text-sm font-bold text-[#FBBF24]"><i class="fa-solid fa-crown w-5 text-center"></i> VIP Premium Plans</a>
@@ -941,14 +1062,11 @@
 
   <!-- =========================================================
        3. APP WORKSPACE SHELL & SPACIOUS LIQUID GLASS TOP HEADER
-       (Fixes Bundled Top Bar — Clean Breathing Room on 360px Mobile!)
        ========================================================= -->
   <div class="app-workspace-shell relative z-10 min-h-screen flex flex-col">
 
     <header class="sticky top-0 left-0 right-0 z-40 pt-safe bg-[#050508]/86 backdrop-blur-xl border-b border-white/[0.08]">
       <div class="max-w-[1280px] mx-auto h-[66px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-3">
-
-        <!-- Left: Full-Color TX Logo Squircle + Brand Wordmark (Mobile Only) -->
         <a href="index.html" class="flex lg:hidden items-center gap-2.5 min-w-0">
           <div class="tx-brand-crest w-9 h-9">
             <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports" class="w-full h-full object-cover">
@@ -964,24 +1082,18 @@
           </div>
         </a>
 
-        <!-- Desktop & Tablet Search Input (Zero Redundant Top Nav Links) -->
         <div class="hidden md:flex items-center relative flex-1 max-w-md">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-[#64748B] text-xs pointer-events-none"></i>
           <input id="globalFeedSearch" type="search" oninput="onFeedSearchChange()" placeholder="Search clutches, creators, organizers, games..."
             class="w-full h-10 pl-10 pr-4 rounded-xl bg-[#0D0F1C] border border-white/[0.11] focus:border-[#8B5CF6] text-sm text-white placeholder-[#64748B] outline-none transition-colors">
         </div>
 
-        <!-- Right: Spacious Tactile Liquid Glass Controls (Never Bundled!) -->
         <div class="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
-          <!-- Desktop-Only Upload CTA (Mobile Uses Elevated Center Orb + Feed CTA) -->
           <button onclick="openUploadComposerModal()" type="button" title="Upload HD Video or Reel"
             class="hidden md:inline-flex btn-primary min-h-[40px] px-4 rounded-xl font-display text-xs items-center gap-1.5">
             <i class="fa-solid fa-plus text-xs"></i><span>Upload</span>
           </button>
 
-          <!-- Clean 2-Part Role-Aware Economy Pill:
-               Player -> 🪙 Points | 🎟 Tickets (₹10 = 1 Ticket)
-               Organizer -> 🪙 Points | ₹ Earnings (Cash) -->
           <a id="hdrWalletPill" href="tickets.html" onclick="return requireAuthOrOpen(event)" title="TX Points &amp; Tickets"
             class="liquid-btn min-h-[40px] px-3 rounded-full flex items-center gap-2">
             <span class="font-mono text-xs font-bold text-[#FBBF24] inline-flex items-center gap-1">
@@ -994,34 +1106,30 @@
               <span id="hdrWalletPasses">0</span>
             </span>
           </a>
-         <!-- Liquid Glass Direct Messages Button -->
+
           <button onclick="openMessagesDrawer()" type="button" title="Direct Messages & Chat Requests" aria-label="Direct Messages"
             class="liquid-btn relative w-10 h-10 rounded-full flex items-center justify-center">
             <i class="fa-regular fa-paper-plane text-[14px] text-[#38BDF8]"></i>
             <span id="hdrUnreadDmBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#8B5CF6] border-2 border-[#050508] font-mono text-[9.5px] font-bold text-white items-center justify-center leading-none"></span>
           </button>
 
-          <!-- Liquid Glass Notifications Button -->
           <button onclick="openNotificationsDrawer()" type="button" title="Notifications & Replies" aria-label="Notifications"
             class="liquid-btn relative w-10 h-10 rounded-full flex items-center justify-center">
             <i class="fa-regular fa-bell text-[14px] text-[#FBBF24]"></i>
             <span id="hdrUnreadNotifBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#F43F5E] border-2 border-[#050508] font-mono text-[9.5px] font-bold text-white items-center justify-center leading-none"></span>
           </button>
 
-          <!-- Desktop Graphics Tier Toggle -->
           <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Mode (Ultra / Balanced / Lite)"
             class="hidden xl:inline-flex liquid-btn items-center gap-1.5 h-10 px-3.5 rounded-full font-mono text-[11px] font-bold uppercase">
             <i class="fa-solid fa-gauge-high text-[#38BDF8] text-xs"></i>
             <span id="perfTierLabel">AUTO</span>
           </button>
 
-          <!-- Desktop Profile Avatar -->
           <button onclick="handleHeaderProfileTap()" type="button" title="Profile"
             class="hidden sm:block w-10 h-10 rounded-full overflow-hidden border border-white/25 bg-[#0C0E18] flex-shrink-0">
             <img id="headerProfilePic" src="https://api.dicebear.com/7.x/adventurer/svg?seed=Tournyx" alt="Profile" class="w-full h-full object-cover">
           </button>
 
-          <!-- Liquid Glass Mobile Menu Trigger -->
           <button onclick="toggleCommandDrawer(true)" type="button" aria-label="Open Menu"
             class="lg:hidden liquid-btn w-10 h-10 rounded-full flex items-center justify-center">
             <i class="fa-solid fa-bars-staggered text-sm"></i>
@@ -1035,11 +1143,9 @@
          ========================================================= -->
     <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 lg:px-8 pt-5 pb-32 lg:pb-16 space-y-6 sm:space-y-8">
 
-      <!-- SECTION A: LIQUID-GLASS-BORDERED ANIMATED GAMING HERO BANNER
-           (Clean Single Glass Stage — Removed Weekend Clutch Cup & Below-Banner Clutter!) -->
+      <!-- SECTION A: UPGRADED 2-COLUMN DESKTOP ANIMATED LIQUID-GLASS HERO SHOWCASE -->
       <section id="tx-gaming-hero-stage" aria-label="Featured Esports Arena" class="tx-glass-hero-frame">
         <div id="txHeroViewport" class="tx-glass-hero-inner">
-          <!-- Hydrated Live From event-banners.json (Looping HD Motion Backdrop + Dots + Mute/Pause) -->
           <div class="relative z-10 space-y-3 max-w-xl">
             <div class="h-5 w-44 skel rounded-full"></div>
             <div class="h-8 w-72 skel rounded-xl"></div>
@@ -1047,7 +1153,7 @@
           </div>
         </div>
       </section>
-<!-- === END PART 1 / PASTE PART 2 BELOW === -->
+<!-- === END PART 1 OF 4 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
       <!-- SECTION B: STRICTLY USER-ONLY REGISTERED MATCHES (FAIL-CLOSED)
            100% hidden for guests and for users with 0 active personal registrations -->
       <section id="regAlertsSection" aria-label="Your Registered Matches" class="hidden space-y-2.5">
@@ -1168,14 +1274,13 @@
         </div>
 
         <div id="openScrimsStripTrack" class="flex gap-3.5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1">
-          <div class="min-w-[265px] sm:min-w-[290px] h-[142px] glass-surface rounded-2xl p-4 skel flex-shrink-0"></div>
-          <div class="min-w-[265px] sm:min-w-[290px] h-[142px] glass-surface rounded-2xl p-4 skel flex-shrink-0"></div>
-          <div class="min-w-[265px] sm:min-w-[290px] h-[142px] glass-surface rounded-2xl p-4 skel flex-shrink-0"></div>
+          <div class="min-w-[265px] sm:min-w-[290px] h-[142px] tx-fast-lobby rounded-2xl p-4 skel flex-shrink-0"></div>
+          <div class="min-w-[265px] sm:min-w-[290px] h-[142px] tx-fast-lobby rounded-2xl p-4 skel flex-shrink-0"></div>
+          <div class="min-w-[265px] sm:min-w-[290px] h-[142px] tx-fast-lobby rounded-2xl p-4 skel flex-shrink-0"></div>
         </div>
       </section>
 
-      <!-- SECTION E: INSTAGRAM-SIZED COMPACT PORTRAIT CLUTCH REELS & HIGHLIGHTS SLIDER
-           Strictly 146x238px (2.3 cards side-by-side on mobile, real video frame previews!) -->
+      <!-- SECTION E: FAST-DECODE COMPACT PORTRAIT CLUTCH REELS & HIGHLIGHTS SLIDER -->
       <section aria-label="Suggested Clutch Reels and Highlights" class="space-y-3">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
@@ -1187,7 +1292,7 @@
                 <h2 class="font-display text-lg font-extrabold text-white tracking-tight truncate">Suggested Reels &amp; Highlights</h2>
                 <span id="homeReelsCountBadge" class="hidden px-2 py-0.5 rounded-md bg-[#F43F5E]/18 font-mono text-[10px] font-bold text-[#FDA4AF]">0</span>
               </div>
-              <p class="font-body text-xs text-[#94A3B8] truncate">Compact portrait previews — tap any clutch to watch full in Reels.</p>
+              <p class="font-body text-xs text-[#94A3B8] truncate">Fast HD portrait previews — tap any clutch to watch full in Reels.</p>
             </div>
           </div>
 
@@ -1204,14 +1309,18 @@
         </div>
       </section>
 
-      <!-- SECTION F: COMPACT ESPORTS ARENA FEED (MINIMAL PORTRAIT + 16:9 LANDSCAPE + YOUTUBE PLAYER) -->
+      <!-- SECTION F: 120Hz/144Hz ESPORTS ARENA FEED (WITH YOUTUBE-STYLE QUALITY SELECTOR) -->
       <section id="socialFeedSection" aria-label="Tournyx Esports Social Feed" class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="font-display text-xl font-extrabold text-white tracking-tight">Esports Arena Feed</h2>
-            <p class="font-body text-xs sm:text-sm text-[#94A3B8] mt-0.5">Compact highlights, live streams &amp; direct creator chat requests.</p>
+            <p class="font-body text-xs sm:text-sm text-[#94A3B8] mt-0.5">Adaptive HD highlights, live streams &amp; direct creator chat requests.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="openVideoQualityModal()" type="button" title="Video Playback Quality"
+              class="liquid-btn min-h-[40px] px-3.5 rounded-full font-mono text-[11px] font-bold text-[#38BDF8] inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders"></i><span id="homeVidQualityLabel">HD: AUTO</span>
+            </button>
             <button onclick="openMessagesDrawer()" type="button"
               class="liquid-btn min-h-[40px] px-3.5 rounded-full font-display text-xs font-bold inline-flex items-center gap-1.5">
               <i class="fa-regular fa-paper-plane text-[#38BDF8]"></i> Find &amp; Chat
@@ -1258,14 +1367,14 @@
           <button onclick="applyTrendingTag('')" type="button" class="whitespace-nowrap px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/[0.09] font-mono text-[11px] text-[#64748B] hover:text-white transition-colors">Clear</button>
         </div>
 
-        <!-- Compact Social Feed Grid (2-Column Desktop, Minimal Scaled Cards Mobile) -->
+        <!-- Zero-Overdraw Social Feed Grid -->
         <div id="socialFeedContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div class="glass-surface rounded-3xl p-4 space-y-3">
+          <div class="tx-fast-card rounded-3xl p-4 space-y-3">
             <div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full skel"></div><div class="space-y-1.5 flex-1"><div class="h-3.5 w-32 skel"></div><div class="h-2.5 w-24 skel"></div></div></div>
             <div class="h-[200px] w-full rounded-2xl skel"></div>
             <div class="h-8 w-full rounded-xl skel"></div>
           </div>
-          <div class="glass-surface rounded-3xl p-4 space-y-3">
+          <div class="tx-fast-card rounded-3xl p-4 space-y-3">
             <div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full skel"></div><div class="space-y-1.5 flex-1"><div class="h-3.5 w-36 skel"></div><div class="h-2.5 w-24 skel"></div></div></div>
             <div class="h-[200px] w-full rounded-2xl skel"></div>
             <div class="h-8 w-full rounded-xl skel"></div>
@@ -1280,7 +1389,7 @@
         </div>
       </section>
 
-      <!-- SECTION G: UPGRADED 4-COLUMN GLASS FOOTER (AUTO-HIDDEN INSIDE NATIVE APPS) -->
+      <!-- SECTION G: UPGRADED 4-COLUMN GLASS FOOTER -->
       <footer class="pt-8 space-y-8 border-t border-white/[0.09]">
         <a href="about.html" class="block glass-surface glass-surface-hover rounded-3xl p-5 sm:p-6 border-l-4 border-l-[#38BDF8]">
           <div class="flex items-center justify-between gap-2 mb-2">
@@ -1357,8 +1466,7 @@
   </div>
 
   <!-- =========================================================
-       5. UNIQUE MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION
-          (Distinct From Dedicated App's Floating Liquid Capsule!)
+       5. MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (AUTO-HIDDEN IN NATIVE APPS)
        ========================================================= -->
   <nav id="auroraWebNav" class="tx-aurora-web-nav" aria-label="Mobile Website Navigation">
     <a href="index.html" class="tx-aurora-tab is-active" aria-current="page">
@@ -1379,10 +1487,10 @@
   </nav>
 
   <!-- =========================================================
-       6. ALL INTERACTIVE LIQUID GLASS MODALS & DRAWERS
+       6. ALL 11 INTERACTIVE LIQUID GLASS MODALS & DRAWERS
        ========================================================= -->
 
-  <!-- MODAL 0: AURORA ORB QUICK LAUNCHER SHEET (MOBILE WEB) -->
+  <!-- MODAL 0: AURORA ORB QUICK LAUNCHER SHEET -->
   <div id="quickActionSheet" class="sheet-overlay" style="z-index: 6650;" role="dialog" aria-modal="true" aria-label="Quick Actions">
     <div class="sheet-card p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -1424,7 +1532,7 @@
     </div>
   </div>
 
-  <!-- MODAL B: INSTAGRAM-STYLE DIRECT MESSAGES + LIVE PLAYER SEARCH + FIRST-TIME CHAT REQUESTS -->
+  <!-- MODAL B: DIRECT MESSAGES + LIVE PLAYER SEARCH + FIRST-TIME CHAT REQUESTS -->
   <div id="dmInboxModal" class="sheet-overlay" style="z-index: 6760;" role="dialog" aria-modal="true" aria-label="Direct Messages and Chat Requests">
     <div class="sheet-card wide" style="height: min(88dvh, 700px);">
       <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3 flex-shrink-0">
@@ -1445,7 +1553,7 @@
           <button onclick="closeModal('dmInboxModal')" type="button" aria-label="Close Messages" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
         </div>
       </div>
-      <!-- NEW: Live Player / Creator Search Bar Inside Messages (Start Any Chat Instantly!) -->
+
       <div id="dmSearchWrap" class="px-5 pt-3 pb-1 flex-shrink-0 space-y-2">
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] text-xs"></i>
@@ -1455,7 +1563,6 @@
         <div id="dmPlayerSearchResults" class="hidden max-h-[190px] overflow-y-auto space-y-1.5 p-2 rounded-2xl glass-inset border border-[#38BDF8]/30"></div>
       </div>
 
-      <!-- Inbox Tabs (Primary Chats vs First-Time Requests) -->
       <div id="dmTabBar" class="px-5 py-2.5 border-b border-white/[0.07] grid grid-cols-2 gap-2 flex-shrink-0">
         <button id="dmTabPrimary" onclick="switchDmTab('primary')" type="button" class="min-h-[38px] rounded-xl bg-[#8B5CF6] text-white font-display text-xs font-bold">Primary Chats</button>
         <button id="dmTabRequests" onclick="switchDmTab('requests')" type="button" class="min-h-[38px] rounded-xl bg-white/[0.06] text-[#94A3B8] font-display text-xs font-semibold inline-flex items-center justify-center gap-1.5">
@@ -1490,7 +1597,7 @@
     </div>
   </div>
 
-  <!-- MODAL C: LIVE NOTIFICATION CENTER WITH SENDER NAME/ID & INLINE QUICK-REPLY -->
+  <!-- MODAL C: LIVE NOTIFICATION CENTER WITH INLINE QUICK-REPLY -->
   <div id="notificationsModal" class="sheet-overlay" style="z-index: 6780;" role="dialog" aria-modal="true" aria-label="Notifications and Inline Reply">
     <div class="sheet-card wide" style="max-height: 88dvh;">
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
@@ -1585,14 +1692,14 @@
     </div>
   </div>
 
-  <!-- MODAL E: ANY-SIZE 720p–1080p HD UPLOAD STUDIO (UPGRADED TO MATCH reels.html v8.0) -->
+  <!-- MODAL E: UNIVERSAL APP-SAFE HD UPLOAD STUDIO (ALL VIDEO FORMATS + XHR PROGRESS) -->
   <div id="uploadComposerModal" class="sheet-overlay" style="z-index: 6700;" role="dialog" aria-modal="true" aria-label="Upload HD Video or Clutch Reel">
     <div class="sheet-card">
       <div class="h-1 w-full bg-gradient-to-r from-[#10B981] via-[#38BDF8] to-[#8B5CF6]"></div>
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2">
         <div>
           <h3 class="font-display text-base font-extrabold text-white">Creator HD Upload Studio</h3>
-          <p id="upRoleHint" class="font-body text-xs text-[#94A3B8]">Any file size supported — auto-compresses large clips to crisp 720p–1080p HD</p>
+          <p id="upRoleHint" class="font-body text-xs text-[#94A3B8]">Supports MP4, MOV, MKV, WebM &amp; 3GP — auto-optimizes to crisp 720p–1080p HD</p>
         </div>
         <button onclick="closeModal('uploadComposerModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
       </div>
@@ -1641,7 +1748,7 @@
         <div class="space-y-2.5">
           <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#080912] border border-white/10">
             <button onclick="switchUploadSource('file')" data-usrc="file" type="button"
-              class="up-src-btn min-h-[36px] rounded-lg bg-[#8B5CF6]/30 text-white font-display text-xs font-bold">Upload File (Any Size)</button>
+              class="up-src-btn min-h-[36px] rounded-lg bg-[#8B5CF6]/30 text-white font-display text-xs font-bold">Upload File (Any Format)</button>
             <button onclick="switchUploadSource('url')" data-usrc="url" type="button"
               class="up-src-btn min-h-[36px] rounded-lg text-[#94A3B8] font-display text-xs font-semibold">YouTube / HD URL</button>
           </div>
@@ -1649,9 +1756,9 @@
           <div id="upFileBox" class="p-4 rounded-2xl border border-dashed border-[#38BDF8]/45 bg-[#080912] text-center space-y-2">
             <label class="cursor-pointer block space-y-1.5">
               <i class="fa-solid fa-cloud-arrow-up text-2xl text-[#10B981]"></i>
-              <div id="upMediaFileLabel" class="font-display text-xs font-bold text-white">Tap to pick Video (Any Size) or Image (≤ 8MB)</div>
-              <span id="upCompressNote" class="font-mono text-[10px] text-[#38BDF8] block">Auto-compresses large files to 720p–1080p HD + 3× Retry</span>
-              <input id="upMediaFile" type="file" accept="video/*,image/*" onchange="onUploadFileSelected(this)" class="hidden">
+              <div id="upMediaFileLabel" class="font-display text-xs font-bold text-white">Tap to pick Video (MP4/MOV/MKV/WebM) or Image</div>
+              <span id="upCompressNote" class="font-mono text-[10px] text-[#38BDF8] block">Android &amp; Desktop Safe XHR Upload + 3× Auto-Retry</span>
+              <input id="upMediaFile" type="file" accept="video/*,image/*,.mp4,.mov,.mkv,.webm,.3gp,.m4v,.avi" onchange="onUploadFileSelected(this)" class="hidden">
             </label>
           </div>
 
@@ -1664,7 +1771,7 @@
         <div class="flex items-center justify-between gap-2 p-3 rounded-xl glass-inset">
           <span id="upThumbLabel" class="font-body text-xs text-[#94A3B8] truncate">Optional: Cover Thumbnail (auto-uses real video frame)</span>
           <label class="btn-ghost px-3 py-1.5 rounded-lg font-display text-xs cursor-pointer flex-shrink-0">
-            Choose <input id="upThumbFile" type="file" accept="image/*" onchange="onUploadThumbSelected(this)" class="hidden">
+            Choose <input id="upThumbFile" type="file" accept="image/*,.jpg,.jpeg,.png,.webp" onchange="onUploadThumbSelected(this)" class="hidden">
           </label>
         </div>
 
@@ -1815,6 +1922,37 @@
     </div>
   </div>
 
+  <!-- MODAL J (NEW): YOUTUBE-STYLE PLAYBACK QUALITY SELECTOR -->
+  <div id="videoQualityModal" class="sheet-overlay" style="z-index: 6950;" role="dialog" aria-modal="true" aria-label="Select Video Quality">
+    <div class="sheet-card p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-base font-extrabold text-white">Video Playback Quality</h3>
+          <p class="font-body text-xs text-[#94A3B8]">Matches original uploaded resolution up to 1080p HD (synced with Reels)</p>
+        </div>
+        <button onclick="closeModal('videoQualityModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-xs"></i></button>
+      </div>
+      <div id="videoQualityOptionsList" class="space-y-2">
+        <button type="button" onclick="setPreferredVideoQuality('auto')" data-vq-opt="auto" class="w-full p-3.5 rounded-2xl glass-inset hover:border-[#38BDF8]/55 flex items-center justify-between text-left">
+          <div><div class="font-display text-sm font-bold text-white">Auto (Highest Available)</div><div class="font-mono text-[10.5px] text-[#94A3B8]">Instant adaptive stream matching uploaded quality</div></div>
+          <i class="fa-solid fa-bolt text-[#10B981]"></i>
+        </button>
+        <button type="button" onclick="setPreferredVideoQuality('1080p')" data-vq-opt="1080p" class="w-full p-3.5 rounded-2xl glass-inset hover:border-[#38BDF8]/55 flex items-center justify-between text-left">
+          <div><div class="font-display text-sm font-bold text-white">1080p Full HD (Source Quality)</div><div class="font-mono text-[10.5px] text-[#94A3B8]">Forces full uploaded resolution with fast pre-buffering</div></div>
+          <span class="px-2 py-0.5 rounded bg-[#38BDF8]/20 font-mono text-[9.5px] font-black text-[#38BDF8]">FHD</span>
+        </button>
+        <button type="button" onclick="setPreferredVideoQuality('720p')" data-vq-opt="720p" class="w-full p-3.5 rounded-2xl glass-inset hover:border-[#38BDF8]/55 flex items-center justify-between text-left">
+          <div><div class="font-display text-sm font-bold text-white">720p HD (Balanced)</div><div class="font-mono text-[10.5px] text-[#94A3B8]">Crisp clarity on 4G/5G mobile connections</div></div>
+          <span class="px-2 py-0.5 rounded bg-[#10B981]/20 font-mono text-[9.5px] font-black text-[#10B981]">HD</span>
+        </button>
+        <button type="button" onclick="setPreferredVideoQuality('480p')" data-vq-opt="480p" class="w-full p-3.5 rounded-2xl glass-inset hover:border-[#38BDF8]/55 flex items-center justify-between text-left">
+          <div><div class="font-display text-sm font-bold text-white">480p Data Saver</div><div class="font-mono text-[10.5px] text-[#94A3B8]">Metadata-only preload to save mobile data</div></div>
+          <span class="px-2 py-0.5 rounded bg-[#F59E0B]/20 font-mono text-[9.5px] font-black text-[#FBBF24]">ECO</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- HIGH-CONTRAST LIQUID GLASS TOAST -->
   <div id="toast" class="fixed bottom-24 lg:bottom-6 right-4 left-4 sm:left-auto sm:w-96 z-[9999] transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none p-4 rounded-2xl flex items-center justify-between gap-3">
     <div class="flex items-center gap-3 min-w-0">
@@ -1827,16 +1965,13 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#94A3B8] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 2 / PASTE PART 3 BELOW === -->
+<!-- === END PART 2 OF 4 / PASTE PART 3 DIRECTLY BELOW THIS LINE === -->
   <!-- =========================================================
-       7. TOURNYX v8.5 HOME ENGINE
-          - Liquid-Glass-Bordered Hero (No Below-Banner Clutter)
-          - Fail-Closed User-Only Registered Matches
-          - Compact Instagram Portrait Reels + Minimal 16:9 / 4:5 Feed
-          - Live Player Search -> First-Time Chat Requests + Inline Reply
-          - Any-Size 720p–1080p HD Upload Compressor + 3x Retry
-          - Skeleton-First Boot + Subtle Page-Switch Line/Circle Loader
-          - Aurora Edge Web Nav Scroll Controller
+       7. TOURNYX v11.3 HOME ENGINE
+       - 2-Column Animated Desktop Hero Stage (GPU-Safe + Lite Degradation)
+       - 120Hz/144Hz Zero-Overdraw Feed & Open Lobbies (.tx-fast-card)
+       - Stall-Free Fast Video Decoder + YouTube-Style Quality Selector
+       - Fail-Closed User-Only Registered Matches & 8-Slice Spin Wheel
        ========================================================= -->
   <script>
     (() => {
@@ -1847,14 +1982,16 @@
         DB_PUBLIC_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g",
         SITE_ORIGIN: "https://tournyx.in",
         STORAGE_BUCKET: "tournyx-media",
-        CACHE_KEY: "tournyx_home_v85_cache",
+        CACHE_KEY: "tournyx_home_v113_cache",
         SESSION_KEY_STORAGE: "tournyx_anon_viewer_id",
+        VIDEO_QUALITY_KEY: "tournyx_video_quality",
         QUERY_TIMEOUT_MS: 12000,
         FEED_PAGE_SIZE: 12,
         DIRECT_UPLOAD_LIMIT_BYTES: 45 * 1024 * 1024
       };
 
       const STREAK_REWARDS = [5, 10, 15, 20, 25, 35, 100];
+      const VALID_QUALITIES = new Set(["auto", "1080p", "720p", "480p"]);
 
       // Core State
       let dbClient = null;
@@ -1866,7 +2003,7 @@
       let registeredAlerts = [];
       let openStripFilter = "ALL";
 
-      // Social Feed, Compact Portrait Reels & Ads State
+      // Social Feed, Compact Portrait Reels, Quality & Ads State
       let homeReels = [];
       let feedPosts = [];
       let feedFilter = "ALL";
@@ -1876,6 +2013,12 @@
       let feedSearchTimer = null;
       let feedAds = [];
       let activeFeedObserver = null;
+      let preferredVideoQuality = (() => {
+        try {
+          const q = String(localStorage.getItem(CONFIG.VIDEO_QUALITY_KEY) || "auto").toLowerCase();
+          return VALID_QUALITIES.has(q) ? q : "auto";
+        } catch (e) { return "auto"; }
+      })();
 
       // Hero Stage State
       let heroAutoTimer = null;
@@ -1900,6 +2043,7 @@
       let realtimeSocialChannel = null;
       let realtimeDmChannel = null;
       let pageSwitchTimer = null;
+      let pingIntervalId = null;
 
       let myAllowDms = localStorage.getItem("tournyx_allow_dms") !== "false";
 
@@ -1932,11 +2076,18 @@
       }
 
       // ============================================================================
-      // 1. UTILITIES, SAFE ESCAPING & SUBTLE PAGE-SWITCHING LOADER (ZERO BLOCKER)
+      // 1. UTILITIES, SAFE ESCAPING, VIDEO QUALITY PREFERENCE & PAGE-SWITCH LOADER
       // ============================================================================
-      const isNativeApp = () => Boolean(window.TournyxNative?.isNative || window.Capacitor?.isNativePlatform?.() || window.__TAURI_INTERNALS__);
+      const isNativeApp = () => Boolean(
+        window.__TX_IS_DEDICATED_APP ||
+        window.TournyxNative?.isNative ||
+        window.Capacitor?.isNativePlatform?.() ||
+        window.__TAURI_INTERNALS__
+      );
 
       function doHaptic(style = "light") {
+        if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
+        if (localStorage.getItem("tournyx_haptics") === "false") return;
         try {
           if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
           if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 24 : 10);
@@ -1988,6 +2139,7 @@
         if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
         return `${Math.floor(diffSec / 86400)}d ago`;
       }
+
       function formatClanDisplay(rawClan, maxNames = 2) {
         if (!rawClan) return "";
         try {
@@ -2050,7 +2202,50 @@
         return key;
       }
 
-      // Subtle Top Progress Line + Corner Circle Spinner (Page Switches Only — Zero Fullscreen Blocking!)
+      function getQualityBadgeShort(q) {
+        if (q === "1080p") return "1080P";
+        if (q === "720p") return "720P";
+        if (q === "480p") return "480P";
+        return "AUTO";
+      }
+
+      function syncVideoQualityUi() {
+        const shortLbl = getQualityBadgeShort(preferredVideoQuality);
+        const topBtn = document.getElementById("homeVidQualityLabel");
+        if (topBtn) topBtn.textContent = `HD: ${shortLbl}`;
+
+        document.querySelectorAll("[data-vid-qual-chip]").forEach((chip) => {
+          chip.innerHTML = `<i class="fa-solid fa-sliders text-[8.5px]"></i> ${shortLbl}`;
+        });
+
+        document.querySelectorAll("[data-vq-opt]").forEach((btn) => {
+          const active = btn.dataset.vqOpt === preferredVideoQuality;
+          btn.style.borderColor = active ? "rgba(56, 189, 248, 0.85)" : "";
+          btn.style.background = active ? "rgba(56, 189, 248, 0.14)" : "";
+        });
+
+        const preloadMode = preferredVideoQuality === "480p" || isLiteOrSaveData() ? "metadata" : "auto";
+        document.querySelectorAll("video.tx-auto-vid").forEach((v) => {
+          v.preload = preloadMode;
+        });
+      }
+
+      function openVideoQualityModal() {
+        syncVideoQualityUi();
+        openModal("videoQualityModal");
+      }
+
+      function setPreferredVideoQuality(q) {
+        doHaptic();
+        const next = VALID_QUALITIES.has(String(q || "").toLowerCase()) ? String(q).toLowerCase() : "auto";
+        preferredVideoQuality = next;
+        try { localStorage.setItem(CONFIG.VIDEO_QUALITY_KEY, next); } catch (e) {}
+        syncVideoQualityUi();
+        closeModal("videoQualityModal");
+        window.TournyxVideoEngine?.setPreferredQuality?.(next);
+        showToast(`Video quality set to ${next.toUpperCase()}`);
+      }
+
       function showPageSwitchLoader(label = "Loading") {
         const line = document.getElementById("txPageSwitchLine");
         const fill = document.getElementById("txPageSwitchFill");
@@ -2079,6 +2274,7 @@
 
       function isLiteOrSaveData() {
         return document.documentElement.getAttribute("data-perf-tier") === "lite" ||
+          localStorage.getItem("tournyx_low_data") === "1" ||
           Boolean(navigator.connection?.saveData) ||
           Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
       }
@@ -2108,7 +2304,7 @@
         const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
         const next = cur === "ultra" ? "balanced" : cur === "balanced" ? "lite" : "ultra";
         localStorage.setItem("tournyx_perf_tier", next);
-        window.TournyxNative?.setPerfTier?.(next);
+        window.TournyxNative?.setPerfTier?.(next, false);
         applyPerfTier(next, true);
       }
 
@@ -2270,8 +2466,20 @@
       }
 
       // ============================================================================
-      // 2. FRAMED LIQUID-GLASS HERO BANNER (ZERO BELOW-BANNER CLUTTER)
+      // 2. UPGRADED 2-COLUMN ANIMATED DESKTOP & MOBILE LIQUID-GLASS HERO SHOWCASE
+      //    Fixes Desktop Empty Right Side + Adds Animated Cyber-Grid, Orbital Crest & Live Stats!
       // ============================================================================
+      function updateHeroTelemetryCounters() {
+        const openCount = allEvents.filter((t) => {
+          const st = normStr(t.status);
+          return !st.includes("completed") && !st.includes("resolved") && !st.includes("cancelled") && !st.includes("deleted");
+        }).length;
+        const lEl = document.getElementById("heroStatLobbies");
+        const rEl = document.getElementById("heroStatReels");
+        if (lEl) lEl.textContent = openCount > 0 ? String(openCount) : "LIVE";
+        if (rEl) rEl.textContent = homeReels.length > 0 ? String(homeReels.length) : "HD";
+      }
+
       async function hydrateGlassHeroBanner() {
         const viewport = document.getElementById("txHeroViewport");
         if (!viewport) return;
@@ -2280,7 +2488,7 @@
           {
             eyebrow: "LIVE SEASON 8 • SKILL ARENA",
             title: "THE GRAND CLUTCH CHAMPIONSHIP",
-            description: "Free Fire MAX, BGMI & CODM skill-based lobbies with verified Room Vaults and instant TX Pass payouts.",
+            description: "Free Fire MAX, BGMI & CODM skill-based lobbies with verified Room Vaults, 720p+ Clan Voice & instant 0% UPI payouts.",
             cta_text: "Enter Arena",
             cta_href: "explore.html",
             secondary_text: "Watch Reels",
@@ -2315,10 +2523,13 @@
 
           viewport.innerHTML = `
             ${useVid
-              ? `<video id="txHeroBgVid" class="absolute inset-0 w-full h-full object-cover opacity-55" src="${escapeHtml(s.media_url)}" poster="${escapeHtml(poster)}" autoplay loop playsinline ${heroMuted ? "muted" : ""} preload="metadata"></video>`
-              : `<img class="absolute inset-0 w-full h-full object-cover opacity-52" src="${escapeHtml(poster)}" alt="">`
+              ? `<video id="txHeroBgVid" class="absolute inset-0 w-full h-full object-cover opacity-52" src="${escapeHtml(s.media_url)}" poster="${escapeHtml(poster)}" autoplay loop playsinline webkit-playsinline ${heroMuted ? "muted" : ""} preload="auto"></video>`
+              : `<img class="absolute inset-0 w-full h-full object-cover opacity-48" src="${escapeHtml(poster)}" alt="">`
             }
-            <div class="absolute inset-0 bg-gradient-to-t from-[#050508] via-[#050508]/60 to-[#050508]/15 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#050508]/95 via-[#050508]/72 to-[#050508]/45 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#050508] via-transparent to-[#050508]/35 pointer-events-none"></div>
+            <div class="tx-hero-cyber-grid" aria-hidden="true"></div>
+            <div class="tx-hero-light-sweep" aria-hidden="true"></div>
 
             ${useVid ? `
               <div class="absolute top-3.5 right-3.5 z-20 flex items-center gap-2">
@@ -2331,25 +2542,89 @@
               </div>
             ` : ""}
 
-            <div class="relative z-10 max-w-xl space-y-2.5">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 border border-[#F59E0B]/45 font-mono text-[10px] font-bold text-[#FBBF24] uppercase tracking-wider">
-                <i class="fa-solid fa-bolt"></i> ${escapeHtml(s.eyebrow || "LIVE EVENT")}
-              </span>
-              <h1 class="font-orbitron text-xl sm:text-2xl lg:text-3xl font-black text-white leading-tight drop-shadow">${escapeHtml(s.title || "TOURNYX ARENA")}</h1>
-              <p class="font-body text-xs sm:text-sm text-[#E2E8F0]/90 leading-relaxed line-clamp-2">${escapeHtml(s.description || "")}</p>
-              <div class="flex items-center justify-between gap-3 pt-1 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <a href="${escapeHtml(ctaHref)}" class="btn-primary min-h-[40px] px-4 rounded-full font-display text-xs inline-flex items-center gap-1.5">
-                    <span>${escapeHtml(s.cta_text || "Explore")}</span><i class="fa-solid fa-arrow-right text-[10px]"></i>
-                  </a>
-                  ${secHref ? `<a href="${escapeHtml(secHref)}" class="liquid-btn min-h-[40px] px-4 rounded-full font-display text-xs font-bold inline-flex items-center">${escapeHtml(s.secondary_text || "Watch")}</a>` : ""}
+            <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <!-- LEFT 7 COLS: Headline, Badges, CTAs & Slide Dots -->
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 border border-[#F59E0B]/50 font-mono text-[10px] font-bold text-[#FBBF24] uppercase tracking-wider">
+                    <i class="fa-solid fa-bolt"></i> ${escapeHtml(s.eyebrow || "LIVE EVENT")}
+                  </span>
+                  <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/16 border border-[#10B981]/40 font-mono text-[9.5px] font-bold text-[#10B981] uppercase">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] pulse-dot"></span> 100% Skill Arena
+                  </span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  ${slides.map((_, i) => `<button type="button" data-hdot="${i}" aria-label="Slide ${i + 1}" class="h-1.5 rounded-full border-0 p-0 cursor-pointer transition-all ${i === slideIdx ? "w-6 bg-[#38BDF8]" : "w-1.5 bg-white/35"}"></button>`).join("")}
+
+                <h1 class="font-orbitron text-xl sm:text-2xl lg:text-3xl font-black text-white leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]">
+                  ${escapeHtml(s.title || "TOURNYX ARENA")}
+                </h1>
+
+                <p class="font-body text-xs sm:text-sm text-[#E2E8F0]/90 leading-relaxed line-clamp-2 max-w-xl">
+                  ${escapeHtml(s.description || "")}
+                </p>
+
+                <div class="flex items-center justify-between gap-3 pt-1 flex-wrap">
+                  <div class="flex items-center gap-2.5 flex-wrap">
+                    <a href="${escapeHtml(ctaHref)}" class="btn-primary min-h-[42px] px-5 rounded-full font-display text-xs inline-flex items-center gap-1.5">
+                      <span>${escapeHtml(s.cta_text || "Explore")}</span><i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </a>
+                    ${secHref ? `<a href="${escapeHtml(secHref)}" class="liquid-btn min-h-[42px] px-4 rounded-full font-display text-xs font-bold inline-flex items-center gap-1.5"><i class="fa-solid fa-play text-[10px] text-[#38BDF8]"></i>${escapeHtml(s.secondary_text || "Watch")}</a>` : ""}
+                  </div>
+
+                  <div class="flex items-center gap-1.5">
+                    ${slides.map((_, i) => `<button type="button" data-hdot="${i}" aria-label="Slide ${i + 1}" class="h-1.5 rounded-full border-0 p-0 cursor-pointer transition-all ${i === slideIdx ? "w-7 bg-[#38BDF8]" : "w-1.5 bg-white/35"}"></button>`).join("")}
+                  </div>
+                </div>
+              </div>
+
+              <!-- RIGHT 5 COLS (DESKTOP ANIMATED SHOWCASE STAGE — FILLS RIGHT SPACE!) -->
+              <div class="hidden lg:flex lg:col-span-5 justify-end">
+                <div class="tx-hero-float-card w-full max-w-[356px] rounded-3xl p-4 space-y-3.5 relative">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="relative w-12 h-12 flex-shrink-0">
+                        <div class="tx-hero-orbit-ring" aria-hidden="true"></div>
+                        <div class="w-12 h-12 rounded-2xl overflow-hidden border border-white/25 bg-[#080A14]">
+                          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx" class="w-full h-full object-cover">
+                        </div>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="font-mono text-[9.5px] font-bold text-[#38BDF8] uppercase tracking-wider">LIVE TELEMETRY</div>
+                        <div class="font-orbitron text-sm font-black text-white truncate">ARENA COMMAND</div>
+                      </div>
+                    </div>
+                    <div class="flex items-end gap-1 h-5 px-2 py-1 rounded-lg bg-[#10B981]/14 border border-[#10B981]/35" aria-hidden="true">
+                      <span class="tx-eq-bar h-full"></span>
+                      <span class="tx-eq-bar h-full"></span>
+                      <span class="tx-eq-bar h-full"></span>
+                      <span class="tx-eq-bar h-full"></span>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-2.5 rounded-2xl glass-inset">
+                      <strong id="heroStatLobbies" class="font-orbitron text-sm font-black text-[#10B981] block">LIVE</strong>
+                      <span class="font-mono text-[9px] text-[#94A3B8] uppercase">Lobbies</span>
+                    </div>
+                    <div class="p-2.5 rounded-2xl glass-inset">
+                      <strong id="heroStatReels" class="font-orbitron text-sm font-black text-[#38BDF8] block">HD</strong>
+                      <span class="font-mono text-[9px] text-[#94A3B8] uppercase">Reels</span>
+                    </div>
+                    <div class="p-2.5 rounded-2xl glass-inset">
+                      <strong class="font-orbitron text-sm font-black text-[#FBBF24] block">0%</strong>
+                      <span class="font-mono text-[9px] text-[#94A3B8] uppercase">UPI Fee</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.08] font-mono text-[10px]">
+                    <span class="text-[#CBD5E1] inline-flex items-center gap-1.5"><i class="fa-solid fa-headset text-[#10B981]"></i>720p+ Clan Voice</span>
+                    <a href="clans.html" onclick="return requireAuthOrOpen(event)" class="text-[#38BDF8] hover:underline font-bold">Open Squads →</a>
+                  </div>
                 </div>
               </div>
             </div>
           `;
+
+          updateHeroTelemetryCounters();
 
           const v = viewport.querySelector("#txHeroBgVid");
           if (v) {
@@ -2401,18 +2676,16 @@
       }
 
       // ============================================================================
-      // 3. FAIL-CLOSED PERSONAL REGISTERED MATCHES (ZERO PHANTOM/COMMON MATCHES!)
+      // 3. FAIL-CLOSED PERSONAL REGISTERED MATCHES
       // ============================================================================
       async function loadStrictRegisteredMatches(emailNorm) {
         if (!emailNorm) return [];
 
-        // Priority 1: Dedicated strict SQL RPC (inner joins Registrations on exact lower(user_email) + excludes finished)
         const rpcRes = await safeQuery(() => dbClient.rpc("get_my_strict_registered_matches", { p_user_email: emailNorm }), null);
         if (!rpcRes.error && rpcRes.data?.ok && Array.isArray(rpcRes.data.alerts)) {
           return rpcRes.data.alerts;
         }
 
-        // Priority 2: Direct strict table query on "Registrations" filtered strictly by exact user email
         const regRes = await safeQuery(() => dbClient
           .from("Registrations")
           .select("match_id, slot_number, user_email")
@@ -2420,7 +2693,6 @@
           .limit(20), null);
 
         if (regRes.error || !Array.isArray(regRes.data) || regRes.data.length === 0) {
-          // FAIL CLOSED: If user has 0 verified registration rows, return [] so section disappears 100%
           return [];
         }
 
@@ -2432,7 +2704,6 @@
         });
         if (mySlotByMatch.size === 0) return [];
 
-        // Hydrate strictly from active/upcoming tournaments matching those exact registered match_ids
         const activeIds = Array.from(mySlotByMatch.keys());
         const tRes = await safeQuery(() => dbClient
           .from("Tournaments")
@@ -2507,7 +2778,7 @@
       // ============================================================================
       // 4. WALLET, WARM-GOLD 7-DAY DAILY CHECK-IN & 8-SLICE SPIN WHEEL
       // ============================================================================
-    function resolveUserEarningsValue() {
+      function resolveUserEarningsValue() {
         const host = isVerifiedHost();
         if (host) {
           return Math.max(0, safeNum(
@@ -2537,13 +2808,11 @@
         if (ptsEl) ptsEl.textContent = pts.toLocaleString("en-IN");
 
         if (host) {
-          // ORGANIZER: Show raw ₹ Money (never converted to tickets)
           if (secWrap) secWrap.className = "font-mono text-xs font-bold text-[#10B981] inline-flex items-center gap-1";
           if (secIcon) secIcon.className = "fa-solid fa-wallet text-[11px]";
           if (secVal) secVal.textContent = `₹${earn.toLocaleString("en-IN")}`;
           if (pill) pill.title = `TX Points: ${pts.toLocaleString("en-IN")} • Organizer Earnings: ₹${earn.toLocaleString("en-IN")}`;
         } else {
-          // PLAYER: ₹10 = 1 Ticket conversion from earnings (falls back to explicit passes if higher)
           const ticketsFromEarnings = Math.floor(earn / 10);
           const totalTickets = Math.max(ticketsFromEarnings, Math.floor(safeNum(passes, 0)));
           if (secWrap) secWrap.className = "font-mono text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1";
@@ -2699,7 +2968,7 @@
       }
 
       // ============================================================================
-      // 5. OPEN LOBBIES + INSTAGRAM-SIZED COMPACT PORTRAIT REELS + MINIMAL FEED
+      // 5. 120Hz/144Hz OPEN LOBBIES + STALL-FREE FAST HOME REELS + ARENA FEED
       // ============================================================================
       function filterOpenStrip(val) {
         doHaptic();
@@ -2716,6 +2985,7 @@
       function renderOpenScrimsStrip() {
         const track = document.getElementById("openScrimsStripTrack");
         if (!track) return;
+        updateHeroTelemetryCounters();
 
         const list = allEvents.filter((t) => {
           const st = normStr(t.status);
@@ -2748,7 +3018,7 @@
 
           return `
             <a href="explore.html?tournament=${encodeURIComponent(t.match_id)}"
-              class="min-w-[264px] sm:min-w-[290px] snap-start glass-surface glass-surface-hover rounded-2xl p-4 flex flex-col justify-between gap-3 flex-shrink-0">
+              class="min-w-[264px] sm:min-w-[290px] snap-start tx-fast-lobby rounded-2xl p-4 flex flex-col justify-between gap-3 flex-shrink-0">
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-2 font-mono text-[10.5px]">
                   <span class="${isScrim ? "text-[#38BDF8]" : "text-[#FBBF24]"} font-bold uppercase">${isScrim ? "⚡ Scrim" : "🏆 Cup"} • ${escapeHtml(t.game || "Esports")}</span>
@@ -2773,7 +3043,7 @@
         }).join("");
       }
 
-      // Real Video First-Frame Preview (No Generic Game Fallback Images!)
+      // FIXED: Clean Video URL (No #t=0.5 Fragment That Broke WebView2 / Android Range Decoding!)
       function buildRealMediaPreviewTag(p, isAutoplayFeed = false) {
         const explicitThumb = safeExternalUrl(p.thumbnail_url);
         const ytId = extractYouTubeId(p.media_url);
@@ -2781,21 +3051,49 @@
 
         if (isImageMediaUrl(p.media_url, p.post_type)) {
           const imgSrc = safeExternalUrl(p.media_url) || explicitThumb || "og-banner.png";
-          return `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.title)}" loading="lazy">`;
+          return `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async">`;
         }
         if (directVid) {
-          const posterAttr = explicitThumb ? ` poster="${escapeHtml(explicitThumb)}"` : "";
-          const srcWithFrame = directVid.includes("#") ? directVid : `${directVid}#t=0.5`;
+          const cleanSrc = directVid.split("#")[0];
+          const posterAttr = ` poster="${escapeHtml(explicitThumb || "og-banner.png")}"`;
+          const preloadAttr = (preferredVideoQuality === "480p" || isLiteOrSaveData()) ? "metadata" : "auto";
           return `<video class="tx-auto-vid" data-post-id="${escapeHtml(p.id)}" data-is-reel="${p.post_type === "reel" ? "1" : "0"}"
-            src="${escapeHtml(srcWithFrame)}"${posterAttr} muted playsinline webkit-playsinline preload="metadata" ${isAutoplayFeed ? "" : "loop"}></video>`;
+            src="${escapeHtml(cleanSrc)}"${posterAttr} muted playsinline webkit-playsinline preload="${preloadAttr}" ${isAutoplayFeed ? "" : "loop"}></video>`;
         }
         if (ytId) {
-          return `<img src="${escapeHtml(explicitThumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`)}" alt="${escapeHtml(p.title)}" loading="lazy">`;
+          return `<img src="${escapeHtml(explicitThumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async">`;
         }
-        return `<img src="${escapeHtml(explicitThumb || "og-banner.png")}" alt="${escapeHtml(p.title)}" loading="lazy">`;
+        return `<img src="${escapeHtml(explicitThumb || "og-banner.png")}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async">`;
       }
 
-      // Trending + Views Ranking Score (High Views, Likes, Comments + 72h Freshness Boost)
+      function attachVideoStallWatchdog(v) {
+        if (!v || v.__txHomeWatchdog) return;
+        v.__txHomeWatchdog = true;
+        v.__txRetries = 0;
+
+        v.addEventListener("loadeddata", () => {
+          try {
+            if (v.paused && v.currentTime === 0 && Number.isFinite(v.duration) && v.duration > 0.2) {
+              v.currentTime = 0.06;
+            }
+          } catch (e) {}
+        }, { once: true });
+
+        v.addEventListener("timeupdate", () => {
+          if (v.paused || v.__txRetries >= 2) return;
+          const q = typeof v.getVideoPlaybackQuality === "function" ? v.getVideoPlaybackQuality() : null;
+          if (v.videoWidth === 0 || (q && q.totalVideoFrames === 0 && v.currentTime > 1.5)) {
+            v.__txRetries++;
+            const resumeAt = Math.max(0, v.currentTime || 0);
+            v.load();
+            v.addEventListener("canplay", () => {
+              try { v.currentTime = resumeAt; } catch (e) {}
+              v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+            }, { once: true });
+          }
+        });
+      }
+
       function rankTrendingReels(reels) {
         const now = Date.now();
         return [...(reels || [])].sort((a, b) => {
@@ -2846,6 +3144,7 @@
         const startedAt = performance.now();
 
         if (v) {
+          attachVideoStallWatchdog(v);
           v.muted = true;
           v.playsInline = true;
           if (v.currentTime >= 4.8) v.currentTime = 0;
@@ -2876,7 +3175,6 @@
         if (!track || track.__txSReelBound) return;
         track.__txSReelBound = true;
 
-        // Touch / Hover on Any Card Immediately Starts Its 5-Second Autoplay Preview
         track.addEventListener("touchstart", (e) => {
           if (e.target.closest("button, a")) return;
           const card = e.target.closest(".tx-reel-card-compact[data-sreel-id]");
@@ -2889,7 +3187,6 @@
           if (card) startSuggestedReel5sPreview(card.dataset.sreelId);
         }, true);
 
-        // Sliding Horizontally Auto-Plays the Most Centered Card for 5 Seconds
         track.addEventListener("scroll", () => {
           clearTimeout(sReelTrackScrollTimer);
           sReelTrackScrollTimer = setTimeout(() => {
@@ -2911,13 +3208,13 @@
         }, { passive: true });
       }
 
-      // Upgraded Compact Portrait Suggested Reels & Highlights (Bottom Creator -> Minimal Title + Trending + 5s Autoplay)
       function renderHomeReelsSlider(reels) {
         const track = document.getElementById("homeReelsTrack");
         const badge = document.getElementById("homeReelsCountBadge");
         if (!track) return;
 
         stopAllSuggestedReelPreviews();
+        updateHeroTelemetryCounters();
 
         if (!Array.isArray(reels) || reels.length === 0) {
           if (badge) badge.classList.add("hidden");
@@ -2949,13 +3246,11 @@
 
           return `
             <article class="tx-reel-card-compact group" data-sreel-id="${escapeHtml(r.id)}">
-              <!-- Strictly Scoped Video/Image Background Layer -->
               <div class="tx-reel-media" data-sreel-tap="${escapeHtml(r.id)}">
                 ${buildRealMediaPreviewTag(r, true)}
                 <div class="absolute inset-0 bg-gradient-to-t from-[#050508] via-[#050508]/25 to-black/35 pointer-events-none"></div>
               </div>
 
-              <!-- Top Minimal Telemetry: Trending/Game Pill + Views -->
               <div class="absolute top-2 left-2 right-2 z-10 flex items-center justify-between gap-1 pointer-events-none">
                 ${isHot
                   ? `<span class="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#F59E0B] to-[#F43F5E] font-mono text-[8px] font-black text-white uppercase inline-flex items-center gap-0.5"><i class="fa-solid fa-fire text-[7px]"></i>HOT</span>`
@@ -2966,11 +3261,10 @@
                 </span>
               </div>
 
-              <!-- Bottom Minimal Stack: Creator Profile FIRST -> Title RIGHT BELOW -->
               <div class="absolute bottom-2.5 left-2.5 right-2.5 z-10 space-y-1">
                 <button type="button" data-open-creator-post="${escapeHtml(r.id)}"
                   class="flex items-center gap-1.5 min-w-0 max-w-full text-left bg-transparent border-0 p-0 cursor-pointer">
-                  <img src="${escapeHtml(av)}" alt="" class="tx-reel-av">
+                  <img loading="lazy" decoding="async" src="${escapeHtml(av)}" alt="" class="tx-reel-av">
                   <span class="font-display text-[11px] font-bold text-white hover:text-[#38BDF8] truncate drop-shadow">${escapeHtml(r.author_name)}</span>
                   ${r.is_verified_author ? `<i class="fa-solid fa-circle-check text-[9px] text-[#38BDF8] flex-shrink-0"></i>` : ""}
                 </button>
@@ -2980,10 +3274,8 @@
                 </a>
               </div>
 
-              <!-- 5-Second Live Preview Progress Rail -->
               <div class="tx-sreel-bar"><div class="tx-sreel-bar-fill"></div></div>
 
-              <!-- Appears Cleanly After 5 Seconds -> Open Reels or Replay -->
               <div class="tx-sreel-gate" data-sreel-gate="${escapeHtml(r.id)}">
                 <span class="font-mono text-[9px] font-bold text-[#38BDF8] uppercase tracking-wider">5s Preview Done</span>
                 <a href="/reels?id=${encodeURIComponent(r.id)}"
@@ -3007,6 +3299,7 @@
           </a>
         `;
 
+        track.querySelectorAll("video").forEach(attachVideoStallWatchdog);
         bindSuggestedReelsInteraction();
       }
 
@@ -3032,7 +3325,7 @@
         if (mInp && mInp.value !== val) mInp.value = val;
         feedSearch = String(val || "").trim();
         clearTimeout(feedSearchTimer);
-        feedSearchTimer = setTimeout(() => fetchSocialFeed(true), 280);
+        feedSearchTimer = setTimeout(() => fetchSocialFeed(true), 240);
       }
 
       function applyTrendingTag(tag) { doHaptic(); onFeedSearchChange(tag); }
@@ -3062,6 +3355,7 @@
           duration: p.duration_sec > 0 ? formatDuration(p.duration_sec) : "HD",
           likes: safeNum(p.likes_count, 0),
           isLive: Boolean(p.is_live_now || p.post_type === "live"),
+          preferredQuality: preferredVideoQuality,
           videoUrl: safeExternalUrl(p.media_url),
           posterUrl: explicitThumb || (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : "og-banner.png")
         };
@@ -3093,12 +3387,12 @@
         }
       }
 
-      // Minimal Compact Arena Feed Card (Compact 4:5 Portrait for Reels, Compact 16:9 for Landscape Videos)
       function buildSocialPostCard(p, isSpotlight = false) {
         const av = safeExternalUrl(p.author_avatar) || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(p.author_name || "TX")}`;
         const isImg = isImageMediaUrl(p.media_url, p.post_type);
         const isLive = Boolean(p.is_live_now || p.post_type === "live");
         const isReel = p.post_type === "reel";
+        const qShort = getQualityBadgeShort(preferredVideoQuality);
 
         let mediaStage = "";
         if (isReel) {
@@ -3109,9 +3403,14 @@
                 <div class="tx-autoplay-hud">
                   <div class="tx-autoplay-top">
                     <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 font-mono text-[9.5px] font-bold text-[#38BDF8] uppercase">${escapeHtml(p.game)}</span>
-                    <button type="button" class="tx-autoplay-mute-chip" data-toggle-vid-mute="${escapeHtml(p.id)}" aria-label="Toggle Sound">
-                      <i class="fa-solid fa-volume-xmark"></i>
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" class="tx-vid-qual-chip" data-vid-qual-chip="1" onclick="event.stopPropagation(); openVideoQualityModal();">
+                        <i class="fa-solid fa-sliders text-[8.5px]"></i> ${qShort}
+                      </button>
+                      <button type="button" class="tx-autoplay-mute-chip" data-toggle-vid-mute="${escapeHtml(p.id)}" aria-label="Toggle Sound">
+                        <i class="fa-solid fa-volume-xmark"></i>
+                      </button>
+                    </div>
                   </div>
                   <div class="tx-autoplay-bottom">
                     <span class="tx-duration-pill">${formatCompactNum(p.views_count)} views</span>
@@ -3150,9 +3449,14 @@
                       ? `<span class="tx-live-badge">LIVE</span>`
                       : `<span class="px-2 py-0.5 rounded-md bg-black/75 font-mono text-[9.5px] font-bold text-[#E2E8F0] uppercase">${escapeHtml(p.game)} • 16:9</span>`
                     }
-                    <button type="button" class="tx-autoplay-mute-chip" data-toggle-vid-mute="${escapeHtml(p.id)}" aria-label="Toggle Sound">
-                      <i class="fa-solid fa-volume-xmark"></i>
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" class="tx-vid-qual-chip" data-vid-qual-chip="1" onclick="event.stopPropagation(); openVideoQualityModal();">
+                        <i class="fa-solid fa-sliders text-[8.5px]"></i> ${qShort}
+                      </button>
+                      <button type="button" class="tx-autoplay-mute-chip" data-toggle-vid-mute="${escapeHtml(p.id)}" aria-label="Toggle Sound">
+                        <i class="fa-solid fa-volume-xmark"></i>
+                      </button>
+                    </div>
                   </div>
                   <div class="tx-autoplay-bottom">
                     <span class="tx-duration-pill">${isLive ? `${formatCompactNum(p.views_count)} watching` : (p.duration_sec > 0 ? formatDuration(p.duration_sec) : `${formatCompactNum(p.views_count)} views`)}</span>
@@ -3165,10 +3469,10 @@
         }
 
         return `
-          <article id="feed-post-${escapeHtml(p.id)}" class="${isSpotlight ? "xl:col-span-2 border-[#F43F5E]/40" : ""} glass-surface rounded-3xl overflow-hidden flex flex-col justify-between">
+          <article id="feed-post-${escapeHtml(p.id)}" class="${isSpotlight ? "xl:col-span-2 border-[#F43F5E]/40" : ""} tx-fast-card rounded-3xl overflow-hidden flex flex-col justify-between">
             <div class="px-4 py-3 flex items-center justify-between gap-2.5">
               <button type="button" data-open-creator-post="${escapeHtml(p.id)}" class="flex items-center gap-2.5 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer group">
-                <img src="${escapeHtml(av)}" alt="" loading="lazy" class="w-9 h-9 rounded-full object-cover border border-white/20 group-hover:border-[#38BDF8] flex-shrink-0 transition-colors">
+                <img src="${escapeHtml(av)}" alt="" loading="lazy" decoding="async" class="w-9 h-9 rounded-full object-cover border border-white/20 group-hover:border-[#38BDF8] flex-shrink-0 transition-colors">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="font-display text-xs sm:text-sm font-bold text-white group-hover:text-[#38BDF8] truncate transition-colors">${escapeHtml(p.author_name)}</span>
@@ -3256,6 +3560,7 @@
         if (!vids.length) return;
 
         vids.forEach((v) => {
+          attachVideoStallWatchdog(v);
           if (v.dataset.isReel !== "1" || v.__txGateBound) return;
           v.__txGateBound = true;
           v.addEventListener("timeupdate", () => {
@@ -3294,7 +3599,7 @@
         const ad = feedAds.length ? feedAds[adIndex % feedAds.length] : null;
         if (!ad) {
           return `
-            <div class="xl:col-span-2 glass-surface rounded-3xl p-4 sm:p-5 border border-[#F59E0B]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="xl:col-span-2 tx-fast-card rounded-3xl p-4 sm:p-5 border border-[#F59E0B]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div class="flex items-center gap-3.5 min-w-0">
                 <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/18 border border-[#F59E0B]/40 text-[#FBBF24] flex items-center justify-center text-lg flex-shrink-0">
                   <i class="fa-solid fa-bullhorn"></i>
@@ -3311,8 +3616,8 @@
         }
         safeQuery(() => dbClient.rpc("track_ad_event", { p_campaign_id: ad.id, p_event_type: "IMPRESSION" }), null);
         return `
-          <div class="xl:col-span-2 glass-surface rounded-3xl p-4 sm:p-5 border border-[#38BDF8]/35 flex flex-col md:flex-row items-center gap-4">
-            <img src="${escapeHtml(safeExternalUrl(ad.poster_url || ad.media_url) || "og-banner.png")}" alt="${escapeHtml(ad.headline)}"
+          <div class="xl:col-span-2 tx-fast-card rounded-3xl p-4 sm:p-5 border border-[#38BDF8]/35 flex flex-col md:flex-row items-center gap-4">
+            <img loading="lazy" decoding="async" src="${escapeHtml(safeExternalUrl(ad.poster_url || ad.media_url) || "og-banner.png")}" alt="${escapeHtml(ad.headline)}"
               class="w-full md:w-48 h-28 rounded-2xl object-cover border border-white/10 flex-shrink-0 bg-black">
             <div class="min-w-0 flex-1 space-y-1 text-center md:text-left">
               <span class="px-2 py-0.5 rounded bg-[#F59E0B]/18 font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Sponsored • ${escapeHtml(ad.sponsor_name)}</span>
@@ -3393,8 +3698,8 @@
         await fetchSocialFeed(false);
         if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-angles-down text-[#38BDF8]"></i> Load More Posts`; }
       }
-
-      // ============================================================================
+      /* === END PART 3 OF 4 / PASTE PART 4 DIRECTLY BELOW THIS LINE === */
+     // ============================================================================
       // 6. PUBLIC CREATOR PROFILE + LIVE PLAYER SEARCH -> FIRST-TIME CHAT REQUESTS
       // ============================================================================
       async function openCreatorProfileByPost(postId) {
@@ -3428,7 +3733,6 @@
 
         const av = safeExternalUrl(prof.avatar) || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(prof.username || "TX")}`;
         const roleLabel = ["admin", "superadmin"].includes(normStr(prof.role)) ? "OFFICIAL" : normStr(prof.role) === "organizer" ? "VERIFIED ORG" : "PRO PLAYER";
-
         const clanLabel = formatClanDisplay(prof.clan_name, 2);
 
         body.innerHTML = `
@@ -3512,7 +3816,6 @@
         });
       }
 
-      // LIVE PLAYER / CREATOR DIRECTORY SEARCH INSIDE MESSAGES
       function onDmPlayerSearch(rawVal) {
         const q = String(rawVal || "").trim();
         const box = document.getElementById("dmPlayerSearchResults");
@@ -3537,7 +3840,6 @@
           if (res?.ok && Array.isArray(res.players)) {
             players = res.players;
           } else {
-            // Graceful fallback from loaded feed creators if SQL v8.5 hasn't been run yet
             const seen = new Set();
             [...feedPosts, ...homeReels].forEach((p) => {
               const nm = String(p.author_name || "");
@@ -3562,7 +3864,7 @@
             return `
               <div class="p-2 rounded-xl hover:bg-white/[0.06] flex items-center justify-between gap-2.5">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <img src="${escapeHtml(av)}" alt="" class="w-8 h-8 rounded-full object-cover border border-white/15 flex-shrink-0">
+                  <img loading="lazy" decoding="async" src="${escapeHtml(av)}" alt="" class="w-8 h-8 rounded-full object-cover border border-white/15 flex-shrink-0">
                   <div class="min-w-0">
                     <div class="font-display text-xs font-bold text-white truncate">${escapeHtml(pl.peer_name)}</div>
                     <div class="font-mono text-[9.5px] text-[#38BDF8] truncate">#${escapeHtml(String(pl.peer_uid || "").slice(0, 10))}${formatClanDisplay(pl.clan_name, 1) ? ` • ${escapeHtml(formatClanDisplay(pl.clan_name, 1))}` : ""}</div>
@@ -3582,10 +3884,10 @@
               startDirectChatWithUser(picked);
             });
           });
-        }, 260);
+        }, 240);
       }
 
-     function getSeenStorageKey(kind) {
+      function getSeenStorageKey(kind) {
         const em = normStr(currentUser?.email || "guest");
         return `tx_${kind}_seen_at_${em}`;
       }
@@ -3643,7 +3945,6 @@
         setBadgeCountEl(document.getElementById("drUnreadNotifBadge"), unreadNotifTotal);
       }
 
-      // Immediately disappears the Notification dot on view + persists read state via RPC
       async function markAllNotificationsViewed() {
         try { localStorage.setItem(getSeenStorageKey("notif"), String(Date.now())); } catch (e) {}
         setBadgeCountEl(document.getElementById("hdrUnreadNotifBadge"), 0);
@@ -3654,7 +3955,6 @@
         await safeQuery(() => dbClient.rpc("mark_notifications_read", { p_user_email: email }), null);
       }
 
-      // Immediately disappears the Message dot on view (stays clear until a newer DM arrives)
       function markAllMessagesViewed() {
         try { localStorage.setItem(getSeenStorageKey("dm"), String(Date.now())); } catch (e) {}
         setBadgeCountEl(document.getElementById("hdrUnreadDmBadge"), 0);
@@ -3680,7 +3980,7 @@
         updateSocialUnreadBadges();
       }
 
-    async function openMessagesDrawer() {
+      async function openMessagesDrawer() {
         if (!requireAuthOrOpen()) return;
         markAllMessagesViewed();
         syncDmToggleBtn();
@@ -3696,6 +3996,7 @@
         await fetchDmInboxAndNotifications();
         renderDmInboxList();
       }
+
       function switchDmTab(tab) {
         doHaptic();
         activeDmTab = tab === "requests" ? "requests" : "primary";
@@ -3733,7 +4034,7 @@
           return `
             <button type="button" data-open-conv-id="${escapeHtml(c.id)}"
               class="w-full p-3.5 rounded-2xl glass-inset hover:border-[#8B5CF6]/55 flex items-center gap-3 text-left transition-colors">
-              <img src="${escapeHtml(av)}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/15 flex-shrink-0">
+              <img loading="lazy" decoding="async" src="${escapeHtml(av)}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/15 flex-shrink-0">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-display text-sm font-bold text-white truncate">${escapeHtml(c.peer_name)} <span class="font-mono text-[10px] text-[#38BDF8]">#${escapeHtml(String(c.peer_uid || "").slice(0, 8))}</span></span>
@@ -3888,7 +4189,8 @@
           btn.disabled = false;
         }
       }
-     async function openNotificationsDrawer() {
+
+      async function openNotificationsDrawer() {
         if (!requireAuthOrOpen()) return;
         openModal("notificationsModal");
         const box = document.getElementById("notificationsListBody");
@@ -3923,7 +4225,7 @@
           return `
             <div class="p-4 rounded-2xl glass-inset ${!n.is_read ? "border-[#8B5CF6]/55" : "border-white/[0.08]"} space-y-3">
               <div class="flex items-start gap-3">
-                <img src="${escapeHtml(av)}" alt="" class="w-10 h-10 rounded-full object-cover border border-white/15 flex-shrink-0">
+                <img loading="lazy" decoding="async" src="${escapeHtml(av)}" alt="" class="w-10 h-10 rounded-full object-cover border border-white/15 flex-shrink-0">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center justify-between gap-2">
                     <div class="font-display text-xs sm:text-sm font-bold text-white truncate">
@@ -4006,8 +4308,27 @@
       }
 
       // ============================================================================
-      // 7. ANY-SIZE 720p–1080p HD UPLOAD COMPRESSOR + 3x RETRY + ENGAGEMENT
+      // 7. APP-SAFE UNIVERSAL FORMAT XHR UPLOADER (FIXES ANDROID "Failed to fetch"!)
       // ============================================================================
+      const MEDIA_MIME_MAP = {
+        mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime",
+        webm: "video/webm", mkv: "video/x-matroska", "3gp": "video/3gpp",
+        avi: "video/x-msvideo", ts: "video/mp2t", mpeg: "video/mpeg",
+        jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+        webp: "image/webp", gif: "image/gif", avif: "image/avif"
+      };
+
+      function resolveSafeMediaMime(file, fallback = "video/mp4") {
+        if (file?.type && file.type.includes("/")) return file.type;
+        const ext = String(file?.name || "").toLowerCase().split(".").pop() || "";
+        return MEDIA_MIME_MAP[ext] || fallback;
+      }
+
+      function isImageFileSafe(file) {
+        const mime = resolveSafeMediaMime(file, "");
+        return mime.startsWith("image/");
+      }
+
       function setUploadProgress(pct, label) {
         const box = document.getElementById("upUploadProgress");
         const bar = document.getElementById("upProgressBar");
@@ -4023,7 +4344,7 @@
       function compressVideoToHD(file, onProgress) {
         return new Promise((resolve, reject) => {
           if (typeof MediaRecorder === "undefined") {
-            reject(new Error("Browser cannot compress videos >45MB. Use a Shorts/MP4 URL or trim the clip."));
+            reject(new Error("Device cannot compress videos >45MB. Trim the clip or paste a HD Video URL."));
             return;
           }
           const mimeCandidates = [
@@ -4098,15 +4419,71 @@
         });
       }
 
+      // Bypasses Android Capacitor WebView fetch() stream bug via ArrayBuffer Blob + XHR Upload
       async function uploadFileWithRetry(path, file, onProgress) {
+        const fallbackMime = isImageFileSafe(file) ? "image/jpeg" : "video/mp4";
+        let preparedBlob = file;
+        let mime = resolveSafeMediaMime(file, fallbackMime);
+
+        if (window.TournyxNative?.prepareUploadBlob) {
+          const p = await window.TournyxNative.prepareUploadBlob(file, fallbackMime);
+          preparedBlob = p.blob;
+          mime = p.mime || mime;
+        } else if (file instanceof Blob) {
+          try {
+            const buf = await file.arrayBuffer();
+            preparedBlob = new Blob([buf], { type: mime });
+          } catch (e) {}
+        }
+
+        const storageUrl = `${CONFIG.DB_ENDPOINT}/storage/v1/object/${CONFIG.STORAGE_BUCKET}/${path}`;
+        let authToken = CONFIG.DB_PUBLIC_KEY;
+        try {
+          const { data: sData } = await dbClient.auth.getSession();
+          if (sData?.session?.access_token) authToken = sData.session.access_token;
+        } catch (e) {}
+
+        const headers = {
+          apikey: CONFIG.DB_PUBLIC_KEY,
+          Authorization: `Bearer ${authToken}`,
+          "Content-Type": mime,
+          "x-upsert": "true",
+          "cache-control": "31536000"
+        };
+
         let lastErr = null;
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
-            onProgress?.(attempt === 1 ? 54 : 62, attempt === 1 ? "Uploading HD stream to Cloud..." : `Retrying upload (${attempt}/3)...`);
-            const up = await dbClient.storage.from(CONFIG.STORAGE_BUCKET).upload(path, file, {
-              upsert: true, cacheControl: "31536000", contentType: file.type || "video/mp4"
-            });
-            if (up.error) throw up.error;
+            const label = attempt === 1 ? "Uploading HD stream to Cloud..." : `Retrying upload (${attempt}/3)...`;
+            onProgress?.(50, label);
+
+            if (window.TournyxNative?.uploadFileSafe) {
+              await window.TournyxNative.uploadFileSafe(storageUrl, preparedBlob, headers, (pct) => {
+                onProgress?.(50 + pct * 0.36, `${label} (${pct}%)`);
+              });
+            } else {
+              await new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open("POST", storageUrl, true);
+                Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+                if (xhr.upload) {
+                  xhr.upload.onprogress = (ev) => {
+                    if (ev.lengthComputable) {
+                      const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+                      onProgress?.(50 + pct * 0.36, `${label} (${pct}%)`);
+                    }
+                  };
+                }
+                xhr.onload = () => (xhr.status >= 200 && xhr.status < 300)
+                  ? resolve(true)
+                  : reject(new Error(`Storage upload failed (${xhr.status})`));
+                xhr.onerror = () => reject(new Error("Network interrupted during upload."));
+                xhr.ontimeout = () => reject(new Error("Upload timed out."));
+                xhr.timeout = 180000;
+                xhr.send(preparedBlob);
+              });
+            }
+
             const pub = dbClient.storage.from(CONFIG.STORAGE_BUCKET).getPublicUrl(path).data?.publicUrl || "";
             if (!pub) throw new Error("Upload succeeded but public URL was unavailable.");
             return pub;
@@ -4125,7 +4502,7 @@
         document.getElementById("upLinkedMatchWrap")?.classList.toggle("hidden", !host);
         document.getElementById("upRoleHint").textContent = host
           ? "Verified Organizer: Upload HD VODs, Go Live & link active skill tournaments"
-          : "Any file size supported — auto-compresses large clips to crisp 720p–1080p HD";
+          : "Supports MP4, MOV, MKV, WebM & 3GP — auto-optimizes to crisp 720p–1080p HD";
 
         if (host) {
           const sel = document.getElementById("upLinkedMatchId");
@@ -4140,8 +4517,8 @@
         document.getElementById("upMediaUrl").value = "";
         document.getElementById("upMediaFile").value = "";
         document.getElementById("upThumbFile").value = "";
-        document.getElementById("upMediaFileLabel").textContent = "Tap to pick Video (Any Size) or Image (≤ 8MB)";
-        document.getElementById("upCompressNote").textContent = "Auto-compresses large files to 720p–1080p HD + 3× Retry";
+        document.getElementById("upMediaFileLabel").textContent = "Tap to pick Video (MP4/MOV/MKV/WebM) or Image";
+        document.getElementById("upCompressNote").textContent = "Android & Desktop Safe XHR Upload + 3× Auto-Retry";
         document.getElementById("upThumbLabel").textContent = "Optional: Cover Thumbnail (auto-uses real video frame)";
         document.getElementById("upUploadProgress").classList.add("hidden");
         selectUploadType(defaultType);
@@ -4177,8 +4554,8 @@
       function onUploadFileSelected(inp) {
         const f = inp.files?.[0];
         if (!f) return;
-        const isImg = f.type.startsWith("image/");
-        if (isImg && f.size > 8 * 1024 * 1024) { inp.value = ""; showToast("Image must be under 8MB.", true); return; }
+        const isImg = isImageFileSafe(f);
+        if (isImg && f.size > 10 * 1024 * 1024) { inp.value = ""; showToast("Image must be under 10MB.", true); return; }
         const mb = (f.size / (1024 * 1024)).toFixed(1);
         document.getElementById("upMediaFileLabel").textContent = `Selected: ${f.name} (${mb} MB)`;
         document.getElementById("upCompressNote").textContent = (!isImg && f.size > CONFIG.DIRECT_UPLOAD_LIMIT_BYTES)
@@ -4189,7 +4566,7 @@
       function onUploadThumbSelected(inp) {
         const f = inp.files?.[0];
         if (!f) return;
-        if (f.size > 5 * 1024 * 1024) { inp.value = ""; showToast("Thumbnail must be under 5MB.", true); return; }
+        if (f.size > 6 * 1024 * 1024) { inp.value = ""; showToast("Thumbnail must be under 6MB.", true); return; }
         document.getElementById("upThumbLabel").textContent = `Cover: ${f.name}`;
       }
 
@@ -4216,24 +4593,26 @@
 
         try {
           if (uploadSourceMode === "file" && mediaFile) {
-            if (mediaFile.type.startsWith("video/") && mediaFile.size > CONFIG.DIRECT_UPLOAD_LIMIT_BYTES) {
+            const isImg = isImageFileSafe(mediaFile);
+            if (!isImg && mediaFile.size > CONFIG.DIRECT_UPLOAD_LIMIT_BYTES) {
               setUploadProgress(6, "Compressing large clip to 720p–1080p HD...");
-              mediaFile = await compressVideoToHD(mediaFile, (p, resLbl) => setUploadProgress(6 + p * 0.44, `Compressing ${resLbl}...`));
+              mediaFile = await compressVideoToHD(mediaFile, (p, resLbl) => setUploadProgress(6 + p * 0.42, `Compressing ${resLbl}...`));
             }
-            const ext = (mediaFile.name.split(".").pop() || "mp4").replace(/[^a-z0-9]/gi, "").slice(0, 5);
+            const rawExt = (mediaFile.name.split(".").pop() || (isImg ? "jpg" : "mp4")).replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 5);
+            const ext = MEDIA_MIME_MAP[rawExt] ? rawExt : (isImg ? "jpg" : "mp4");
             const folder = postType === "reel" ? "reels" : "posts";
             const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
             mediaUrl = await uploadFileWithRetry(path, mediaFile, (p, lbl) => setUploadProgress(p, lbl));
           }
 
           if (thumbFile) {
-            setUploadProgress(78, "Uploading cover thumbnail...");
-            const ext = (thumbFile.name.split(".").pop() || "jpg").replace(/[^a-z0-9]/gi, "").slice(0, 5);
+            setUploadProgress(88, "Uploading cover thumbnail...");
+            const ext = (thumbFile.name.split(".").pop() || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 5);
             const tPath = `thumbs/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
             thumbUrl = await uploadFileWithRetry(tPath, thumbFile, () => {});
           }
 
-          setUploadProgress(92, "Publishing to Arena Feed...");
+          setUploadProgress(94, "Publishing to Arena Feed...");
           const { data: res, error: err } = await dbClient.rpc("publish_social_post", {
             p_user_email: normStr(currentUser.email),
             p_post_type: postType,
@@ -4312,12 +4691,20 @@
         finally { inFlight.delete(`fl_${postId}`); }
       }
 
+      // Clickable Universal HTTPS Link Share (Zero Raw tournyx:// or intent://)
       function sharePostClean(postId) {
         const p = feedPosts.find((x) => x.id === postId) || homeReels.find((x) => x.id === postId);
         if (!p) return;
-        const url = p.post_type === "reel" ? `${CONFIG.SITE_ORIGIN}/reels?id=${encodeURIComponent(p.id)}` : `${CONFIG.SITE_ORIGIN}/?post=${encodeURIComponent(p.id)}`;
-        if (navigator.share) navigator.share({ title: p.title, text: `🔥 Watch "${p.title}" on Tournyx Esports!`, url }).catch(() => {});
-        else copyToClipboard(url, "Share Link");
+        const url = p.post_type === "reel"
+          ? `${CONFIG.SITE_ORIGIN}/reels?id=${encodeURIComponent(p.id)}`
+          : `${CONFIG.SITE_ORIGIN}/?post=${encodeURIComponent(p.id)}`;
+        const text = `🔥 Watch "${p.title}" on Tournyx Esports!`;
+        if (window.TournyxNative?.shareUniversal) {
+          window.TournyxNative.shareUniversal({ title: p.title, text, url });
+          return;
+        }
+        if (navigator.share) navigator.share({ title: p.title, text, url }).catch(() => copyToClipboard(`${text}\n\n👉 ${url}`, "Clickable Share Link"));
+        else copyToClipboard(`${text}\n\n👉 ${url}`, "Clickable Share Link");
       }
 
       async function openCommentsDrawer(postId) {
@@ -4343,7 +4730,7 @@
         const av = safeExternalUrl(c.user_avatar) || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(c.username || "P")}`;
         return `
           <div class="p-3 rounded-2xl glass-inset flex items-start gap-2.5">
-            <img src="${escapeHtml(av)}" alt="" class="w-8 h-8 rounded-full object-cover border border-white/15 flex-shrink-0">
+            <img loading="lazy" decoding="async" src="${escapeHtml(av)}" alt="" class="w-8 h-8 rounded-full object-cover border border-white/15 flex-shrink-0">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2"><span class="font-display text-xs font-bold text-white truncate">${escapeHtml(c.username)}</span><span class="font-mono text-[10px] text-[#64748B]">${formatRelativeTime(c.created_at)}</span></div>
               <p class="font-body text-xs sm:text-sm text-[#CBD5E1] mt-0.5 break-words">${escapeHtml(c.body)}</p>
@@ -4449,10 +4836,9 @@
       }
 
       // ============================================================================
-      // 8. AURORA EDGE WEB BOTTOM NAV SCROLL CONTROLLER & PAGE-SWITCH HOOK
+      // 8. AURORA EDGE WEB BOTTOM NAV SCROLL CONTROLLER & HARDWARE BACK HOOK
       // ============================================================================
       function initAuroraWebNavAndSwitchLoader() {
-        // Trigger subtle line + corner circle loader on internal web page transitions
         document.addEventListener("click", (e) => {
           const a = e.target.closest("a[href]");
           if (!a || e.defaultPrevented || a.target === "_blank") return;
@@ -4482,8 +4868,20 @@
         }, { passive: true });
       }
 
+      window.__txHandlePageBack = function() {
+        if (document.getElementById("commandDrawer")?.classList.contains("active")) {
+          toggleCommandDrawer(false);
+          return true;
+        }
+        if (modalStack.length > 0) {
+          closeModal(modalStack[modalStack.length - 1]);
+          return true;
+        }
+        return false;
+      };
+
       // ============================================================================
-      // 9. DELEGATED INTERACTIONS, REALTIME LISTENERS & MASTER SKELETON-FIRST BOOT
+      // 9. DELEGATED INTERACTIONS, REELS DIRECT FALLBACK & MASTER SKELETON-FIRST BOOT
       // ============================================================================
       function bindDelegatedFeedClicks() {
         document.addEventListener("click", (e) => {
@@ -4498,7 +4896,6 @@
             }
             return;
           }
-          const replayBtn = e.target.closest("[data-replay-reel]");
           const replaySReel = e.target.closest("[data-replay-sreel]");
           if (replaySReel) {
             e.stopPropagation();
@@ -4525,6 +4922,8 @@
             }
             return;
           }
+
+          const replayBtn = e.target.closest("[data-replay-reel]");
           if (replayBtn) {
             e.stopPropagation();
             const postId = replayBtn.dataset.replayReel;
@@ -4546,14 +4945,34 @@
         });
       }
 
+      // FIXED: Direct social_posts fallback ensures Home Reels ALWAYS show reliably on Desktop & Mobile!
       async function fetchHomeReels() {
         const viewer = isLoggedIn() ? normStr(currentUser.email) : null;
+        let resolvedReels = [];
         try {
           const res = await safeQuery(() => dbClient.rpc("get_social_feed", {
-            p_viewer_email: viewer, p_filter: "REELS", p_game: "ALL", p_search: "", p_limit: 10, p_offset: 0, p_focus_id: null
+            p_viewer_email: viewer, p_filter: "REELS", p_game: "ALL", p_search: "", p_limit: 12, p_offset: 0, p_focus_id: null
           }), null);
-          homeReels = res.data?.ok && Array.isArray(res.data.posts) ? res.data.posts : [];
-        } finally { renderHomeReelsSlider(homeReels); }
+          if (res.data?.ok && Array.isArray(res.data.posts) && res.data.posts.length > 0) {
+            resolvedReels = res.data.posts;
+          } else {
+            const direct = await safeQuery(() => dbClient
+              .from("social_posts")
+              .select("*")
+              .eq("post_type", "reel")
+              .order("created_at", { ascending: false })
+              .limit(12), []);
+            if (Array.isArray(direct.data) && direct.data.length > 0) {
+              resolvedReels = direct.data.filter((r) => r && r.media_url && r.is_hidden !== true);
+            }
+          }
+          if (!resolvedReels.length && feedPosts.length) {
+            resolvedReels = feedPosts.filter((p) => p.post_type === "reel" || p.post_type === "video").slice(0, 10);
+          }
+          homeReels = resolvedReels;
+        } finally {
+          renderHomeReelsSlider(homeReels);
+        }
       }
 
       function hydrateUserChrome() {
@@ -4611,7 +5030,11 @@
           feedAds = activeAds.filter((a) => a.placement === "FEED_CARD");
           if (snapRes.data?.ok) playerSnapshot = snapRes.data;
 
-          const liveUserRow = Array.isArray(userRowRes.data) && userRowRes.data[0] ? userRowRes.data[0] : null;
+          const liveUserRow = Array.isArray(userRowRes.data) && userRowRes.data[0] ? { ...userRowRes.data[0] } : null;
+          if (liveUserRow) {
+            delete liveUserRow.password;
+            delete liveUserRow.password_hash;
+          }
           if (liveUserRow && currentUser) {
             currentUser = { ...currentUser, ...liveUserRow };
             try { localStorage.setItem("tournyx_user", JSON.stringify(currentUser)); } catch (e) {}
@@ -4643,7 +5066,8 @@
           hydrateUserChrome();
         }
 
-        await Promise.all([fetchHomeReels(), fetchSocialFeed(true), fetchDmInboxAndNotifications()]);
+        await Promise.all([fetchSocialFeed(true), fetchDmInboxAndNotifications()]);
+        await fetchHomeReels();
 
         const focusPostId = new URLSearchParams(window.location.search).get("post") || new URLSearchParams(window.location.search).get("watch");
         if (focusPostId && feedPosts.some((p) => p.id === focusPostId)) openPostInYouTubePlayer(focusPostId);
@@ -4653,7 +5077,7 @@
         if (!isDbReady || !dbClient) return;
         if (!realtimeSocialChannel) {
           realtimeSocialChannel = dbClient
-            .channel("tournyx-home-social-v85")
+            .channel("tournyx-home-social-v113")
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "social_posts" }, () => {
               fetchHomeReels();
               if (feedOffset <= CONFIG.FEED_PAGE_SIZE && !feedSearch) fetchSocialFeed(true);
@@ -4663,7 +5087,7 @@
         if (isLoggedIn() && !realtimeDmChannel) {
           const me = normStr(currentUser.email);
           realtimeDmChannel = dbClient
-            .channel("tournyx-user-dm-notifs-v85")
+            .channel("tournyx-user-dm-notifs-v113")
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications" }, (payload) => {
               const row = payload?.new;
               if (!row || normStr(row.recipient_email) !== me) return;
@@ -4700,6 +5124,10 @@
       window.addEventListener("pagehide", () => {
         stopAllSuggestedReelPreviews();
         clearInterval(heroAutoTimer);
+        clearInterval(pingIntervalId);
+        clearTimeout(feedSearchTimer);
+        clearTimeout(dmSearchTimer);
+        clearTimeout(pageSwitchTimer);
         if (heroObserver) { try { heroObserver.disconnect(); } catch (e) {} }
         if (activeFeedObserver) { try { activeFeedObserver.disconnect(); } catch (e) {} }
         if (realtimeSocialChannel && dbClient) dbClient.removeChannel(realtimeSocialChannel);
@@ -4708,6 +5136,7 @@
 
       Object.assign(window, {
         doHaptic, openModal, closeModal, hideToast, cyclePerfTier, openQuickActionSheet,
+        openVideoQualityModal, setPreferredVideoQuality,
         toggleDesktopSidebar, toggleCommandDrawer, requireAuthOrOpen, handleHeaderProfileTap, logoutUser,
         claimDailyStreakAction, openDailySpinModal, executeDailySpin,
         filterOpenStrip, setSocialFeedFilter, onFeedSearchChange, applyTrendingTag, loadMoreSocialPosts,
@@ -4718,10 +5147,12 @@
         openCreatorProfileByPost, openMessagesDrawer, onDmPlayerSearch, switchDmTab, exitActiveDmThread, respondActiveChatRequest, sendActiveDmMessage,
         toggleMyDmPreference, openNotificationsDrawer, markAllNotificationsRead
       });
-      // Skeleton-First Instant Boot (Zero Blocking Overlay)
+
+      // Skeleton-First Instant Boot
       window.addEventListener("DOMContentLoaded", async () => {
         initDatabase();
         applyPerfTier(detectHardwarePerfTier(), false);
+        syncVideoQualityUi();
         if (localStorage.getItem("tournyx_sidebar_collapsed") === "true") {
           document.body.classList.add("sidebar-collapsed");
           const btn = document.getElementById("sidebarToggleBtn");
@@ -4732,7 +5163,7 @@
         initAuroraWebNavAndSwitchLoader();
         bindDelegatedFeedClicks();
         measureLivePing();
-        setInterval(measureLivePing, 30000);
+        pingIntervalId = setInterval(measureLivePing, 30000);
         pushViewHistory("root");
 
         if (!navigator.onLine) document.getElementById("offlineBanner")?.classList.remove("hidden");
