@@ -19,12 +19,16 @@ on:
         description: "Build iOS Liquid Glass (unsigned .ipa)"
         type: boolean
         default: true
+      publish_release:
+        description: "Also publish built binaries to GitHub Releases"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   # ==========================================================
@@ -63,13 +67,16 @@ jobs:
         run: |
           npm install
           npm run prep:www
+          if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
+            cp tournyx-voice.js www/tournyx-voice.js
+          fi
           test -f www/vendor/tournyx.min.css
           test -f www/vendor/tournyx-theme.css
           test -f www/vendor/native-app-shell.css
           test -f www/native-bridge.js
           test -f www/app-shell.html
 
-      - name: Initialize, Patch & Inject Official Tournyx Android Icons
+      - name: Initialize, Patch, Sync Version & Inject Official Tournyx Icons
         run: |
           rm -rf android
           npx cap add android
@@ -77,6 +84,24 @@ jobs:
           node scripts/build-icons.mjs android
           test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
           test -f android/app/src/main/res/values/ic_launcher_background.xml
+
+          # Sync versionName & versionCode cleanly from app-version.json
+          node - << 'NODE_EOF'
+          const fs = require("fs");
+          if (fs.existsSync("app-version.json") && fs.existsSync("android/app/build.gradle")) {
+            const ver = JSON.parse(fs.readFileSync("app-version.json", "utf8"));
+            let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
+            if (ver.build_code) {
+              gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${Number(ver.build_code)}`);
+            }
+            if (ver.latest_version) {
+              gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${String(ver.latest_version)}"`);
+            }
+            fs.writeFileSync("android/app/build.gradle", gradle, "utf8");
+            console.log(`Synced Android Gradle version -> ${ver.latest_version} (${ver.build_code})`);
+          }
+          NODE_EOF
+
           npx cap sync android
 
       - name: Build Installable Android APK
@@ -120,7 +145,7 @@ jobs:
           done
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Collect Android Output Files
+      - name: Collect Android Output Files & SHA-256 Sums
         run: |
           mkdir -p release-out
           cp android/app/build/outputs/apk/debug/app-debug.apk release-out/Tournyx-Esports-Android.apk
@@ -130,6 +155,7 @@ jobs:
           if [ -f "android/app/build/outputs/bundle/release/app-release.aab" ]; then
             cp android/app/build/outputs/bundle/release/app-release.aab release-out/Tournyx-Esports-PlayStore.aab
           fi
+          (cd release-out && sha256sum * > Tournyx-Android-SHA256.txt)
 
       - name: Upload Android APK / AAB Artifact
         uses: actions/upload-artifact@v4
@@ -170,18 +196,31 @@ jobs:
       - name: Generate Official Tournyx Desktop Icons & Build Installer
         shell: pwsh
         run: |
+          if ((Test-Path "tournyx-voice.js") -and !(Test-Path "www/tournyx-voice.js")) {
+            Copy-Item "tournyx-voice.js" "www/tournyx-voice.js"
+          }
           node scripts/build-icons.mjs source
           if (!(Test-Path "assets/icon-only.png")) { throw "Missing assets/icon-only.png" }
           npx tauri icon assets/icon-only.png
           npx tauri build
 
+          New-Item -ItemType Directory -Force -Path win-out | Out-Null
+          Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName "win-out/Tournyx-Esports-Windows-Setup.exe"
+          }
+          Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName "win-out/Tournyx-Esports-Windows.msi"
+          }
+          Get-ChildItem -Path "win-out" -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            "$h  $($_.Name)" | Out-File -FilePath "win-out/Tournyx-Windows-SHA256.txt" -Append -Encoding utf8
+          }
+
       - name: Upload Windows Installers
         uses: actions/upload-artifact@v4
         with:
           name: Tournyx-Windows-Installers
-          path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
+          path: win-out/*
           retention-days: 30
 
   # ==========================================================
@@ -212,6 +251,9 @@ jobs:
         run: |
           npm install
           npm run prep:www
+          if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
+            cp tournyx-voice.js www/tournyx-voice.js
+          fi
 
       - name: Generate Official Tournyx Mac Icons & Build DMG
         run: |
@@ -219,12 +261,18 @@ jobs:
           test -f assets/icon-only.png
           npx tauri icon assets/icon-only.png
           npx tauri build
+          mkdir -p mac-out
+          DMG_FILE=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1)
+          if [ -n "$DMG_FILE" ]; then
+            cp "$DMG_FILE" mac-out/Tournyx-Esports-macOS.dmg
+            (cd mac-out && shasum -a 256 Tournyx-Esports-macOS.dmg > Tournyx-macOS-SHA256.txt)
+          fi
 
       - name: Upload macOS DMG
         uses: actions/upload-artifact@v4
         with:
           name: Tournyx-macOS-DMG
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          path: mac-out/*
           retention-days: 30
 
   # ==========================================================
@@ -249,6 +297,9 @@ jobs:
         run: |
           npm install
           npm run prep:www
+          if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
+            cp tournyx-voice.js www/tournyx-voice.js
+          fi
           test -f www/vendor/tournyx.min.css
           test -f www/vendor/tournyx-theme.css
           test -f www/vendor/native-app-shell.css
@@ -292,11 +343,57 @@ jobs:
           mkdir -p ios-out/Payload
           cp -R ios/build/Build/Products/Release-iphoneos/App.app ios-out/Payload/
           cd ios-out
-          zip -r Tournyx-Esports-iOS-Unsigned.ipa Payload
+          zip -r Tournyx-Esports-iOS.ipa Payload
+          shasum -a 256 Tournyx-Esports-iOS.ipa > Tournyx-iOS-SHA256.txt
 
       - name: Upload iOS Unsigned IPA
         uses: actions/upload-artifact@v4
         with:
           name: Tournyx-iOS-Unsigned-IPA
-          path: ios-out/Tournyx-Esports-iOS-Unsigned.ipa
+          path: |
+            ios-out/Tournyx-Esports-iOS.ipa
+            ios-out/Tournyx-iOS-SHA256.txt
           retention-days: 30
+
+  # ==========================================================
+  # 5. AUTOMATIC GITHUB RELEASE (RUNS ON v* TAGS OR TOGGLE)
+  # ==========================================================
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-windows, build-macos, build-ios]
+    if: ${{ always() && (github.event_name == 'push' || inputs.publish_release) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout app-version.json
+        uses: actions/checkout@v4
+
+      - name: Download Built Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-release-files
+          merge-multiple: true
+
+      - name: Resolve Release Tag & Publish
+        id: relmeta
+        run: |
+          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "11.3.0")')
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v${VER}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Create or Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.relmeta.outputs.tag }}
+          name: "Tournyx Esports v${{ steps.relmeta.outputs.ver }}"
+          body: |
+            Automated multi-platform build of **Tournyx Esports v${{ steps.relmeta.outputs.ver }}**.
+            - Android APK / Signed APK / Play Store AAB
+            - Windows Setup `.exe` & `.msi`
+            - macOS `.dmg` & iOS `.ipa`
+            - SHA-256 checksums included for every platform.
+          files: all-release-files/*
