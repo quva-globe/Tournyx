@@ -9,6 +9,7 @@ const VENDOR_DIR = path.join(OUT_DIR, "vendor");
 const EXCLUDE_DIRS = new Set([
   ".git",
   ".github",
+  ".well-known",
   "node_modules",
   "www",
   "android",
@@ -18,9 +19,13 @@ const EXCLUDE_DIRS = new Set([
   "styles",
   "assets",
   "supabase",
+  "native-overrides",
   "dist",
   "build",
   "release-out",
+  "release-artifacts",
+  "win-out",
+  "mac-out",
   "ios-out",
   "lib",
   "test"
@@ -32,10 +37,14 @@ const EXCLUDE_FILES = new Set([
   "capacitor.config.json",
   "capacitor.config.ts",
   "tailwind.config.cjs",
+  "tailwind.config.js",
   "pubspec.yaml",
+  "_headers",
+  "_redirects",
   ".gitignore",
   ".env",
   ".env.example",
+  ".env.r2.example",
   ".env.local",
   ".env.production",
   "README.md",
@@ -47,6 +56,20 @@ const ALLOWED_EXTS = new Set([
   ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico",
   ".mp4", ".webm", ".mp3", ".wav", ".woff", ".woff2", ".ttf", ".webmanifest"
 ]);
+
+function readAppVersionMeta() {
+  const verPath = path.join(ROOT, "app-version.json");
+  if (fs.existsSync(verPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(verPath, "utf8"));
+      return {
+        version: String(parsed.latest_version || "11.3.0"),
+        buildCode: Number(parsed.build_code || 1130)
+      };
+    } catch (e) {}
+  }
+  return { version: "11.3.0", buildCode: 1130 };
+}
 
 function ensureFramelessCutoutReady() {
   const iconScript = path.join(ROOT, "scripts", "build-icons.mjs");
@@ -94,14 +117,16 @@ function bundleLocalVendors() {
   const twOut = path.join(VENDOR_DIR, "tournyx.min.css");
   if (fs.existsSync(twInput)) {
     const twPkgPath = path.join(ROOT, "node_modules", "tailwindcss", "package.json");
-    const twPkg = JSON.parse(fs.readFileSync(twPkgPath, "utf8"));
-    const binRel = typeof twPkg.bin === "string" ? twPkg.bin : (twPkg.bin?.tailwindcss || "lib/cli.js");
-    const twCli = path.join(ROOT, "node_modules", "tailwindcss", binRel);
-    execFileSync(process.execPath, [twCli, "-i", twInput, "-o", twOut, "--minify"], {
-      cwd: ROOT,
-      stdio: "inherit"
-    });
-    flags.tailwind = fs.existsSync(twOut);
+    if (fs.existsSync(twPkgPath)) {
+      const twPkg = JSON.parse(fs.readFileSync(twPkgPath, "utf8"));
+      const binRel = typeof twPkg.bin === "string" ? twPkg.bin : (twPkg.bin?.tailwindcss || "lib/cli.js");
+      const twCli = path.join(ROOT, "node_modules", "tailwindcss", binRel);
+      execFileSync(process.execPath, [twCli, "-i", twInput, "-o", twOut, "--minify"], {
+        cwd: ROOT,
+        stdio: "inherit"
+      });
+      flags.tailwind = fs.existsSync(twOut);
+    }
   }
 
   // 2. Bundle Supabase UMD locally
@@ -129,23 +154,24 @@ function bundleLocalVendors() {
     flags.fa = true;
   }
 
-  // 5. Copy Shared Theme CSS, Dedicated Native App Shell CSS & Video Player CSS
-  const themeCssSrc = path.join(ROOT, "styles", "tournyx-theme.css");
-  if (fs.existsSync(themeCssSrc)) {
-    fs.copyFileSync(themeCssSrc, path.join(VENDOR_DIR, "tournyx-theme.css"));
-    flags.themeCss = true;
-  }
+  // 5. Copy Shared Theme CSS, Native App Shell CSS & Video Player CSS
+  //    (Mirrored to both www/vendor/ AND www/styles/ so zero path can ever 404!)
+  const stylesOutDir = path.join(OUT_DIR, "styles");
+  fs.mkdirSync(stylesOutDir, { recursive: true });
 
-  const shellCssSrc = path.join(ROOT, "styles", "native-app-shell.css");
-  if (fs.existsSync(shellCssSrc)) {
-    fs.copyFileSync(shellCssSrc, path.join(VENDOR_DIR, "native-app-shell.css"));
-    flags.appShellCss = true;
-  }
+  const cssPairs = [
+    { file: "tournyx-theme.css", flag: "themeCss" },
+    { file: "native-app-shell.css", flag: "appShellCss" },
+    { file: "video-player.css", flag: "videoCss" }
+  ];
 
-  const videoCssSrc = path.join(ROOT, "styles", "video-player.css");
-  if (fs.existsSync(videoCssSrc)) {
-    fs.copyFileSync(videoCssSrc, path.join(VENDOR_DIR, "video-player.css"));
-    flags.videoCss = true;
+  for (const item of cssPairs) {
+    const src = path.join(ROOT, "styles", item.file);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(VENDOR_DIR, item.file));
+      fs.copyFileSync(src, path.join(stylesOutDir, item.file));
+      flags[item.flag] = true;
+    }
   }
 
   return flags;
@@ -165,7 +191,7 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/<script[^>]*id=["']tailwind-config["'][^>]*>[\s\S]*?<\/script>\s*/gi, "");
   }
 
-  // 3. Rewrite CDN libraries to local zero-latency vendor copies
+  // 3. Rewrite CDN libraries & styles/ paths to local zero-latency vendor copies
   if (flags.supabase) {
     out = out.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2/gi, "vendor/supabase.min.js");
   }
@@ -175,8 +201,20 @@ function patchHtmlForNative(html, flags, fileName) {
   if (flags.fa) {
     out = out.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/[^"']+\/css\/all\.min\.css/gi, "vendor/fa/css/all.min.css");
   }
+  if (flags.themeCss) {
+    out = out.replace(/href=["']\/?styles\/tournyx-theme\.css["']/gi, 'href="vendor/tournyx-theme.css"');
+  }
+  if (flags.appShellCss) {
+    out = out.replace(/href=["']\/?styles\/native-app-shell\.css["']/gi, 'href="vendor/native-app-shell.css"');
+  }
+  if (flags.videoCss) {
+    out = out.replace(/href=["']\/?styles\/video-player\.css["']/gi, 'href="vendor/video-player.css"');
+  }
 
-  // 4. Inject anti-white-flash dark lock + theme + app-shell CSS + bridge + high-cache shield
+  // 4. Rewrite extensionless /reels anchor links for offline/local www/ safety (preserves canonical/og URLs)
+  out = out.replace(/(<a\b[^>]*\bhref=["'])\/reels(\?[^"']*)?(["'])/gi, "$1reels.html$2$3");
+
+  // 5. Inject anti-white-flash dark lock + missing shared CSS/JS modules cleanly (no duplicates!)
   const isShell = lowerName === "app-shell.html";
   const injections = [
     `<style id="tx-native-boot-lock">html,body{background-color:${isShell ? "#000000" : "#050508"}!important;color:#F8FAFC;}</style>`
@@ -189,10 +227,10 @@ function patchHtmlForNative(html, flags, fileName) {
     injections.push('<link rel="stylesheet" href="vendor/native-app-shell.css">');
   }
   if (!isShell && !out.includes("native-bridge.js")) {
-    injections.push('<script src="native-bridge.js"></script>');
+    injections.push('<script src="native-bridge.js" defer></script>');
   }
   if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-cache-shield.js")) && !out.includes("tournyx-cache-shield.js")) {
-    injections.push('<script src="js/tournyx-cache-shield.js"></script>');
+    injections.push('<script src="js/tournyx-cache-shield.js" defer></script>');
   }
   if (!isShell && flags.videoCss && !out.includes("video-player.css")) {
     injections.push('<link rel="stylesheet" href="vendor/video-player.css">');
@@ -216,7 +254,7 @@ let assetCount = 0;
 
 function copyTree(srcDir, dstDir, flags) {
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (entry.name.startsWith(".") && entry.name !== ".well-known") continue;
+    if (entry.name.startsWith(".")) continue;
     if (/^PayoutPortel/i.test(entry.name)) continue;
 
     const srcPath = path.join(srcDir, entry.name);
@@ -231,7 +269,7 @@ function copyTree(srcDir, dstDir, flags) {
 
     if (EXCLUDE_FILES.has(entry.name)) continue;
     if (/\.env(\.|$)/i.test(entry.name)) continue;
-    if (/\.(jks|keystore|p12|mobileprovision|pem|key)$/i.test(entry.name)) continue;
+    if (/\.(sql|jks|keystore|p12|mobileprovision|pem|key|apk|aab|exe|msi|dmg|ipa)$/i.test(entry.name)) continue;
 
     const ext = path.extname(entry.name).toLowerCase();
     if (!ALLOWED_EXTS.has(ext)) continue;
@@ -247,12 +285,69 @@ function copyTree(srcDir, dstDir, flags) {
   }
 }
 
+function ensureOfflineFallbackPage() {
+  const offlineDst = path.join(OUT_DIR, "offline.html");
+  if (fs.existsSync(offlineDst)) return;
+  const offlineHtml = `<!DOCTYPE html>
+<html lang="en-IN" style="color-scheme:dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+  <meta name="theme-color" content="#050508">
+  <title>Offline — Tournyx Esports</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;background:#050508;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+    .card{max-width:360px;width:100%;padding:28px 22px;border-radius:24px;background:linear-gradient(155deg,#131628,#090B14);border:1px solid rgba(56,189,248,.35);box-shadow:0 24px 56px rgba(0,0,0,.85)}
+    img{width:64px;height:64px;border-radius:16px;object-fit:cover;margin-bottom:14px;border:1px solid rgba(255,255,255,.2)}
+    h1{margin:0 0 8px;font-size:19px;font-weight:800}
+    p{margin:0 0 20px;font-size:13px;color:#94A3B8;line-height:1.5}
+    button{width:100%;min-height:46px;border:none;border-radius:14px;background:linear-gradient(135deg,#8B5CF6,#38BDF8);color:#fff;font-weight:800;font-size:13px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="logo-full.png" onerror="this.style.display='none'" alt="Tournyx">
+    <h1>Connection Interrupted</h1>
+    <p>Reconnect to mobile data or Wi-Fi to enter the Tournyx Esports live arena.</p>
+    <button onclick="location.reload()">Reconnect Now</button>
+  </div>
+</body>
+</html>`;
+  fs.writeFileSync(offlineDst, offlineHtml, "utf8");
+}
+
+function verifyCriticalBundleFiles(meta) {
+  const required = [
+    "index.html",
+    "app-shell.html",
+    "login.html",
+    "clans.html",
+    "reels.html",
+    "offline.html",
+    "native-bridge.js",
+    "tournyx-voice.js",
+    "app-version.json"
+  ];
+
+  const missing = required.filter((rel) => !fs.existsSync(path.join(OUT_DIR, rel)));
+  if (missing.length > 0) {
+    console.error("❌ Missing critical v11.3 files in www/ bundle:", missing.join(", "));
+    process.exit(1);
+  }
+
+  console.log(`✅ Verified all ${required.length} core v${meta.version} bundle files in www/.`);
+}
+
+// --- Execute Build Pipeline ---
+const appMeta = readAppVersionMeta();
 ensureFramelessCutoutReady();
 cleanOutDir();
 const flags = bundleLocalVendors();
 copyTree(ROOT, OUT_DIR, flags);
+ensureOfflineFallbackPage();
 
-// Copy edge-safe frameless transparent cutout for pure-black metallic splash
+// Ensure frameless brand assets are present in www/
 const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
 if (fs.existsSync(cleanCutout)) {
   fs.copyFileSync(cleanCutout, path.join(OUT_DIR, "logo-transparent.png"));
@@ -262,7 +357,7 @@ if (fs.existsSync(rootLogoFull)) {
   fs.copyFileSync(rootLogoFull, path.join(OUT_DIR, "logo-full.png"));
 }
 
-// Generate bundled device asset manifest for instant 0ms Cache Storage pre-warming
+// Generate dynamic version-synced asset manifest for instant 0ms Cache Storage pre-warming
 const assetManifestList = [];
 function collectLocalAssets(dir, relBase = "") {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -278,13 +373,19 @@ function collectLocalAssets(dir, relBase = "") {
 collectLocalAssets(OUT_DIR);
 fs.writeFileSync(
   path.join(OUT_DIR, "tx-asset-manifest.json"),
-  JSON.stringify({ version: "11.0.0", builtAt: new Date().toISOString(), assets: assetManifestList.slice(0, 140) }, null, 2),
+  JSON.stringify({
+    version: appMeta.version,
+    buildCode: appMeta.buildCode,
+    builtAt: new Date().toISOString(),
+    assets: assetManifestList.slice(0, 180)
+  }, null, 2),
   "utf8"
 );
 
-if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
-  console.error("❌ Error: index.html was not found in repository root!");
-  process.exit(1);
-}
+verifyCriticalBundleFiles(appMeta);
 
-console.log(`✅ Tournyx v11.0 www/ bundle ready: ${htmlCount} HTML page(s), ${assetCount} asset(s), ${assetManifestList.length} cached assets. Vendors:`, flags);
+console.log(
+  `✅ Tournyx v${appMeta.version} (build ${appMeta.buildCode}) www/ bundle ready: ` +
+  `${htmlCount} HTML page(s), ${assetCount} asset(s), ${assetManifestList.length} cached assets. Vendors:`,
+  flags
+);
