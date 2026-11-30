@@ -1,657 +1,2601 @@
 <!DOCTYPE html>
-<html lang="en">
+<html class="dark" lang="en-IN" data-perf-tier="balanced" style="color-scheme: dark;">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tournyx - App Engine</title>
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050508">
+  <meta name="color-scheme" content="dark only">
 
-    <script>
-        (function() {
-            try {
-                const THEMES = [
-                    {cyan: '#00f2ff', purple: '#bd00ff'},
-                    {cyan: '#00ff7f', purple: '#00b09b'},
-                    {cyan: '#ff9900', purple: '#ff4d4d'}
-                ];
-                let tIndex = parseInt(localStorage.getItem('tournyx_theme_index')) || 0;
-                if(THEMES[tIndex]) {
-                    document.documentElement.style.setProperty('--accent-cyan', THEMES[tIndex].cyan);
-                    document.documentElement.style.setProperty('--accent-purple', THEMES[tIndex].purple);
-                    document.documentElement.style.setProperty('--accent-gradient', `linear-gradient(90deg, ${THEMES[tIndex].purple}, ${THEMES[tIndex].cyan})`);
-                }
-                
-                // VIP Theme Check
-                let user = JSON.parse(localStorage.getItem('tournyx_user'));
-                if (user && String(user.is_premium).toLowerCase() === 'true') {
-                    document.documentElement.classList.add('theme-vip');
-                }
-            } catch(e) { console.log("Theme setting bypassed."); }
-        })();
-    </script>
+  <!-- PRIMARY SEO + GEO -->
+  <title>App Engine &amp; Preferences — Tournyx Esports India</title>
+  <meta name="description" content="Configure Tournyx Esports v11.2 App Engine: 3-tier Adaptive Graphics, 24 Indian languages, 120Hz Game Mode, FLAG_SECURE privacy shield, Clan Voice QoS, cloud settings sync, and DPDP data export.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="author" content="Tournyx Esports Pvt Ltd">
+  <link rel="canonical" href="https://tournyx.in/settings">
 
-    <style>
-        /* --- GLOBAL VARIABLES --- */
-        :root {
-            --primary-bg: #070311;
-            --secondary-bg: #0d061e;
-            --card-bg: rgba(20, 10, 35, 0.7);
-            --card-border: rgba(189, 0, 255, 0.2);
-            --accent-cyan: #00f2ff;
-            --accent-purple: #bd00ff;
-            --accent-orange: #ff9900;
-            --accent-green: #00ff7f;
-            --accent-red: #ff4d4d;
-            --accent-gradient: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan));
-            --text-main: #ffffff;
-            --text-muted: #a0a0b0;
-            --font-head: 'Orbitron', sans-serif;
-            --font-body: 'Rajdhani', sans-serif;
-        }
-        
-        /* --- TRUE GOLDEN VIP THEME --- */
-        html.theme-vip {
-            --accent-cyan: #FFD700;
-            --accent-purple: #FFA500;
-            --accent-gradient: linear-gradient(135deg, #FFE87C, #D4AF37, #FF8C00);
-            --card-border: rgba(212, 175, 55, 0.3);
+  <!-- PWA & FULL-COLOR BRAND ICONS -->
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function() {
+        navigator.serviceWorker.register("/sw.js").catch(function() {});
+      });
+    }
+  </script>
+
+  <!-- PRE-PAINT ENVIRONMENT, VIP THEME, FONT SCALE & 3-TIER ADAPTIVE GRAPHICS DETECTOR -->
+  <script>
+    (function() {
+      try {
+        var qs = window.location.search || "";
+        var inFrame = false;
+        try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+        var isNative = Boolean(
+          window.TournyxNative?.isNative ||
+          window.TournyxAndroidBridge ||
+          window.Capacitor?.isNativePlatform?.() ||
+          window.__TAURI__ ||
+          window.__TAURI_INTERNALS__ ||
+          inFrame ||
+          qs.indexOf("native=1") !== -1 ||
+          qs.indexOf("app=1") !== -1 ||
+          /TournyxApp|Capacitor|Tauri/i.test(navigator.userAgent || "")
+        );
+        window.__TX_IS_DEDICATED_APP = isNative;
+        document.documentElement.dataset.txEnv = isNative ? "app" : "web";
+        if (isNative) document.documentElement.classList.add("is-native-app");
+
+        var rawU = localStorage.getItem("tournyx_user");
+        if (rawU && rawU !== "undefined") {
+          var u = JSON.parse(rawU);
+          if (u && String(u.is_premium).toLowerCase() === "true") {
+            document.documentElement.classList.add("theme-vip-gold");
+          }
         }
 
-        /* --- ULTIMATE SCROLLBAR KILLER --- */
-        * { -ms-overflow-style: none !important; scrollbar-width: none !important; }
-        *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
-        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        var fontScale = localStorage.getItem("tournyx_font_scale") || "standard";
+        document.documentElement.setAttribute("data-font-scale", fontScale);
 
-        body {
-            background-color: var(--primary-bg); color: var(--text-main); font-family: var(--font-body);
-            overflow-x: hidden; padding-bottom: calc(90px + env(safe-area-inset-bottom)); padding-top: calc(65px + env(safe-area-inset-top));
+        if (localStorage.getItem("tournyx_reduced_motion") === "true") {
+          document.documentElement.classList.add("tx-reduced-motion");
         }
 
-        /* --- BACKGROUND --- */
-        #particles-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background: radial-gradient(circle at 50% 50%, #15062e 0%, #070311 100%); }
-
-        /* --- TOURNYX TX COMPOSITE TICKET ICON --- */
-        .tx-ticket-composite { position: relative; display: inline-flex; align-items: center; justify-content: center; }
-        .tx-ticket-composite i { font-size: inherit; transition: inherit; }
-        .tx-ticket-composite .tx-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -46%); font-family: var(--font-head); font-size: 0.38em; font-weight: 900; color: var(--primary-bg) !important; -webkit-text-fill-color: var(--primary-bg) !important; letter-spacing: -0.5px; pointer-events: none; z-index: 2; transition: 0.3s; font-style: normal !important; }
-
-        /* --- HEADER --- */
-        .top-header {
-            position: fixed; top: 0; left: 0; width: 100%; padding: 10px 15px; height: calc(65px + env(safe-area-inset-top));
-            padding-top: calc(10px + env(safe-area-inset-top));
-            background: rgba(7, 3, 17, 0.85); backdrop-filter: blur(15px); border-bottom: 1px solid var(--card-border);
-            display: flex; align-items: center; justify-content: space-between; z-index: 2000; box-shadow: 0 4px 30px rgba(0,0,0,0.5);
+        var savedTier = localStorage.getItem("tournyx_perf_tier");
+        var isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
+        if (!isAuto && (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite")) {
+          document.documentElement.setAttribute("data-perf-tier", savedTier);
+        } else if (
+          localStorage.getItem("tournyx_psm") === "true" ||
+          navigator.connection?.saveData ||
+          (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        ) {
+          document.documentElement.setAttribute("data-perf-tier", "lite");
+        } else {
+          var ram = Number(navigator.deviceMemory) || 4;
+          var cores = Number(navigator.hardwareConcurrency) || 4;
+          var autoTier = (ram <= 2 || cores <= 4) ? "lite" : ((ram >= 6 && cores >= 8) ? "ultra" : "balanced");
+          document.documentElement.setAttribute("data-perf-tier", autoTier);
         }
-        .header-left { display: flex; align-items: center; gap: 15px; }
-        .back-btn { color: white; font-size: 1.3rem; text-decoration: none; padding: 5px; transition: 0.3s; cursor: pointer; }
-        .back-btn:active { color: var(--accent-cyan); transform: scale(0.9); }
-        .app-title { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-transform: uppercase; letter-spacing: 1px; }
+      } catch (e) {}
+    })();
+  </script>
 
-        /* --- SETTINGS LIST --- */
-        .settings-container { padding: 20px 15px 20px; max-width: 600px; margin: 0 auto; animation: fadeIn 0.5s ease; }
-        @keyframes fadeIn { from{opacity:0; transform:translateY(15px);} to{opacity:1; transform:translateY(0);} }
-        
-        .settings-group { margin-bottom: 30px; }
-        .sg-title { font-family: var(--font-head); font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; letter-spacing: 1px; padding-left: 5px; font-weight: bold; text-transform: uppercase; }
-        
-        .settings-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+  <!-- Typography & Icons (1:1 Match With Tournyx v11.2 Theme) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-        .setting-item { display: flex; align-items: center; padding: 18px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); transition: 0.3s; }
-        .setting-item:last-child { border-bottom: none; }
-        .setting-item:hover { background: rgba(255,255,255,0.03); transform: translateX(5px); }
+  <!-- Shared Theme, Device-Wide 24-Language Engine & App Redirect -->
+  <link rel="stylesheet" href="styles/tournyx-theme.css">
+  <script src="js/tournyx-i18n.js" defer></script>
+  <script src="app-redirect.js" defer></script>
 
-        .si-icon { width: 40px; height: 40px; border-radius: 12px; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-right: 15px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
-        .si-content { flex: 1; }
-        .si-title { font-family: var(--font-head); font-size: 1rem; color: white; margin-bottom: 2px; font-weight: bold; }
-        .si-desc { font-size: 0.75rem; color: #888; }
-        .si-action { color: #666; font-size: 0.9rem; transition: 0.3s; }
+  <!-- Core SDKs: Supabase v2 & Tailwind CSS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
 
-        /* Custom Dropdowns */
-        .styled-select { background: #110822; color: var(--accent-cyan); border: 1px solid var(--card-border); padding: 8px 12px; border-radius: 8px; font-family: var(--font-head); font-size: 0.85rem; outline: none; font-weight: bold; box-shadow: inset 0 0 5px rgba(0,0,0,0.5); transition: 0.3s; appearance: none; text-align: center; cursor: pointer;}
-        html.theme-vip .styled-select { color: #FFD700; border-color: rgba(212, 175, 55, 0.5); }
-        .styled-select:focus { border-color: var(--accent-cyan); box-shadow: 0 0 10px rgba(0,242,255,0.3); }
-        html.theme-vip .styled-select:focus { border-color: #FFD700; box-shadow: 0 0 10px rgba(255,215,0,0.3); }
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "obsidian": "#050508",
+            "surface-1": "#0C0E18",
+            "surface-2": "#131628",
+            "violet-tx": "#8B5CF6",
+            "cyan-tx": "#38BDF8",
+            "gold-tx": "#F59E0B",
+            "emerald-tx": "#10B981",
+            "crimson-tx": "#F43F5E"
+          },
+          fontFamily: {
+            "display": ["Plus Jakarta Sans", "Inter", "sans-serif"],
+            "orbitron": ["Orbitron", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"],
+            "body": ["Inter", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
 
-        /* Danger Zone */
-        .ic-danger { color: var(--accent-red); border-color: rgba(255,77,77,0.3); }
-        .text-danger { color: var(--accent-red); }
+  <!-- OneSignal Push SDK -->
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function(OneSignal) {
+      window.OneSignal = OneSignal;
+      try {
+        await OneSignal.init({ appId: "15a8e2b2-240c-4547-929e-797d7170e988", notifyButton: { enable: false } });
+        const u = JSON.parse(localStorage.getItem("tournyx_user") || "null");
+        if (u && u.email) await OneSignal.login(String(u.email).trim().toLowerCase());
+      } catch (e) {}
+    });
+  </script>
 
-        /* --- TOGGLE SWITCH --- */
-        .toggle-switch { position: relative; display: inline-block; width: 48px; height: 26px; }
-        .toggle-switch input { opacity: 0; width: 0; height: 0; }
-        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #110822; transition: .4s; border-radius: 26px; border: 1px solid #444; box-shadow: inset 0 0 5px rgba(0,0,0,0.5); }
-        .toggle-slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #888; transition: .4s; border-radius: 50%; }
-        input:checked + .toggle-slider { background-color: rgba(0, 242, 255, 0.2); border-color: var(--accent-cyan); }
-        html.theme-vip input:checked + .toggle-slider { background-color: rgba(255, 215, 0, 0.2); border-color: #FFD700; }
-        input:checked + .toggle-slider:before { transform: translateX(22px); background-color: var(--accent-cyan); box-shadow: 0 0 10px var(--accent-cyan); }
-        html.theme-vip input:checked + .toggle-slider:before { background-color: #FFD700; box-shadow: 0 0 10px #FFD700; }
+  <style>
+    :root {
+      color-scheme: dark only;
+      forced-color-adjust: none;
+      --bg-canvas: #050508;
+      --accent-violet: #8B5CF6;
+      --accent-cyan: #38BDF8;
+      --accent-gold: #F59E0B;
+      --accent-emerald: #10B981;
+      --accent-crimson: #F43F5E;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --sidebar-w: 252px;
+    }
 
-        /* --- MODALS (Bottom Sheets) --- */
-        .bottom-sheet-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 5000; display: none; align-items: flex-end; justify-content: center; backdrop-filter: blur(5px); opacity: 0; transition: 0.3s; }
-        .bottom-sheet-overlay.active { display: flex; opacity: 1; }
-        .bottom-sheet { width: 100%; max-width: 600px; background: var(--secondary-bg); border-radius: 20px 20px 0 0; border-top: 1px solid var(--card-border); padding: 25px 20px; transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); padding-bottom: calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0,0,0,0.8); }
-        .bottom-sheet-overlay.active .bottom-sheet { transform: translateY(0); }
-        
-        .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
-        .sheet-title { font-family: var(--font-head); font-size: 1.2rem; color: white; display: flex; align-items: center; gap: 10px; }
-        .close-sheet { color: #888; font-size: 1.5rem; cursor: pointer; padding: 5px; transition: 0.3s; }
-        .close-sheet:hover { color: white; transform: rotate(90deg); }
+    body.sidebar-collapsed { --sidebar-w: 78px; }
 
-        .btn-danger { width: 100%; padding: 16px; background: rgba(255,77,77,0.1); border: 1px solid var(--accent-red); border-radius: 12px; color: var(--accent-red); font-family: var(--font-head); font-size: 1.05rem; font-weight: bold; text-transform: uppercase; cursor: pointer; transition: 0.3s; }
-        .btn-danger:active { background: var(--accent-red); color: white; transform: scale(0.98); }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-        /* Toast */
-        #customToast { visibility: hidden; min-width: 250px; background-color: var(--accent-cyan); color: #000; text-align: center; border-radius: 10px; padding: 14px; position: fixed; z-index: 9999; left: 50%; bottom: -50px; transform: translateX(-50%); font-family: var(--font-head); font-weight: bold; box-shadow: 0 5px 20px rgba(0,242,255,0.6); opacity: 0; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-        html.theme-vip #customToast { background-color: #FFD700; box-shadow: 0 5px 20px rgba(255,215,0,0.6); }
-        #customToast.show { visibility: visible; opacity: 1; bottom: 100px; }
+    html {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      scroll-behavior: smooth;
+      font-size: clamp(15px, 0.25vw + 14px, 16px);
+    }
+    html[data-font-scale="compact"] { font-size: 14px; }
+    html[data-font-scale="large"]   { font-size: 17px; }
 
-        /* --- PERFECTLY ALIGNED BOTTOM NAVIGATION --- */
-        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; height: calc(65px + env(safe-area-inset-bottom, 0px)); background: rgba(5, 2, 12, 0.9); backdrop-filter: blur(10px); display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 2px env(safe-area-inset-bottom, 0px); border-top: 1px solid rgba(255,255,255,0.05); z-index: 1000; transform: translateZ(0);}
-        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; color: #666; text-decoration: none; font-size: 0.6rem; font-family: var(--font-head); font-weight: bold; flex: 1; transition: 0.2s; position: relative; padding: 0 2px; text-align: center;}
-        .nav-item span { margin-top: 4px; transition: 0.2s; letter-spacing: -0.3px;}
-        .nav-item i, .nav-item .tx-icon, .nav-item .tx-ticket-composite { font-size: 1.2rem; transition: 0.2s; color: #666; background: none; -webkit-text-fill-color: #666; filter: none; font-style: normal; }
-        .nav-item.active { color: var(--accent-cyan); }
-        html.theme-vip .nav-item.active { color: #d4af37; }
-        
-        .nav-item.active .tx-ticket-composite { transform: translateY(-4px); }
-        .nav-item.active i, .nav-item.active .tx-icon, .nav-item.active .tx-ticket-composite i { transform: translateY(-4px); background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 10px var(--accent-cyan)); font-style: normal;}
-        html.theme-vip .nav-item.active i, html.theme-vip .nav-item.active .tx-icon, html.theme-vip .nav-item.active .tx-ticket-composite i { filter: drop-shadow(0 0 10px rgba(212,175,55,0.8)); background: linear-gradient(135deg, #FFE87C, #FF8C00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .nav-item.active .tx-ticket-composite i { transform: translateY(0); }
-        
-        .nav-item.active span { transform: translateY(2px); color: white; text-shadow: 0 0 5px rgba(255,255,255,0.5);}
-        .fab-slot { flex: 1.2; display: flex; justify-content: center; position: relative; height: 100%; align-items: center; }
-        .floating-plus { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); width: 54px; height: 54px; background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple)); border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 4px solid var(--primary-bg); box-shadow: 0 10px 25px rgba(189,0,255,0.4); color: #fff; font-size: 1.6rem; cursor: pointer; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 10; }
-        html.theme-vip .floating-plus { background: linear-gradient(135deg, #FFE87C, #D4AF37); box-shadow: 0 10px 25px rgba(212,175,55,0.4); border-color: #000; color: #000; }
-        .floating-plus:hover { transform: translateX(-50%) scale(1.1) rotate(90deg); box-shadow: 0 15px 35px rgba(189,0,255,0.6); }
-        html.theme-vip .floating-plus:hover { box-shadow: 0 15px 35px rgba(212,175,55,0.6); }
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      width: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.modal-open { overflow: hidden !important; }
 
-        @media (min-width: 850px) { .bottom-nav { display: none !important; } body { padding-bottom: 0; } }
-        .median-active .top-header { display: none !important; } .median-active { padding-top: 15px !important; }
-    </style>
+    .font-display { font-family: 'Plus Jakarta Sans', -apple-system, 'Inter', sans-serif; letter-spacing: -0.02em; }
+    .font-orbitron { font-family: 'Orbitron', sans-serif; letter-spacing: 0.05em; }
+    .font-mono, .stat-num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070810; }
+    ::-webkit-scrollbar-thumb { background: #262A42; border-radius: 9999px; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+
+    /* Ambient Obsidian Depth + GPU Particles */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(680px circle at 12% -8%, rgba(139, 92, 246, 0.15), transparent 56%),
+        radial-gradient(560px circle at 90% 8%, rgba(56, 189, 248, 0.12), transparent 54%),
+        radial-gradient(500px circle at 50% 106%, rgba(16, 185, 129, 0.08), transparent 60%);
+    }
+    html.theme-vip-gold .ambient-backdrop {
+      background-image:
+        radial-gradient(680px circle at 12% -8%, rgba(245, 158, 11, 0.18), transparent 56%),
+        radial-gradient(560px circle at 90% 8%, rgba(56, 189, 248, 0.12), transparent 54%),
+        radial-gradient(500px circle at 50% 106%, rgba(139, 92, 246, 0.10), transparent 60%);
+    }
+    #gamerParticlesCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.40;
+    }
+
+    /* =========================================================================
+       UNIFIED v11.2 LIQUID GLASS SURFACES & CONTROLS
+       ========================================================================= */
+    .glass-surface {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.068) 0%, rgba(16, 19, 32, 0.90) 38%, rgba(9, 11, 20, 0.96) 100%);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.17);
+      transition: border-color 0.2s ease, transform 0.18s ease;
+    }
+    .glass-inset {
+      background: rgba(10, 12, 22, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .tx-brand-crest {
+      border-radius: 12px;
+      overflow: hidden;
+      background: #100822;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 18px rgba(139, 92, 246, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+      flex-shrink: 0;
+    }
+
+    .liquid-btn {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(22, 25, 44, 0.72) 50%, rgba(11, 13, 24, 0.88) 100%);
+      backdrop-filter: saturate(190%) blur(18px);
+      -webkit-backdrop-filter: saturate(190%) blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      color: #F8FAFC;
+      transition: transform 0.14s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.18s ease;
+    }
+    .liquid-btn:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.58); }
+    .liquid-btn:active:not(:disabled) { transform: scale(0.94); }
+    .liquid-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 48%, #38BDF8 100%);
+      color: #FFFFFF; font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 26px -8px rgba(139, 92, 246, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      transition: transform 0.14s ease, filter 0.18s ease;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.96); }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #10B981 0%, #059669 52%, #0EA5E9 100%);
+      color: #FFFFFF; font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 26px -8px rgba(16, 185, 129, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      transition: transform 0.14s ease, filter 0.18s ease;
+    }
+    .btn-emerald:hover:not(:disabled) { filter: brightness(1.07); }
+    .btn-emerald:active:not(:disabled) { transform: scale(0.96); }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.16);
+      border: 1px solid rgba(244, 63, 94, 0.48);
+      color: #FDA4AF; font-weight: 700;
+      transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+    }
+    .btn-danger:hover:not(:disabled) { background: #F43F5E; color: #FFFFFF; }
+    .btn-danger:active:not(:disabled) { transform: scale(0.96); }
+    .btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #E2E8F0; font-weight: 600;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); color: #FFFFFF; }
+    .btn-ghost:active { transform: scale(0.96); }
+
+    /* =========================================================================
+       SETTING ROWS, ACCESSIBLE SWITCHES & THEME SWATCHES
+       ========================================================================= */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      transition: background-color 0.16s ease;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-row:hover { background: rgba(255, 255, 255, 0.025); }
+
+    .setting-icon {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; flex-shrink: 0;
+    }
+
+    /* Accessible Liquid Switch */
+    .tx-switch { position: relative; display: inline-block; width: 48px; height: 28px; flex-shrink: 0; }
+    .tx-switch input { opacity: 0; width: 0; height: 0; }
+    .tx-slider {
+      position: absolute; inset: 0; cursor: pointer;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9999px; transition: 0.22s ease;
+    }
+    .tx-slider::before {
+      content: ""; position: absolute; height: 20px; width: 20px; left: 3px; top: 3px;
+      background: #CBD5E1; border-radius: 9999px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1), background-color 0.2s ease;
+    }
+    .tx-switch input:checked + .tx-slider {
+      background: linear-gradient(135deg, #10B981, #0EA5E9);
+      border-color: rgba(16, 185, 129, 0.72);
+    }
+    .tx-switch input:checked + .tx-slider::before {
+      transform: translateX(20px);
+      background: #FFFFFF;
+    }
+
+    .theme-swatch {
+      min-height: 44px;
+      border-radius: 14px;
+      padding: 8px 10px;
+      background: rgba(8, 10, 18, 0.88);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .theme-swatch.is-active {
+      border-color: #38BDF8;
+      background: rgba(56, 189, 248, 0.12);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+    }
+
+    .tx-input {
+      width: 100%; min-height: 44px;
+      background-color: #080A14; border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #F8FAFC; border-radius: 13px; padding: 8px 12px;
+      font-size: 13.5px; line-height: 1.4; outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .tx-input:focus { border-color: #38BDF8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
+    select.tx-input {
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+      background-position: right 10px center; background-repeat: no-repeat; background-size: 16px 16px;
+      padding-right: 32px; appearance: none;
+    }
+
+    /* =========================================================================
+       DESKTOP PERSISTENT SIDEBAR (>= 1024px), MOBILE DRAWER & WEB BOTTOM BAR
+       ========================================================================= */
+    .desktop-sidebar { display: none; }
+    @media (min-width: 1024px) {
+      .desktop-sidebar {
+        display: flex; flex-direction: column;
+        position: fixed; top: 0; left: 0; bottom: 0;
+        width: var(--sidebar-w); z-index: 45;
+        background: linear-gradient(180deg, rgba(13, 15, 28, 0.96) 0%, rgba(7, 8, 15, 0.99) 100%);
+        backdrop-filter: blur(22px) saturate(160%);
+        -webkit-backdrop-filter: blur(22px) saturate(160%);
+        border-right: 1px solid rgba(255, 255, 255, 0.09);
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .app-workspace-shell {
+        padding-left: var(--sidebar-w);
+        transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      body.sidebar-collapsed .sidebar-label,
+      body.sidebar-collapsed .sidebar-section-lbl,
+      body.sidebar-collapsed .sidebar-user-meta,
+      body.sidebar-collapsed .sidebar-brand-text { display: none !important; }
+      body.sidebar-collapsed .sidebar-nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+      body.sidebar-collapsed .sidebar-user-card { justify-content: center; padding: 8px; }
+    }
+
+    .sidebar-nav-item {
+      display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 13px;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13.5px; font-weight: 600; color: #94A3B8;
+      border: 1px solid transparent; transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+    .sidebar-nav-item:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+    .sidebar-nav-item.is-active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(139, 92, 246, 0.18) 100%);
+      color: #FFFFFF; border-color: rgba(56, 189, 248, 0.40); font-weight: 700;
+    }
+    .sidebar-nav-item.is-active i { color: #38BDF8; }
+
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 6800; background: rgba(3, 4, 9, 0.78);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
+    }
+    .drawer-backdrop.active { opacity: 1; pointer-events: auto; }
+    .command-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(88vw, 360px); z-index: 6900;
+      background: #0B0D18; border-left: 1px solid rgba(255, 255, 255, 0.12); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.88);
+      transform: translateX(102%); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column;
+    }
+    .command-drawer.active { transform: translateX(0); }
+
+    .tx-aurora-web-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+      padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(180deg, rgba(16, 19, 34, 0.88) 0%, rgba(7, 8, 15, 0.97) 100%);
+      backdrop-filter: saturate(200%) blur(24px);
+      -webkit-backdrop-filter: saturate(200%) blur(24px);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+      display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    @media (min-width: 1024px) { .tx-aurora-web-nav { display: none !important; } }
+    html.is-native-app .tx-aurora-web-nav { display: none !important; }
+    .tx-aurora-web-nav.is-hidden { transform: translate3d(0, 110%, 0); opacity: 0; pointer-events: none; }
+
+    .tx-aurora-tab {
+      position: relative; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: #94A3B8; text-decoration: none; font-size: 10.5px; font-weight: 700; transition: color 0.16s ease, transform 0.14s ease;
+    }
+    .tx-aurora-tab:active { transform: scale(0.92); }
+    .tx-aurora-tab i { font-size: 16px; }
+    .tx-aurora-tab.is-active { color: #FFFFFF; }
+    .tx-aurora-tab.is-active i { color: #38BDF8; filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.72)); }
+
+    /* Modals & Toast */
+    .sheet-overlay {
+      position: fixed; inset: 0; z-index: 6000;
+      background: rgba(3, 4, 9, 0.88);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      display: none; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity 0.2s ease;
+    }
+    @media (min-width: 768px) { .sheet-overlay { align-items: center; padding: 20px; } }
+    .sheet-overlay.active { display: flex; opacity: 1; }
+
+    .sheet-card {
+      width: 100%; max-width: 520px; max-height: 90dvh;
+      background: linear-gradient(165deg, rgba(20, 22, 38, 0.98) 0%, rgba(9, 11, 20, 0.99) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 26px 26px 0 0;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+      animation: sheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .sheet-card.narrow { max-width: 440px; }
+    @media (min-width: 768px) { .sheet-card { border-radius: 24px; } }
+    @keyframes sheetSlideUp { from { transform: translateY(20px) scale(0.98); opacity: 0.4; } to { transform: translateY(0) scale(1); opacity: 1; } }
+    .sheet-scroll-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+    #toast {
+      background-color: #161828 !important;
+      border: 1px solid rgba(56, 189, 248, 0.50) !important;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92) !important;
+    }
+
+    /* Strict 3-Tier Adaptive Degradation & Reduced Motion */
+    html[data-perf-tier="balanced"] .glass-surface { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    html[data-perf-tier="lite"] .glass-surface,
+    html[data-perf-tier="lite"] .liquid-btn,
+    html[data-perf-tier="lite"] .sheet-overlay {
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      background: #101322 !important;
+    }
+    html[data-perf-tier="lite"] #gamerParticlesCanvas,
+    html.tx-reduced-motion #gamerParticlesCanvas { display: none !important; }
+    html.tx-reduced-motion *, html.tx-reduced-motion *::before, html.tx-reduced-motion *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+
+    .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
 </head>
-<body>
 
-    <canvas id="particles-canvas"></canvas>
+<body class="selection:bg-[#38BDF8] selection:text-[#050508]">
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+  <canvas id="gamerParticlesCanvas" aria-hidden="true"></canvas>
 
-    <header class="top-header">
-        <div class="header-left">
-            <a href="javascript:history.back()" class="back-btn" onclick="triggerHaptic()"><i class="fa-solid fa-arrow-left"></i></a>
-            <div class="app-title"><i class="fa-solid fa-microchip"></i> APP ENGINE</div>
+  <!-- OFFLINE RECOVERY BANNER -->
+  <div id="offlineBanner" class="hidden fixed top-0 left-0 right-0 z-[9000] bg-[#F59E0B] text-[#050508] py-1.5 px-4 text-center font-mono text-xs font-bold uppercase tracking-wider">
+    <i class="fa-solid fa-wifi mr-1.5"></i> Offline — Changes Save Locally &amp; Cloud-Sync On Reconnect
+  </div>
+
+  <!-- =========================================================
+       1. DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px)
+       ========================================================= -->
+  <aside id="desktopSidebar" class="desktop-sidebar" aria-label="Primary Sidebar Navigation">
+    <div class="h-[72px] px-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
+      <a href="index.html" class="flex items-center gap-2.5 min-w-0">
+        <div class="tx-brand-crest w-9 h-9 p-0.5">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports" class="w-full h-full object-contain">
         </div>
+        <div class="sidebar-brand-text flex flex-col min-w-0">
+          <span class="font-orbitron text-sm font-black tracking-wider text-white leading-none truncate" data-no-translate>TOURNYX<span class="text-[#38BDF8]">.</span></span>
+          <span class="font-mono text-[9.5px] text-[#38BDF8] uppercase tracking-widest mt-0.5">APP ENGINE</span>
+        </div>
+      </a>
+      <button id="sidebarToggleBtn" onclick="toggleDesktopSidebar()" type="button" title="Collapse / Expand Sidebar"
+        class="liquid-btn w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
+        <i class="fa-solid fa-angles-left text-xs"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3 space-y-5">
+      <div class="space-y-1">
+        <span class="sidebar-section-lbl px-3 font-mono text-[10px] font-bold text-[#64748B] uppercase tracking-wider block mb-1.5">Arena</span>
+        <a href="index.html" class="sidebar-nav-item"><i class="fa-solid fa-house w-5 text-center text-sm"></i><span class="sidebar-label">Home Feed</span></a>
+        <a href="explore.html" class="sidebar-nav-item"><i class="fa-solid fa-compass w-5 text-center text-sm text-[#38BDF8]"></i><span class="sidebar-label">Explore Cups</span></a>
+        <a href="matches.html" onclick="return handleProtectedNav(event)" class="sidebar-nav-item"><i class="fa-solid fa-trophy w-5 text-center text-sm text-[#F59E0B]"></i><span class="sidebar-label">My Matches</span></a>
+        <a href="clans.html" onclick="return handleProtectedNav(event)" class="sidebar-nav-item"><i class="fa-solid fa-shield-halved w-5 text-center text-sm text-[#A855F7]"></i><span class="sidebar-label">Clans &amp; Voice</span></a>
+      </div>
+
+      <div class="space-y-1">
+        <span class="sidebar-section-lbl px-3 font-mono text-[10px] font-bold text-[#64748B] uppercase tracking-wider block mb-1.5">Wallet &amp; System</span>
+        <a href="tickets.html" onclick="return handleProtectedNav(event)" class="sidebar-nav-item"><i class="fa-solid fa-ticket w-5 text-center text-sm text-[#38BDF8]"></i><span class="sidebar-label">Tickets &amp; Wallet</span></a>
+        <a href="withdraw.html" onclick="return handleProtectedNav(event)" class="sidebar-nav-item"><i class="fa-solid fa-wallet w-5 text-center text-sm text-[#10B981]"></i><span class="sidebar-label">Withdraw Vault</span></a>
+        <a href="redeem.html" onclick="return handleProtectedNav(event)" class="sidebar-nav-item"><i class="fa-solid fa-gift w-5 text-center text-sm text-[#FBBF24]"></i><span class="sidebar-label">Rewards Store</span></a>
+        <a href="refer.html" onclick="return handleProtectedNav(event)" class="sidebar-nav-item"><i class="fa-solid fa-handshake-angle w-5 text-center text-sm text-[#C4B5FD]"></i><span class="sidebar-label">Refer &amp; Earn</span></a>
+        <a href="settings.html" aria-current="page" class="sidebar-nav-item is-active"><i class="fa-solid fa-sliders w-5 text-center text-sm"></i><span class="sidebar-label">App Engine</span></a>
+      </div>
+    </div>
+
+    <div class="p-3 border-t border-white/[0.08] space-y-2 flex-shrink-0">
+      <a href="profile.html" onclick="return handleProtectedNav(event)"
+        class="sidebar-user-card p-2.5 rounded-xl glass-inset hover:border-[#38BDF8]/55 flex items-center gap-2.5 transition-colors">
+        <img id="sidebarUserImg" src="https://api.dicebear.com/7.x/adventurer/svg?seed=Tournyx" alt="Player"
+          class="w-9 h-9 rounded-lg object-cover border border-white/15 flex-shrink-0">
+        <div class="sidebar-user-meta min-w-0 flex-1">
+          <div id="sidebarUserName" class="font-display text-xs font-bold text-white truncate">Guest Player</div>
+          <div id="sidebarUserSub" class="font-mono text-[10px] text-[#38BDF8] truncate">v11.2 Engine</div>
+        </div>
+      </a>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       2. MOBILE SLIDE-OUT COMMAND DRAWER (< 1024px)
+       ========================================================= -->
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleCommandDrawer(false)"></div>
+  <aside id="commandDrawer" class="command-drawer pt-safe pb-safe" aria-label="Mobile Navigation Drawer">
+    <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="tx-brand-crest w-7 h-7 p-0.5">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="" class="w-full h-full object-contain">
+        </div>
+        <span class="font-orbitron text-xs font-black text-white tracking-widest uppercase" data-no-translate>APP ENGINE<span class="text-[#38BDF8]">.</span></span>
+      </div>
+      <button onclick="toggleCommandDrawer(false)" type="button" aria-label="Close Menu"
+        class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-5">
+      <a href="profile.html" onclick="return handleProtectedNav(event)" class="p-3.5 rounded-2xl glass-inset flex items-center gap-3.5">
+        <img id="drawerUserImg" src="https://api.dicebear.com/7.x/adventurer/svg?seed=Tournyx" alt="Player"
+          class="w-12 h-12 rounded-xl object-cover border border-[#38BDF8]/55 flex-shrink-0">
+        <div class="min-w-0 flex-1">
+          <div id="drawerUserName" class="font-display text-sm font-bold text-white truncate">Guest Player</div>
+          <div id="drawerUserSub" class="font-mono text-[11px] text-[#38BDF8] truncate">v11.2 Preferences</div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-xs text-[#64748B]"></i>
+      </a>
+
+      <div class="space-y-1">
+        <span class="px-2 font-mono text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Jump to Module</span>
+        <a href="#secDisplay" onclick="toggleCommandDrawer(false)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-palette w-5 text-center text-[#C4B5FD]"></i> Display &amp; Graphics</a>
+        <a href="#secMatchmaking" onclick="toggleCommandDrawer(false)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-crosshairs w-5 text-center text-[#FBBF24]"></i> Matchmaking &amp; Social</a>
+        <a href="#secVoiceReels" onclick="toggleCommandDrawer(false)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-headset w-5 text-center text-[#10B981]"></i> Squad Voice &amp; Reels</a>
+        <a href="#secAlerts" onclick="toggleCommandDrawer(false)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-bell w-5 text-center text-[#38BDF8]"></i> Alerts &amp; Quiet Hours</a>
+        <a href="#secSecurity" onclick="toggleCommandDrawer(false)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]"><i class="fa-solid fa-shield-halved w-5 text-center text-[#10B981]"></i> Audio, Haptics &amp; Vault</a>
+        <a href="#secStorageDanger" onclick="toggleCommandDrawer(false)" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-[#F43F5E]/10 font-display text-sm font-semibold text-[#FDA4AF]"><i class="fa-solid fa-database w-5 text-center"></i> Storage, DPDP &amp; Danger</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       3. APP WORKSPACE SHELL & STICKY LIQUID GLASS HEADER
+       ========================================================= -->
+  <div class="app-workspace-shell relative z-10 min-h-screen flex flex-col">
+
+    <header class="sticky top-0 left-0 right-0 z-40 pt-safe bg-[#050508]/88 backdrop-blur-xl border-b border-white/[0.08]">
+      <div class="max-w-[1280px] mx-auto h-[66px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="handleUniversalBack()" type="button" title="Go Back" aria-label="Go Back"
+            class="liquid-btn w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-arrow-left text-xs text-[#38BDF8]"></i>
+          </button>
+
+          <div class="flex flex-col min-w-0">
+            <span class="font-display text-sm sm:text-base font-extrabold text-white leading-none truncate">Tournyx App Engine &amp; Settings</span>
+            <span id="cloudSyncStatusText" class="font-mono text-[10px] text-[#10B981] mt-1 truncate">Cloud Sync Active • All Pages Connected</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button onclick="pullCloudSettings(true)" type="button" title="Sync Cloud Preferences" aria-label="Sync Cloud Preferences"
+            class="liquid-btn h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-[#10B981]">
+            <i id="syncSpinIcon" class="fa-solid fa-cloud-arrow-down text-xs"></i>
+            <span class="hidden sm:inline font-mono text-[10.5px] font-bold uppercase">Cloud Sync</span>
+          </button>
+
+          <button onclick="runLiveDiagnostics()" type="button" title="Run Hardware & Network Diagnostics" aria-label="Hardware Diagnostics"
+            class="liquid-btn w-10 h-10 rounded-full flex items-center justify-center text-[#38BDF8]">
+            <i class="fa-solid fa-radar text-sm"></i>
+          </button>
+
+          <button onclick="toggleCommandDrawer(true)" type="button" aria-label="Open Menu"
+            class="lg:hidden liquid-btn w-10 h-10 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-bars-staggered text-sm"></i>
+          </button>
+        </div>
+      </div>
     </header>
 
-    <div class="settings-container">
-        
-        <div class="settings-group">
-            <div class="sg-title">Display & Privacy</div>
-            <div class="settings-card">
-                
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-purple);"><i class="fa-solid fa-eye-slash"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Streamer Privacy Mode</div>
-                        <div class="si-desc">Hides Room IDs and Wallet balances</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefStreamer" onchange="toggleSetting('tournyx_streamer', this.checked, 'Streamer Mode')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
+    <!-- =========================================================
+         4. MAIN RESPONSIVE CONTROL CENTER (320px -> 4K)
+         ========================================================= -->
+    <main class="flex-1 w-full max-w-[1040px] mx-auto px-4 lg:px-8 pt-5 pb-32 lg:pb-14 space-y-6">
 
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-cyan);"><i class="fa-solid fa-bolt"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">UI Performance Mode</div>
-                        <div class="si-desc">Kills background effects to save RAM</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefAnimations" onchange="toggleAnimations(this.checked)">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
+      <!-- 1. LIVE SYSTEM TELEMETRY & HARDWARE DIAGNOSTICS HERO -->
+      <section class="glass-surface rounded-3xl p-5 space-y-4 relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#8B5CF6] via-[#38BDF8] to-[#10B981]"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="envRuntimeBadge" class="px-3 py-1 rounded-full bg-[#38BDF8]/16 border border-[#38BDF8]/45 font-mono text-[10px] font-black text-[#38BDF8] uppercase inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-microchip"></i><span>RUNTIME DETECTING...</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-full glass-inset font-mono text-[10px] font-bold text-[#10B981] uppercase inline-flex items-center gap-1.5" data-no-translate>
+              <span id="hdrPingDot" class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
+              <span>IN-SOUTH-1 • <strong id="hdrPingVal">--MS</strong></span>
+            </span>
+            <span class="px-2.5 py-1 rounded-full glass-inset font-mono text-[10px] font-bold text-[#FBBF24] uppercase" data-no-translate>
+              BUILD v11.2.0
+            </span>
+          </div>
 
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-orange);"><i class="fa-solid fa-list-ul"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Compact Tournament UI</div>
-                        <div class="si-desc">Condense lists for faster scrolling</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefCompact" onchange="toggleSetting('tournyx_compact', this.checked, 'Compact UI')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-green);"><i class="fa-solid fa-wifi"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Network Ping Overlay</div>
-                        <div class="si-desc">Show connection status on all pages</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefPing" onchange="toggleSetting('tournyx_ping_overlay', this.checked, 'Ping Overlay')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-            </div>
+          <button onclick="runLiveDiagnostics()" type="button" id="btnRunDiag"
+            class="btn-primary min-h-[38px] px-4 rounded-xl font-mono text-[11px] uppercase inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-gauge-high"></i><span>Benchmark Device</span>
+          </button>
         </div>
 
-        <div class="settings-group">
-            <div class="sg-title">Matchmaking & Social</div>
-            <div class="settings-card">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="p-3 rounded-2xl glass-inset">
+            <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">Platform / Cores</span>
+            <strong id="diagHwVal" class="font-mono text-xs font-bold text-white block mt-0.5 truncate">--</strong>
+          </div>
+          <div class="p-3 rounded-2xl glass-inset">
+            <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">GPU / Tier</span>
+            <strong id="diagGpuVal" class="font-mono text-xs font-bold text-[#38BDF8] block mt-0.5 truncate">--</strong>
+          </div>
+          <div class="p-3 rounded-2xl glass-inset">
+            <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">Live Frame Rate</span>
+            <strong id="diagFpsVal" class="font-orbitron text-xs font-black text-[#10B981] block mt-0.5 truncate" data-no-translate>60 FPS</strong>
+          </div>
+          <div class="p-3 rounded-2xl glass-inset">
+            <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">Local Storage</span>
+            <strong id="diagStorageVal" class="font-mono text-xs font-bold text-[#FBBF24] block mt-0.5 truncate" data-no-translate>0 KB</strong>
+          </div>
+        </div>
+      </section>
 
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-orange);"><i class="fa-solid fa-globe"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Matchmaking Region</div>
-                        <div class="si-desc">Optimize server routing & ping</div>
-                    </div>
-                    <div class="si-action">
-                        <select class="styled-select" id="prefRegion" onchange="saveDropdown('tournyx_region', this.value, 'Region')">
-                            <option value="India">India</option>
-                            <option value="Asia">Asia</option>
-                            <option value="Global">Global</option>
-                            <option value="MENA">MENA</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-cyan);"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Auto-Join Waitlist</div>
-                        <div class="si-desc">Secure slots automatically if teams drop</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefWaitlist" onchange="toggleSetting('tournyx_waitlist', this.checked, 'Auto-Waitlist')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-purple);"><i class="fa-solid fa-handshake"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Auto-Accept Clan Invites</div>
-                        <div class="si-desc">Bypass manual approval for clan members</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefAutoClan" onchange="toggleSetting('tournyx_autoclan', this.checked, 'Auto-Accept Clan')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-red);"><i class="fa-solid fa-ban"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Do Not Disturb (DND)</div>
-                        <div class="si-desc">Block all team invites during matches</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefDnd" onchange="toggleSetting('tournyx_dnd', this.checked, 'DND Mode')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-            </div>
+      <!-- 2. LIVE SETTINGS SEARCH BAR & MODULE JUMP PILLS -->
+      <section class="space-y-3">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-xs text-[#64748B]"></i>
+          <input type="search" id="settingsSearchInput" oninput="filterSettingsRows()"
+            placeholder="Search any setting (e.g. 120Hz, PIN, language, voice, WhatsApp, cache, DPDP)..."
+            class="tx-input pl-10 pr-4 font-mono text-xs">
         </div>
 
-        <div class="settings-group">
-            <div class="sg-title">Alerts & Notifications</div>
-            <div class="settings-card">
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:#25D366;"><i class="fa-brands fa-whatsapp"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">WhatsApp Room Alerts</div>
-                        <div class="si-desc">Receive Room ID/Pass directly via WhatsApp</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefWaAlerts" onchange="toggleSetting('tournyx_wa_alerts', this.checked, 'WhatsApp Alerts')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-cyan);"><i class="fa-regular fa-bell"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Match Start Reminders</div>
-                        <div class="si-desc">When to alert before tournament start</div>
-                    </div>
-                    <div class="si-action">
-                        <select class="styled-select" id="prefReminders" onchange="saveDropdown('tournyx_reminders', this.value, 'Match Reminders')">
-                            <option value="5m">5 Mins</option>
-                            <option value="15m">15 Mins</option>
-                            <option value="30m">30 Mins</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-orange);"><i class="fa-solid fa-parachute-box"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Tournament Drop Alerts</div>
-                        <div class="si-desc">Notify when followed organizers post events</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefDrops" onchange="toggleSetting('tournyx_drop_alerts', this.checked, 'Drop Alerts')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-            </div>
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <a href="#secDisplay" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#C4B5FD] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-palette"></i>Display</a>
+          <a id="pillJumpNative" href="#secNativeApp" class="hidden liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#10B981] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-mobile-screen"></i>Native App</a>
+          <a id="pillJumpWeb" href="#secWebPwa" class="hidden liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#38BDF8] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-globe"></i>Web &amp; PWA</a>
+          <a href="#secMatchmaking" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#FBBF24] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-crosshairs"></i>Matchmaking</a>
+          <a href="#secVoiceReels" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#10B981] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-headset"></i>Voice &amp; Reels</a>
+          <a href="#secAlerts" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#38BDF8] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-bell"></i>Alerts</a>
+          <a href="#secSecurity" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#10B981] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-shield-halved"></i>Vault &amp; Audio</a>
+          <a href="#secStorageDanger" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px] font-bold text-[#FDA4AF] inline-flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-database"></i>Data &amp; Danger</a>
         </div>
+      </section>
 
-        <div class="settings-group">
-            <div class="sg-title">System & Hardware</div>
-            <div class="settings-card">
-                
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--text-muted);"><i class="fa-solid fa-mobile-screen"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Haptic Engine</div>
-                        <div class="si-desc">Physical vibration on button taps</div>
-                    </div>
-                    <div class="si-action">
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="prefHaptics" onchange="toggleSetting('tournyx_haptics', this.checked, 'Haptics')">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
+      <!-- =======================================================
+           MODULE 1: DISPLAY, 3-TIER ADAPTIVE GRAPHICS, THEME & 24 LANGUAGES
+           ======================================================= -->
+      <section id="secDisplay" data-setting-group class="space-y-2.5">
+        <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">1. Display, Adaptive Graphics &amp; Localization</h2>
+        <div class="glass-surface rounded-3xl overflow-hidden">
 
-                <div class="setting-item">
-                    <div class="si-icon" style="color:var(--accent-cyan);"><i class="fa-solid fa-language"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">App Language</div>
-                        <div class="si-desc">Change UI localization text</div>
-                    </div>
-                    <div class="si-action">
-                        <select class="styled-select" id="prefLang" onchange="saveDropdown('tournyx_lang', this.value, 'Language')">
-                            <option value="EN">English</option>
-                            <option value="HI">Hindi (हिन्दी)</option>
-                            <option value="TA">Tamil (தமிழ்)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="setting-item" onclick="clearAppCache()">
-                    <div class="si-icon" style="color:#aaa;"><i class="fa-solid fa-broom"></i></div>
-                    <div class="si-content">
-                        <div class="si-title">Clear Local Data</div>
-                        <div class="si-desc">Frees up storage and fixes glitches</div>
-                    </div>
-                    <div class="si-action"><i class="fa-solid fa-chevron-right"></i></div>
-                </div>
-
-                <div class="setting-item" onclick="openModal('deleteModal'); triggerHaptic();">
-                    <div class="si-icon ic-danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                    <div class="si-content">
-                        <div class="si-title text-danger">Delete Account</div>
-                        <div class="si-desc">Permanently erase your data and wallet</div>
-                    </div>
-                    <div class="si-action"><i class="fa-solid fa-chevron-right text-danger"></i></div>
-                </div>
-
+          <div class="setting-row" data-setting-row data-keywords="graphics tier ultra balanced lite fps blur performance ram psm">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-gauge-high"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Adaptive Graphics Tier</div>
+                <div class="font-body text-xs text-[#94A3B8]">Tunes Liquid Glass blur, particles &amp; frame budgets across all pages</div>
+              </div>
             </div>
-        </div>
+            <select id="prefPerfTier" onchange="setGraphicsTierFromSelect(this.value)" class="tx-input w-36 font-mono text-xs flex-shrink-0">
+              <option value="auto">Auto-Detect</option>
+              <option value="ultra">Ultra (Flagship)</option>
+              <option value="balanced">Balanced (60Hz)</option>
+              <option value="lite">Lite (Zero-Lag)</option>
+            </select>
+          </div>
 
+          <div class="setting-row flex-col items-stretch gap-3" data-setting-row data-keywords="theme accent color gold vip aurora emerald cyan crimson">
+            <div class="flex items-center gap-3">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-palette"></i></div>
+              <div>
+                <div class="font-display text-sm font-extrabold text-white">Liquid Glass Accent Theme</div>
+                <div class="font-body text-xs text-[#94A3B8]">Synced across Explore, Host Studio, Wallet &amp; Profile</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <button type="button" data-theme-id="aurora" onclick="selectAccentTheme('aurora')" class="theme-swatch is-active">
+                <span class="w-4 h-4 rounded-full flex-shrink-0" style="background:linear-gradient(135deg,#8B5CF6,#38BDF8);"></span>
+                <span class="font-mono text-[10.5px] font-bold text-white truncate">Aurora</span>
+              </button>
+              <button type="button" data-theme-id="emerald" onclick="selectAccentTheme('emerald')" class="theme-swatch">
+                <span class="w-4 h-4 rounded-full flex-shrink-0" style="background:linear-gradient(135deg,#10B981,#38BDF8);"></span>
+                <span class="font-mono text-[10.5px] font-bold text-white truncate">Emerald</span>
+              </button>
+              <button type="button" data-theme-id="cyber" onclick="selectAccentTheme('cyber')" class="theme-swatch">
+                <span class="w-4 h-4 rounded-full flex-shrink-0" style="background:linear-gradient(135deg,#00F2FF,#6366F1);"></span>
+                <span class="font-mono text-[10.5px] font-bold text-white truncate">Cyber</span>
+              </button>
+              <button type="button" data-theme-id="crimson" onclick="selectAccentTheme('crimson')" class="theme-swatch">
+                <span class="w-4 h-4 rounded-full flex-shrink-0" style="background:linear-gradient(135deg,#F43F5E,#F59E0B);"></span>
+                <span class="font-mono text-[10.5px] font-bold text-white truncate">Crimson</span>
+              </button>
+              <button type="button" data-theme-id="vip_gold" onclick="selectAccentTheme('vip_gold')" class="theme-swatch">
+                <span class="w-4 h-4 rounded-full flex-shrink-0" style="background:linear-gradient(135deg,#FFE87C,#F59E0B);"></span>
+                <span class="font-mono text-[10.5px] font-bold text-[#FBBF24] truncate">VIP Gold</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="language hindi tamil tanglish hinglish telugu kannada malayalam translate i18n">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-language"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">App &amp; Arena Language (24 Languages)</div>
+                <div class="font-body text-xs text-[#94A3B8]">Powered by Tournyx 24-Language Engine (locks INR/UTR codes safely)</div>
+              </div>
+            </div>
+            <select id="prefLanguageSelect" onchange="changeAppLanguage(this.value)" class="tx-input w-40 font-mono text-xs flex-shrink-0">
+              <option value="en">English (India)</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+              <option value="tanglish">Tanglish</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="hinglish">Hinglish</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+              <option value="ml">മലയാളം (Malayalam)</option>
+              <option value="mr">मराठी (Marathi)</option>
+              <option value="bn">বাংলা (Bengali)</option>
+              <option value="gu">ગુજરાતી (Gujarati)</option>
+              <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+            </select>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="streamer privacy mask hide blur balance room id wallet">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-eye-slash"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Global Streamer Privacy Shield</div>
+                <div class="font-body text-xs text-[#94A3B8]">Masks Wallet balances, TX Points, Ticket Codes &amp; Room IDs on every page</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefStreamer" onchange="toggleStreamerGlobal(this.checked)"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="font size text scale compact large accessibility">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-text-height"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Interface Text Scale</div>
+                <div class="font-body text-xs text-[#94A3B8]">Adjust typography comfort across mobile &amp; desktop</div>
+              </div>
+            </div>
+            <select id="prefFontScale" onchange="setFontScale(this.value)" class="tx-input w-32 font-mono text-xs flex-shrink-0">
+              <option value="compact">Compact</option>
+              <option value="standard">Standard</option>
+              <option value="large">Large</option>
+            </select>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="compact tournament list cards scroll">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-list-ul"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Compact Tournament Cards</div>
+                <div class="font-body text-xs text-[#94A3B8]">Fits more live lobbies on screen in Explore &amp; Matches</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefCompact" onchange="togglePref('tournyx_compact', this.checked, 'Compact Cards')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="ping overlay latency network indicator">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-wifi"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Global Server Ping Badge</div>
+                <div class="font-body text-xs text-[#94A3B8]">Displays live IN-SOUTH-1 latency indicator across pages</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefPing" onchange="togglePref('tournyx_ping_overlay', this.checked, 'Global Ping Badge')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="reduced motion animations disable calm">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#94A3B8]"><i class="fa-solid fa-wand-sparkles"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Reduce Decorative Motion</div>
+                <div class="font-body text-xs text-[#94A3B8]">Disables ambient particles and hover animations</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefReducedMotion" onchange="toggleReducedMotion(this.checked)"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row hidden lg:flex" data-setting-row data-keywords="desktop sidebar collapsed icon rail">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-table-columns"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Compact Desktop Icon Sidebar</div>
+                <div class="font-body text-xs text-[#94A3B8]">Start with a slim 78px rail on desktop monitors</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefSidebarCollapsed" onchange="toggleSidebarPref(this.checked)"><span class="tx-slider"></span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 2A: NATIVE APP ENGINE SUPERPOWERS (APP MODE ONLY!)
+           ======================================================= -->
+      <section id="secNativeApp" data-setting-group class="hidden space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="font-mono text-[11px] font-bold text-[#10B981] uppercase tracking-widest">2. Native App Engine Controls</h2>
+          <span class="px-2 py-0.5 rounded bg-[#10B981]/16 font-mono text-[9.5px] font-black text-[#10B981] uppercase">NATIVE ONLY</span>
+        </div>
+        <div class="glass-surface rounded-3xl overflow-hidden border border-[#10B981]/30">
+
+          <div class="setting-row" data-setting-row data-keywords="120hz game mode high refresh rate android native">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-bolt"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">120Hz High-Refresh Game Mode</div>
+                <div class="font-body text-xs text-[#94A3B8]">Unlocks maximum display refresh rate on supported Android screens</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefGame120Hz" onchange="toggleNativeFeature('tournyx_game_mode_120hz', this.checked, '120Hz Game Mode')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="screenshot block flag secure privacy shield payment">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-shield-halved"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">OS Screenshot Shield (FLAG_SECURE)</div>
+                <div class="font-body text-xs text-[#94A3B8]">Blocks screen recording &amp; screenshots on PIN Vault &amp; Payout pages</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefFlagSecure" onchange="toggleNativeFeature('tournyx_flag_secure', this.checked, 'OS Screenshot Shield')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="60s pinned room password notification android status bar">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-key"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">60s Pinned Room Password Bar</div>
+                <div class="font-body text-xs text-[#94A3B8]">Pins copied Room ID &amp; Pass in notification shade while launching your game</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefRoomPin60s" onchange="togglePref('tournyx_room_pin_60s', this.checked, '60s Pinned Room Vault')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="offline match vault zero internet venue slots">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-cloud-slash"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Zero-Internet Offline Match Vault</div>
+                <div class="font-body text-xs text-[#94A3B8]">Pre-caches registered match slots &amp; Arena Passes for offline LAN venues</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefOfflineVault" onchange="togglePref('tournyx_offline_vault', this.checked, 'Offline Match Vault')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="desktop tray minimize windows macos background">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-window-minimize"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Background Tray &amp; Exit Guard</div>
+                <div class="font-body text-xs text-[#94A3B8]">Double-tap back guard on mobile • Minimize to system tray on PC/Mac</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefExitGuard" onchange="togglePref('tournyx_back_exit_guard', this.checked, 'Exit Guard')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="app update version check apk installer">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-arrows-rotate"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Check for Native App Update</div>
+                <div id="nativeUpdateStatus" class="font-body text-xs text-[#94A3B8]">Installed: v11.2.0 • Checks live app-version.json manifest</div>
+              </div>
+            </div>
+            <button onclick="checkNativeAppUpdate()" type="button" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold text-[#10B981] uppercase flex-shrink-0">Check Now</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 2B: WEBSITE & PWA ENGINE (WEBSITE BROWSER MODE ONLY!)
+           ======================================================= -->
+      <section id="secWebPwa" data-setting-group class="hidden space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="font-mono text-[11px] font-bold text-[#38BDF8] uppercase tracking-widest">2. Website &amp; Progressive Web App (PWA)</h2>
+          <span class="px-2 py-0.5 rounded bg-[#38BDF8]/16 font-mono text-[9.5px] font-black text-[#38BDF8] uppercase">WEB MODE</span>
+        </div>
+        <div class="glass-surface rounded-3xl overflow-hidden border border-[#38BDF8]/30">
+
+          <div class="setting-row" data-setting-row data-keywords="pwa install web app home screen desktop">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-rocket"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Install Tournyx Web App (PWA)</div>
+                <div class="font-body text-xs text-[#94A3B8]">Launch full-screen with zero browser bars on Phone or Desktop</div>
+              </div>
+            </div>
+            <button id="btnInstallPwa" onclick="triggerPwaInstall()" type="button" class="btn-emerald min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] uppercase flex-shrink-0">Install</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="browser notifications permission push alert">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-bell"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Browser Push Permission</div>
+                <div id="browserPermStatus" class="font-body text-xs text-[#94A3B8]">Status: Checking browser permission...</div>
+              </div>
+            </div>
+            <button onclick="requestBrowserNotifications()" type="button" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase flex-shrink-0">Enable</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="service worker cache update refresh">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-rotate"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Refresh Service Worker Assets</div>
+                <div class="font-body text-xs text-[#94A3B8]">Pulls latest UI scripts without logging you out</div>
+              </div>
+            </div>
+            <button onclick="forceRefreshServiceWorker()" type="button" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold uppercase flex-shrink-0">Refresh</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="keyboard shortcuts hotkeys desktop escape">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-keyboard"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Keyboard Shortcuts &amp; Native App</div>
+                <div class="font-body text-xs text-[#94A3B8]">View desktop hotkeys or switch to 120Hz Native APK/EXE</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button onclick="openModal('shortcutsModal')" type="button" class="btn-ghost min-h-[36px] px-3 rounded-xl font-mono text-[10.5px] uppercase">Keys</button>
+              <a href="download.html" class="btn-primary min-h-[36px] px-3 rounded-xl font-mono text-[10.5px] uppercase inline-flex items-center">Get App</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 3: MATCHMAKING, PRIMARY GAME & SOCIAL
+           ======================================================= -->
+      <section id="secMatchmaking" data-setting-group class="space-y-2.5">
+        <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">3. Matchmaking &amp; Squad Social</h2>
+        <div class="glass-surface rounded-3xl overflow-hidden">
+
+          <div class="setting-row" data-setting-row data-keywords="primary game free fire bgmi codm valorant default">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-gamepad"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Primary Esports Title</div>
+                <div class="font-body text-xs text-[#94A3B8]">Prioritizes your main game across Explore, Scrims &amp; Reels</div>
+              </div>
+            </div>
+            <select id="prefPrimaryGame" onchange="saveSelectPref('tournyx_primary_game', this.value, 'Primary Game')" class="tx-input w-40 font-mono text-xs flex-shrink-0">
+              <option value="Free Fire MAX">Free Fire MAX</option>
+              <option value="BGMI">BGMI India</option>
+              <option value="CODM">COD Mobile</option>
+              <option value="Valorant">Valorant PC</option>
+            </select>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="region server routing india tamil nadu asia global">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-globe"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Matchmaking Server Region</div>
+                <div class="font-body text-xs text-[#94A3B8]">Optimizes lobby routing &amp; regional state rankings</div>
+              </div>
+            </div>
+            <select id="prefRegion" onchange="saveSelectPref('tournyx_region', this.value, 'Matchmaking Region')" class="tx-input w-40 font-mono text-xs flex-shrink-0">
+              <option value="India">India (IN-SOUTH-1)</option>
+              <option value="Tamil Nadu">Tamil Nadu Circuit</option>
+              <option value="South India">South India</option>
+              <option value="Asia">Asia Pacific</option>
+              <option value="Global">Global Open</option>
+            </select>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="auto copy room id clipboard unlock match">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-regular fa-copy"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Auto-Copy Room ID on Unlock</div>
+                <div class="font-body text-xs text-[#94A3B8]">Copies Room ID instantly when opening an active tournament card</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefAutoCopyRoom" onchange="togglePref('tournyx_auto_copy_room', this.checked, 'Auto-Copy Room ID')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="auto join waitlist slots dropped">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-clock-rotate-left"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Auto-Join Waitlist</div>
+                <div class="font-body text-xs text-[#94A3B8]">Claim dropped slots automatically in full scrims</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefWaitlist" onchange="togglePref('tournyx_waitlist', this.checked, 'Auto-Join Waitlist')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="clan invites auto accept squadmates">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-handshake"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Auto-Accept Clan Invites</div>
+                <div class="font-body text-xs text-[#94A3B8]">Fast-track lobby invites from verified clan captains</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefAutoClan" onchange="togglePref('tournyx_autoclan', this.checked, 'Auto-Accept Clan')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="dnd do not disturb block invites match">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FB7185]"><i class="fa-solid fa-ban"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Match Do Not Disturb (DND)</div>
+                <div class="font-body text-xs text-[#94A3B8]">Blocks all non-captain invites while you are in an active lobby</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefDnd" onchange="togglePref('tournyx_dnd', this.checked, 'Do Not Disturb')"><span class="tx-slider"></span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 4: SQUAD VOICE QoS, CLUTCH REELS & DATA SAVER
+           ======================================================= -->
+      <section id="secVoiceReels" data-setting-group class="space-y-2.5">
+        <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">4. HD Clan Voice, Clutch Reels &amp; Bandwidth</h2>
+        <div class="glass-surface rounded-3xl overflow-hidden">
+
+          <div class="setting-row" data-setting-row data-keywords="voice noise suppression echo microphone webrtc clan">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-microphone-lines"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">AI Noise Suppression &amp; Echo Filter</div>
+                <div class="font-body text-xs text-[#94A3B8]">Filters fan &amp; background noise during Clan Voice comms</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefVoiceNs" onchange="togglePref('tournyx_voice_ns', this.checked, 'Voice Noise Filter')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="background clan voice keep alive call">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-headset"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Keep Clan Voice Alive Across Pages</div>
+                <div class="font-body text-xs text-[#94A3B8]">Persistent floating squad comms bar while browsing or in-game</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefVoiceBg" onchange="togglePref('tournyx_voice_bg', this.checked, 'Background Clan Voice')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="reels autoplay video clutch feed">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FB7185]"><i class="fa-solid fa-clapperboard"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Auto-Play 9:16 Clutch Reels</div>
+                <div class="font-body text-xs text-[#94A3B8]">Automatically plays highlight clips in the Reels feed</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefReelsAutoplay" onchange="togglePref('tournyx_reels_autoplay', this.checked, 'Reels Auto-Play')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="reels quality 1080p 720p video resolution">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-film"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Reels Streaming Quality</div>
+                <div class="font-body text-xs text-[#94A3B8]">Control video quality on 5G vs. 4G mobile data</div>
+              </div>
+            </div>
+            <select id="prefReelsQuality" onchange="saveSelectPref('tournyx_reels_quality', this.value, 'Reels Quality')" class="tx-input w-36 font-mono text-xs flex-shrink-0">
+              <option value="1080p">1080p HD</option>
+              <option value="720p">720p Balanced</option>
+              <option value="saver">Data Saver</option>
+            </select>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="data saver low bandwidth 3g 4g hotspot">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-signal"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Low-Data Saver Mode</div>
+                <div class="font-body text-xs text-[#94A3B8]">Reduces banner preloads &amp; media bandwidth on mobile hotspots</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefDataSaver" onchange="togglePref('tournyx_data_saver', this.checked, 'Low-Data Mode')"><span class="tx-slider"></span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 5: ALERTS, PUSH SYNC & QUIET HOURS
+           ======================================================= -->
+      <section id="secAlerts" data-setting-group class="space-y-2.5">
+        <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">5. Alerts, Reminders &amp; Quiet Hours</h2>
+        <div class="glass-surface rounded-3xl overflow-hidden">
+
+          <div class="setting-row" data-setting-row data-keywords="onesignal push notification bind sync">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-satellite-dish"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">OneSignal Push Device Binding</div>
+                <div id="pushBindStatus" class="font-body text-xs text-[#94A3B8]">Ensures Room ID &amp; UTR alerts reach this device</div>
+              </div>
+            </div>
+            <button onclick="resyncOneSignalPush()" type="button" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase flex-shrink-0">Re-Sync</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="whatsapp room id alerts notifications">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#25D366]"><i class="fa-brands fa-whatsapp"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">WhatsApp Room ID Alerts</div>
+                <div class="font-body text-xs text-[#94A3B8]">Deliver Room ID &amp; Password alerts via WhatsApp Care</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefWaAlerts" onchange="togglePref('tournyx_wa_alerts', this.checked, 'WhatsApp Alerts')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="payout utr withdrawal alerts finance">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Payout &amp; UTR Dispatch Alerts</div>
+                <div class="font-body text-xs text-[#94A3B8]">Instant push when Tournyx Finance updates your withdrawal or reward</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefPayoutAlerts" onchange="togglePref('tournyx_payout_alerts', this.checked, 'Payout Alerts')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="tournament drop alerts organizers events">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-parachute-box"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Tournament &amp; Scrim Drop Alerts</div>
+                <div class="font-body text-xs text-[#94A3B8]">Notify when organizers publish new prize cups</div>
+              </div>
+            </div>
+            <label class="tx-switch"><input type="checkbox" id="prefDrops" onchange="togglePref('tournyx_drop_alerts', this.checked, 'Tournament Drops')"><span class="tx-slider"></span></label>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="match start reminder minutes timer">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-regular fa-clock"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Match Start Reminder Lead Time</div>
+                <div class="font-body text-xs text-[#94A3B8]">How early to ping your squad before lobby launch</div>
+              </div>
+            </div>
+            <select id="prefReminders" onchange="saveSelectPref('tournyx_reminders', this.value, 'Match Reminders')" class="tx-input w-28 font-mono text-xs flex-shrink-0">
+              <option value="5m">5 Mins</option>
+              <option value="15m">15 Mins</option>
+              <option value="30m">30 Mins</option>
+            </select>
+          </div>
+
+          <div class="setting-row flex-wrap" data-setting-row data-keywords="quiet hours sleep silence ist schedule">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-moon"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Quiet Hours (IST Sleep Mode)</div>
+                <div class="font-body text-xs text-[#94A3B8]">Mutes promotional drops during rest hours (keeps Room IDs active)</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <input type="time" id="prefQuietStart" value="23:00" onchange="saveSelectPref('tournyx_quiet_start', this.value, 'Quiet Start')" class="tx-input w-24 min-h-[36px] py-1 px-2 font-mono text-[11px]">
+              <span class="font-mono text-xs text-[#64748B]">–</span>
+              <input type="time" id="prefQuietEnd" value="07:00" onchange="saveSelectPref('tournyx_quiet_end', this.value, 'Quiet End')" class="tx-input w-24 min-h-[36px] py-1 px-2 font-mono text-[11px]">
+              <label class="tx-switch"><input type="checkbox" id="prefQuietHours" onchange="togglePref('tournyx_quiet_hours', this.checked, 'Quiet Hours')"><span class="tx-slider"></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 6: HAPTICS, AUDIO & SECURITY VAULT
+           ======================================================= -->
+      <section id="secSecurity" data-setting-group class="space-y-2.5">
+        <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">6. Haptics, Audio &amp; Security Vault</h2>
+        <div class="glass-surface rounded-3xl overflow-hidden">
+
+          <div class="setting-row" data-setting-row data-keywords="haptic vibration feedback pulse">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-mobile-vibrate fa-mobile-screen"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Tactile Haptic Engine</div>
+                <div class="font-body text-xs text-[#94A3B8]">Crisp micro-vibrations on button presses &amp; match alerts</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button onclick="testHapticPulse()" type="button" class="btn-ghost min-h-[34px] px-2.5 rounded-lg font-mono text-[10px] uppercase">Test</button>
+              <label class="tx-switch"><input type="checkbox" id="prefHaptics" onchange="togglePref('tournyx_haptics', this.checked, 'Haptic Engine')"><span class="tx-slider"></span></label>
+            </div>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="sound effects sfx audio click ui">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-volume-high"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Web Audio UI Sound Effects</div>
+                <div class="font-body text-xs text-[#94A3B8]">Subtle synthesized esports clicks &amp; confirmation chimes</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button onclick="playUiSynthBeep(true)" type="button" class="btn-ghost min-h-[34px] px-2.5 rounded-lg font-mono text-[10px] uppercase">Test</button>
+              <label class="tx-switch"><input type="checkbox" id="prefSfx" onchange="togglePref('tournyx_sfx', this.checked, 'UI Sound Effects')"><span class="tx-slider"></span></label>
+            </div>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="pin vault security withdraw password 4 digit">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-vault"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">4-Digit Payout Vault Security PIN</div>
+                <div id="vaultPinStatusText" class="font-body text-xs text-[#94A3B8]">Server-hashed bcrypt PIN protecting UPI withdrawals</div>
+              </div>
+            </div>
+            <a href="withdraw.html?vault=1" onclick="return handleProtectedNav(event)" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold text-[#10B981] uppercase inline-flex items-center flex-shrink-0">Manage PIN</a>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="device fingerprint security hash id">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-fingerprint"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Device Anti-Fraud Fingerprint</div>
+                <div id="deviceFpDisplay" class="font-mono text-[11px] text-[#38BDF8] truncate" data-no-translate>txd_••••</div>
+              </div>
+            </div>
+            <button onclick="copyDeviceFingerprint()" type="button" class="btn-ghost min-h-[36px] px-3 rounded-xl font-mono text-[10.5px] uppercase flex-shrink-0">Copy ID</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 7: STORAGE, PROFILE BACKUP, DPDP PORTABILITY & DANGER ZONE
+           ======================================================= -->
+      <section id="secStorageDanger" data-setting-group class="space-y-2.5">
+        <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">7. Storage, Data Portability (DPDP) &amp; Account Safety</h2>
+        <div class="glass-surface rounded-3xl overflow-hidden">
+
+          <div class="setting-row" data-setting-row data-keywords="clear cache storage memory free space glitch">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-broom"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Selective Cache Manager</div>
+                <div id="cacheSummaryDesc" class="font-body text-xs text-[#94A3B8]">Inspect &amp; clear temporary caches without logging out</div>
+              </div>
+            </div>
+            <button onclick="openCacheManagerModal()" type="button" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold uppercase flex-shrink-0">Manage</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="backup export import settings json profile transfer">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#C4B5FD]"><i class="fa-solid fa-file-code"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Backup / Restore Settings Profile</div>
+                <div class="font-body text-xs text-[#94A3B8]">Export or import your JSON setup across devices</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button onclick="exportSettingsProfileJSON()" type="button" class="btn-ghost min-h-[36px] px-3 rounded-xl font-mono text-[10.5px] uppercase">Export</button>
+              <button onclick="document.getElementById('importSettingsFile').click()" type="button" class="btn-ghost min-h-[36px] px-3 rounded-xl font-mono text-[10.5px] uppercase">Import</button>
+              <input type="file" id="importSettingsFile" accept="application/json" onchange="importSettingsProfileJSON(event)" class="hidden">
+            </div>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="dpdp india download my data privacy portability json">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-file-shield"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Download All My Account Data (DPDP Act)</div>
+                <div class="font-body text-xs text-[#94A3B8]">Official sanitized JSON copy of your profile, settings &amp; ledger</div>
+              </div>
+            </div>
+            <button id="btnDpdpExport" onclick="exportDpdpAccountData()" type="button" class="btn-emerald min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] uppercase flex-shrink-0">Download</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="reset factory default preferences">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-rotate-left"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Reset Preferences to Default</div>
+                <div class="font-body text-xs text-[#94A3B8]">Restores factory settings while keeping your account signed in</div>
+              </div>
+            </div>
+            <button onclick="resetPreferencesToDefaults()" type="button" class="btn-ghost min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] uppercase flex-shrink-0">Reset</button>
+          </div>
+
+          <div class="setting-row" data-setting-row data-keywords="logout sign out exit device">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-power-off"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-white">Sign Out Current Device</div>
+                <div class="font-body text-xs text-[#94A3B8]">Safely ends your session on this browser or app</div>
+              </div>
+            </div>
+            <button onclick="logoutCurrentDevice()" type="button" class="btn-ghost min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold text-[#FBBF24] uppercase flex-shrink-0">Log Out</button>
+          </div>
+
+          <div class="setting-row bg-[#F43F5E]/[0.04]" data-setting-row data-keywords="delete account danger erase permanent">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="setting-icon text-[#FB7185] border-[#F43F5E]/35"><i class="fa-solid fa-triangle-exclamation"></i></div>
+              <div class="min-w-0">
+                <div class="font-display text-sm font-extrabold text-[#FDA4AF]">Delete Account Permanently</div>
+                <div class="font-body text-xs text-[#94A3B8]">Escrow-protected erasure (blocked if winnings ≥ ₹50 or payout pending)</div>
+              </div>
+            </div>
+            <button onclick="openDeleteAccountModal()" type="button" class="btn-danger min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] uppercase flex-shrink-0">Delete</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MODULE 8: LEGAL, COMPLIANCE & 24/7 SUPPORT LINKS
+           ======================================================= -->
+      <section class="glass-surface rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 font-mono text-xs text-[#94A3B8]">
+          <a href="terms.html" class="hover:text-[#38BDF8] transition-colors">Terms</a>
+          <span>•</span>
+          <a href="privacy.html" class="hover:text-[#38BDF8] transition-colors">Privacy &amp; DPDP</a>
+          <span>•</span>
+          <a href="refund.html" class="hover:text-[#38BDF8] transition-colors">Refund Policy</a>
+          <span>•</span>
+          <a href="support.html" class="hover:text-[#38BDF8] transition-colors">Support</a>
+        </div>
+        <a href="https://wa.me/918608205254?text=Hello%20Tournyx%20Support%2C%20I%20need%20help%20with%20App%20Settings." target="_blank" rel="noopener noreferrer"
+          class="min-h-[38px] px-4 rounded-xl bg-[#25D366]/14 border border-[#25D366]/45 font-mono text-xs font-bold text-[#25D366] inline-flex items-center gap-1.5">
+          <i class="fa-brands fa-whatsapp text-sm"></i><span>24/7 Care Desk</span>
+        </a>
+      </section>
+
+      <!-- Institutional Footer -->
+      <footer class="pt-4 border-t border-white/[0.08] flex flex-col md:flex-row items-center justify-between gap-2 text-center font-mono text-[10.5px] text-[#94A3B8] uppercase" data-no-translate>
+        <span>© 2026 TOURNYX ESPORTS PVT LTD • APP ENGINE v11.2.0</span>
+        <span>POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- MOBILE-WEB BOTTOM NAVIGATION (AUTO-HIDDEN INSIDE DEDICATED NATIVE APP SHELL) -->
+  <nav id="auroraWebNav" class="tx-aurora-web-nav" aria-label="Mobile Web Navigation">
+    <a href="index.html" class="tx-aurora-tab"><i class="fa-solid fa-house"></i><span>Home</span></a>
+    <a href="explore.html" class="tx-aurora-tab"><i class="fa-solid fa-compass"></i><span>Explore</span></a>
+    <a href="tickets.html" onclick="return handleProtectedNav(event)" class="tx-aurora-tab"><i class="fa-solid fa-ticket"></i><span>Tickets</span></a>
+    <a href="profile.html" onclick="return handleProtectedNav(event)" class="tx-aurora-tab"><i class="fa-solid fa-user"></i><span>Profile</span></a>
+    <a href="settings.html" aria-current="page" class="tx-aurora-tab is-active"><i class="fa-solid fa-sliders"></i><span>Engine</span></a>
+  </nav>
+
+  <!-- =========================================================
+       5. LIQUID GLASS MODALS (CACHE MANAGER, SHORTCUTS, SAFE DELETE, LOGIN)
+       ========================================================= -->
+
+  <!-- MODAL A: SELECTIVE LOCAL CACHE MANAGER -->
+  <div id="cacheManagerModal" class="sheet-overlay" style="z-index: 6400;" role="dialog" aria-modal="true" aria-label="Selective Cache Manager">
+    <div class="sheet-card narrow">
+      <div class="px-5 py-4 border-b border-white/[0.09] bg-[#0A0C16] flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-base font-extrabold text-[#38BDF8]"><i class="fa-solid fa-broom mr-1.5"></i>Selective Cache Manager</h3>
+          <span class="font-mono text-[10.5px] text-[#94A3B8]">Preserves your login session &amp; saved preferences</span>
+        </div>
+        <button onclick="closeModal('cacheManagerModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+      </div>
+      <div class="sheet-scroll-body p-5 space-y-3">
+        <div id="cacheBucketsList" class="space-y-2"></div>
+        <button onclick="clearAllTempCaches()" type="button" class="btn-primary w-full min-h-[46px] rounded-2xl font-display text-xs uppercase">Clear All Temporary Caches</button>
+      </div>
     </div>
+  </div>
 
-    <div class="bottom-sheet-overlay" id="deleteModal">
-        <div class="bottom-sheet">
-            <div class="sheet-header">
-                <div class="sheet-title text-danger"><i class="fa-solid fa-skull"></i> Danger Zone</div>
-                <i class="fa-solid fa-xmark close-sheet" onclick="closeModal('deleteModal')"></i>
-            </div>
-            <p style="color:#aaa; font-size:0.9rem; margin-bottom: 20px;">
-                Deleting your account is permanent. All your tournament history, clan memberships, and wallet balance will be erased forever. This cannot be undone.
-            </p>
-            <button class="btn-danger" id="btnDelete" onclick="executeAccountDeletion()"><i class="fa-solid fa-trash-can"></i> I understand, Delete Account</button>
-        </div>
+  <!-- MODAL B: DESKTOP KEYBOARD SHORTCUTS -->
+  <div id="shortcutsModal" class="sheet-overlay" style="z-index: 6450;" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts">
+    <div class="sheet-card narrow p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-base font-extrabold text-[#38BDF8]"><i class="fa-solid fa-keyboard mr-2"></i>Desktop Hotkeys</h3>
+        <button onclick="closeModal('shortcutsModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+      </div>
+      <div class="p-4 rounded-2xl glass-inset divide-y divide-white/[0.08] font-mono text-xs">
+        <div class="py-2 flex justify-between"><span class="text-[#94A3B8]">Close Active Modal / Drawer</span><kbd class="px-2 py-0.5 rounded bg-white/10 text-white">ESC</kbd></div>
+        <div class="py-2 flex justify-between"><span class="text-[#94A3B8]">Focus Settings Search</span><kbd class="px-2 py-0.5 rounded bg-white/10 text-white">/</kbd></div>
+        <div class="py-2 flex justify-between"><span class="text-[#94A3B8]">Enter 4-Digit Payout PIN</span><kbd class="px-2 py-0.5 rounded bg-white/10 text-white">0–9 / Backspace</kbd></div>
+        <div class="py-2 flex justify-between"><span class="text-[#94A3B8]">Toggle Sidebar Rail</span><kbd class="px-2 py-0.5 rounded bg-white/10 text-white">[</kbd></div>
+      </div>
+      <button onclick="closeModal('shortcutsModal')" type="button" class="btn-ghost w-full min-h-[42px] rounded-xl font-display text-xs uppercase">Close</button>
     </div>
+  </div>
 
-    <div id="customToast">Notification</div>
-
-    <nav class="bottom-nav">
-        <a class="nav-item" href="index.html">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
-        </a>
-        <a class="nav-item" href="explore.html">
-            <i class="fa-solid fa-compass"></i>
-            <span>Explore</span>
-        </a>
-        <a class="nav-item" href="matches.html">
-            <i class="fa-solid fa-trophy"></i>
-            <span>Matches</span>
-        </a>
-        
-        <div class="fab-slot">
-            <div class="floating-plus" onclick="window.location.href='tournament.html'">
-                <i class="fa-solid fa-plus"></i>
-            </div>
+  <!-- MODAL C: ESCROW-PROTECTED PERMANENT ACCOUNT DELETION -->
+  <div id="deleteAccountModal" class="sheet-overlay" style="z-index: 6600;" role="dialog" aria-modal="true" aria-label="Delete Account Confirmation">
+    <div class="sheet-card narrow">
+      <div class="px-5 py-4 border-b border-[#F43F5E]/30 bg-[#14080E] flex items-center justify-between">
+        <h3 class="font-display text-base font-extrabold text-[#FB7185]"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Permanent Account Erasure</h3>
+        <button onclick="closeModal('deleteAccountModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="deleteEscrowGuardBox" class="hidden p-3.5 rounded-2xl bg-[#F59E0B]/16 border border-[#F59E0B]/45 font-body text-xs text-[#FDE68A] leading-relaxed"></div>
+        <p class="font-body text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+          Deleting your Tournyx account permanently erases your profile, cloud preferences, and saved vault. This cannot be undone.
+        </p>
+        <div class="space-y-1.5">
+          <label for="deleteConfirmPhraseInput" class="font-mono text-[11px] font-bold text-[#FDA4AF] uppercase block">Type <strong class="text-white">DELETE</strong> to confirm *</label>
+          <input type="text" id="deleteConfirmPhraseInput" oninput="validateDeletePhrase()" placeholder="Type DELETE" class="tx-input uppercase font-mono text-sm">
         </div>
-        
-        <a class="nav-item" href="clans.html">
-            <i class="fa-solid fa-shield-halved"></i>
-            <span>Clan</span>
-        </a>
-        <a class="nav-item" href="tickets.html">
-            <div class="tx-ticket-composite">
-                <i class="fa-solid fa-ticket"></i>
-                <b class="tx-text">TX</b>
-            </div>
-            <span>Tickets</span>
-        </a>
-        <a class="nav-item active" href="profile.html">
-            <i class="fa-solid fa-user"></i>
-            <span>Profile</span>
-        </a>
-    </nav>
+        <button id="btnExecuteAccountDelete" onclick="executeSafeAccountDeletion()" type="button" disabled
+          class="btn-danger w-full min-h-[48px] rounded-2xl font-orbitron text-xs uppercase flex items-center justify-center gap-2">
+          <i class="fa-solid fa-trash-can"></i><span>Erase My Account Permanently</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
-    <script>
-        // --- SECURE API CONFIG & INIT ---
-        const API_URL = "https://script.google.com/macros/s/AKfycbyqqTpgaflxKJ9xH0jq7mJ_jLzcoNhas3gNo0h5gvoa_6r5Ae9NFxJAJp7ZoYNnMRKl/exec"; 
-        let currentUser = JSON.parse(localStorage.getItem('tournyx_user'));
+  <!-- MODAL D: GUEST SIGN-IN PROMPT -->
+  <div id="loginPromptModal" class="sheet-overlay" style="z-index: 7500;" role="dialog" aria-modal="true" aria-label="Sign In">
+    <div class="sheet-card narrow p-6 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-[#38BDF8]/18 border border-[#38BDF8]/45 flex items-center justify-center text-[#38BDF8] text-3xl">
+        <i class="fa-solid fa-user-shield"></i>
+      </div>
+      <h3 class="font-display text-lg font-extrabold text-white">Sign In to Sync Cloud Settings</h3>
+      <p class="font-body text-xs sm:text-sm text-[#94A3B8]">Sign in to save preferences to your Tournyx cloud account, manage your Payout Vault PIN, or export DPDP data.</p>
+      <a href="login.html" class="btn-primary w-full min-h-[48px] rounded-2xl font-display text-sm uppercase flex items-center justify-center gap-2">
+        <i class="fa-solid fa-right-to-bracket"></i> Sign In / Create ID
+      </a>
+      <button onclick="closeModal('loginPromptModal')" type="button" class="btn-ghost w-full min-h-[44px] rounded-2xl font-display text-xs uppercase">Continue Locally</button>
+    </div>
+  </div>
 
-        async function secureFetch(payload) {
-            try {
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain' },
-                    body: JSON.stringify(payload)
-                });
-                return await response.json();
-            } catch (error) {
-                console.error("Fetch Error:", error);
-                throw error;
-            }
+  <!-- HIGH-CONTRAST LIQUID GLASS TOAST -->
+  <div id="toast" class="fixed bottom-24 lg:bottom-6 right-4 left-4 sm:left-auto sm:w-96 z-[9999] transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none p-4 rounded-2xl flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div id="toastBadge" class="w-9 h-9 rounded-xl bg-[#10B981]/20 border border-[#10B981]/45 flex items-center justify-center flex-shrink-0 text-[#10B981]">
+        <i id="toastIcon" class="fa-solid fa-bolt text-sm"></i>
+      </div>
+      <div class="min-w-0">
+        <span class="font-mono text-[10px] text-[#94A3B8] tracking-widest uppercase font-bold block" data-no-translate>APP ENGINE</span>
+        <span id="toastMsg" class="font-body text-sm text-white font-semibold leading-snug break-words">Ready</span>
+      </div>
+    </div>
+    <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#CBD5E1] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
+  </div>
+<!-- === END PART 2A / PASTE PART 2B DIRECTLY BELOW THIS LINE === -->
+    <!-- =========================================================
+       6. TOURNYX v11.2 APP ENGINE, CLOUD SYNC & DIAGNOSTICS ENGINE
+       ========================================================= -->
+  <script>
+    (() => {
+      "use strict";
+
+      const CONFIG = {
+        DB_ENDPOINT: "https://zuatrwfrejnwfnldqqgy.supabase.co",
+        DB_PUBLIC_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g",
+        APP_BUILD_VERSION: "11.2.0",
+        DEVICE_FP_KEY: "tournyx_device_fp_v9",
+        QUERY_TIMEOUT_MS: 12000
+      };
+
+      const ACCENT_THEMES = {
+        aurora:   { id: "aurora",   label: "Aurora",   volt: "#38BDF8", cyan: "#38BDF8", purple: "#8B5CF6", bgCanvas: "#050508", borderCard: "rgba(255, 255, 255, 0.11)", vipOnly: false },
+        emerald:  { id: "emerald",  label: "Emerald",  volt: "#10B981", cyan: "#38BDF8", purple: "#059669", bgCanvas: "#050508", borderCard: "rgba(16, 185, 129, 0.24)",  vipOnly: false },
+        cyber:    { id: "cyber",    label: "Cyber",    volt: "#00F2FF", cyan: "#00F2FF", purple: "#6366F1", bgCanvas: "#050508", borderCard: "rgba(0, 242, 255, 0.22)",   vipOnly: false },
+        crimson:  { id: "crimson",  label: "Crimson",  volt: "#F43F5E", cyan: "#F59E0B", purple: "#E11D48", bgCanvas: "#050508", borderCard: "rgba(244, 63, 94, 0.24)",   vipOnly: false },
+        vip_gold: { id: "vip_gold", label: "VIP Gold", volt: "#FFD700", cyan: "#FBBF24", purple: "#D4AF37", bgCanvas: "#050508", borderCard: "rgba(245, 158, 11, 0.34)",  vipOnly: true  }
+      };
+
+      const DEFAULT_PREFS = {
+        tournyx_perf_auto: "1",
+        tournyx_perf_tier: "balanced",
+        tournyx_psm: "false",
+        tournyx_theme_id: "aurora",
+        tournyx_lang: "en",
+        tournyx_wallet_privacy: "false",
+        tournyx_streamer: "false",
+        tournyx_font_scale: "standard",
+        tournyx_compact: "false",
+        tournyx_ping_overlay: "true",
+        tournyx_reduced_motion: "false",
+        tournyx_sidebar_collapsed: "false",
+        tournyx_game_mode_120hz: "true",
+        tournyx_flag_secure: "true",
+        tournyx_room_pin_60s: "true",
+        tournyx_offline_vault: "true",
+        tournyx_back_exit_guard: "true",
+        tournyx_primary_game: "Free Fire MAX",
+        tournyx_region: "India",
+        tournyx_auto_copy_room: "true",
+        tournyx_waitlist: "false",
+        tournyx_autoclan: "false",
+        tournyx_dnd: "false",
+        tournyx_voice_ns: "true",
+        tournyx_voice_bg: "true",
+        tournyx_reels_autoplay: "true",
+        tournyx_reels_quality: "1080p",
+        tournyx_data_saver: "false",
+        tournyx_wa_alerts: "true",
+        tournyx_payout_alerts: "true",
+        tournyx_drop_alerts: "true",
+        tournyx_reminders: "15m",
+        tournyx_quiet_hours: "false",
+        tournyx_quiet_start: "23:00",
+        tournyx_quiet_end: "07:00",
+        tournyx_haptics: "true",
+        tournyx_sfx: "true"
+      };
+
+      const ALLOWED_PREF_KEYS = new Set(Object.keys(DEFAULT_PREFS));
+
+      const TEMP_CACHE_BUCKETS = [
+        { key: "tournyx_tickets_v90_cache", label: "Tickets & Wallet Cache" },
+        { key: "tournyx_withdraw_v112_cache", label: "Withdraw Ledger Cache" },
+        { key: "tournyx_refer_v112_cache", label: "Referral Stats Cache" },
+        { key: "tournyx_redeem_v112_cache", label: "Rewards Store Cache" },
+        { key: "tournyx_host_draft_v4", label: "Host Studio Draft" },
+        { key: "tournyx_txns", label: "Legacy Transaction Cache" },
+        { key: "tournyx_my_clans_cache", label: "Clan Roster Cache" }
+      ];
+
+      const IS_APP_ENV = Boolean(window.__TX_IS_DEDICATED_APP);
+
+      // Core State
+      let dbClient = null;
+      let isDbReady = false;
+      let isGuest = true;
+      let currentUser = { username: "Guest", ign: "Guest", email: "", is_premium: false, role: "player", winnings: 0 };
+
+      let hasVaultPin = false;
+      let pendingWithdrawalsCount = 0;
+      let accountWinnings = 0;
+      let deferredPwaPrompt = null;
+
+      let modalStack = [];
+      let inFlight = new Set();
+      let particleRafId = null;
+      let fpsProbeRafId = null;
+      let cloudSyncTimer = null;
+      let toastTimer = null;
+      let audioCtx = null;
+
+      // ============================================================================
+      // 1. UTILITIES, SAFE ESCAPING, SYNTH AUDIO & HAPTICS
+      // ============================================================================
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str).replace(/[&<>"'`=/]/g, (s) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "`": "&#x60;", "=": "&#x3D;"
+        }[s]));
+      }
+
+      function normStr(val) { return String(val || "").trim().toLowerCase(); }
+
+      function safeNum(val, fallback = 0) {
+        if (val === null || val === undefined || val === "") return fallback;
+        const cleaned = typeof val === "string" ? val.replace(/[^0-9.-]/g, "") : val;
+        const n = Number(cleaned);
+        return Number.isFinite(n) ? n : fallback;
+      }
+
+      function isVipUser() {
+        return String(currentUser?.is_premium).toLowerCase() === "true";
+      }
+
+      function safeAvatarUrl(url, seed = "Player") {
+        const s = String(url || "").trim();
+        if (/^https?:\/\//i.test(s)) return s;
+        return `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(seed || "Player")}`;
+      }
+
+      function getDeviceFp() {
+        try {
+          let fp = localStorage.getItem(CONFIG.DEVICE_FP_KEY);
+          if (!fp || fp.length < 12) {
+            fp = "txd_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+            localStorage.setItem(CONFIG.DEVICE_FP_KEY, fp);
+          }
+          return fp;
+        } catch (e) { return "txd_local"; }
+      }
+
+      function doHaptic(style = "light", force = false) {
+        if (!force && localStorage.getItem("tournyx_haptics") === "false") return;
+        try {
+          if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
+          if (window.Capacitor?.Plugins?.Haptics?.impact) {
+            window.Capacitor.Plugins.Haptics.impact({ style: style === "heavy" ? "HEAVY" : "LIGHT" });
+            return;
+          }
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 26 : 12);
+        } catch (e) {}
+      }
+
+      function testHapticPulse() {
+        doHaptic("heavy", true);
+        showToast("Haptic vibration pulse triggered!");
+      }
+
+      function playUiSynthBeep(force = false) {
+        if (!force && localStorage.getItem("tournyx_sfx") === "false") return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(640, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.11);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.12);
+          if (force) showToast("Web Audio UI chime played!");
+        } catch (e) {}
+      }
+
+      function showToast(msg, isError = false) {
+        doHaptic("light");
+        if (!isError) playUiSynthBeep(false);
+        const toast = document.getElementById("toast");
+        const badge = document.getElementById("toastBadge");
+        const icon = document.getElementById("toastIcon");
+        if (!toast) return;
+        const localized = window.TournyxI18n?.t ? window.TournyxI18n.t(String(msg || "")) : String(msg || "");
+        document.getElementById("toastMsg").textContent = localized;
+        badge.className = isError
+          ? "w-9 h-9 rounded-xl bg-[#F43F5E]/20 border border-[#F43F5E]/45 flex items-center justify-center flex-shrink-0 text-[#FB7185]"
+          : "w-9 h-9 rounded-xl bg-[#10B981]/20 border border-[#10B981]/45 flex items-center justify-center flex-shrink-0 text-[#10B981]";
+        icon.className = isError ? "fa-solid fa-triangle-exclamation text-sm" : "fa-solid fa-check text-sm";
+        toast.classList.remove("translate-y-24", "opacity-0");
+        toast.classList.add("translate-y-0", "opacity-100");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 3400);
+      }
+
+      function hideToast() {
+        const toast = document.getElementById("toast");
+        toast?.classList.add("translate-y-24", "opacity-0");
+        toast?.classList.remove("translate-y-0", "opacity-100");
+      }
+
+      function copyText(text, label = "Value") {
+        doHaptic();
+        const val = String(text || "").trim();
+        if (!val) return;
+        navigator.clipboard?.writeText(val).then(() => showToast(`${label} copied!`)).catch(() => {
+          const ta = document.createElement("textarea"); ta.value = val; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+          showToast(`${label} copied!`);
+        });
+      }
+
+      function saveJsonFileCrossPlatform(obj, filename) {
+        const jsonText = JSON.stringify(obj, null, 2);
+        if (window.TournyxNative?.platform === "android" && typeof window.TournyxNative.saveFile === "function") {
+          const b64 = btoa(unescape(encodeURIComponent(jsonText)));
+          window.TournyxNative.saveFile(filename, `data:application/json;base64,${b64}`, "application/json");
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([jsonText], { type: "application/json;charset=utf-8;" }));
+        a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+
+      // ============================================================================
+      // 2. ENVIRONMENT ROUTING (APP VS WEB), NAVIGATION & MODALS
+      // ============================================================================
+      function detectRuntimeLabel() {
+        if (!IS_APP_ENV) return "WEB BROWSER / PWA";
+        const ua = navigator.userAgent || "";
+        if (window.TournyxNative?.platform === "android" || window.TournyxAndroidBridge || /Android/i.test(ua)) return "ANDROID NATIVE APP";
+        if (/iPhone|iPad|iPod/i.test(ua)) return "IOS NATIVE SHELL";
+        if (window.__TAURI__ || window.__TAURI_INTERNALS__) {
+          return /Mac/i.test(ua) ? "MACOS DESKTOP APP" : "WINDOWS DESKTOP APP";
+        }
+        return "TOURNYX NATIVE APP";
+      }
+
+      function applyEnvironmentSections() {
+        document.getElementById("secNativeApp")?.classList.toggle("hidden", !IS_APP_ENV);
+        document.getElementById("pillJumpNative")?.classList.toggle("hidden", !IS_APP_ENV);
+        document.getElementById("secWebPwa")?.classList.toggle("hidden", IS_APP_ENV);
+        document.getElementById("pillJumpWeb")?.classList.toggle("hidden", IS_APP_ENV);
+
+        const badge = document.getElementById("envRuntimeBadge");
+        if (badge) {
+          const label = detectRuntimeLabel();
+          badge.innerHTML = `<i class="fa-solid ${IS_APP_ENV ? "fa-mobile-screen-button" : "fa-globe"}"></i><span>${escapeHtml(label)}</span>`;
+          badge.className = IS_APP_ENV
+            ? "px-3 py-1 rounded-full bg-[#10B981]/16 border border-[#10B981]/45 font-mono text-[10px] font-black text-[#10B981] uppercase inline-flex items-center gap-1.5"
+            : "px-3 py-1 rounded-full bg-[#38BDF8]/16 border border-[#38BDF8]/45 font-mono text-[10px] font-black text-[#38BDF8] uppercase inline-flex items-center gap-1.5";
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            if (!currentUser || currentUser.email === "guest@tournyx.com") {
-                alert("Please log in to access App Engine.");
-                window.location.href = "login.html";
-                return;
+        if (!IS_APP_ENV) updateBrowserNotificationStatus();
+      }
+
+      function toggleDesktopSidebar() {
+        doHaptic();
+        const collapsed = document.body.classList.toggle("sidebar-collapsed");
+        try { localStorage.setItem("tournyx_sidebar_collapsed", collapsed ? "true" : "false"); } catch (e) {}
+        const chk = document.getElementById("prefSidebarCollapsed");
+        if (chk) chk.checked = collapsed;
+        const btn = document.getElementById("sidebarToggleBtn");
+        if (btn) btn.innerHTML = `<i class="fa-solid ${collapsed ? "fa-angles-right" : "fa-angles-left"} text-xs"></i>`;
+      }
+
+      function toggleCommandDrawer(open) {
+        doHaptic();
+        document.getElementById("commandDrawer")?.classList.toggle("active", Boolean(open));
+        document.getElementById("drawerBackdrop")?.classList.toggle("active", Boolean(open));
+        if (open) {
+          document.body.classList.add("modal-open");
+          document.getElementById("auroraWebNav")?.classList.add("is-hidden");
+        } else if (document.querySelectorAll(".sheet-overlay.active").length === 0) {
+          document.body.classList.remove("modal-open");
+          document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
+        }
+      }
+
+      function openModal(id) {
+        doHaptic();
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!modalStack.includes(id)) modalStack.push(id);
+        el.classList.add("active");
+        document.body.classList.add("modal-open");
+        document.getElementById("auroraWebNav")?.classList.add("is-hidden");
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("active");
+        modalStack = modalStack.filter((m) => m !== id);
+        if (document.querySelectorAll(".sheet-overlay.active").length === 0 && !document.getElementById("commandDrawer")?.classList.contains("active")) {
+          document.body.classList.remove("modal-open");
+          document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
+        }
+      }
+
+      function handleUniversalBack() {
+        doHaptic();
+        if (document.getElementById("commandDrawer")?.classList.contains("active")) { toggleCommandDrawer(false); return true; }
+        if (modalStack.length > 0) { closeModal(modalStack[modalStack.length - 1]); return true; }
+        if (window.TournyxNative?.navigate) { window.TournyxNative.navigate("profile.html"); return true; }
+        if (window.history.length > 1 && document.referrer.includes(window.location.hostname)) window.history.back();
+        else window.location.href = "profile.html";
+        return false;
+      }
+
+      function handleProtectedNav(e) {
+        if (isGuest) { e.preventDefault(); toggleCommandDrawer(false); openModal("loginPromptModal"); return false; }
+        doHaptic();
+        return true;
+      }
+
+      // ============================================================================
+      // 3. LIVE HARDWARE DIAGNOSTICS, PING, FPS PROBE & GPU PARTICLES
+      // ============================================================================
+      function initGamerParticles() {
+        const canvas = document.getElementById("gamerParticlesCanvas");
+        if (!canvas) return;
+        if (particleRafId) { cancelAnimationFrame(particleRafId); particleRafId = null; }
+        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+        const reduced = document.documentElement.classList.contains("tx-reduced-motion");
+        if (tier === "lite" || reduced) { canvas.style.display = "none"; return; }
+
+        canvas.style.display = "block";
+        const ctx = canvas.getContext("2d");
+        let w = (canvas.width = window.innerWidth);
+        let h = (canvas.height = window.innerHeight);
+        const count = tier === "ultra" ? (w < 768 ? 14 : 26) : 10;
+        const palette = ["#8B5CF6", "#38BDF8", "#10B981", "#F59E0B"];
+        const pts = Array.from({ length: count }, (_, i) => ({
+          x: Math.random() * w, y: Math.random() * h,
+          r: Math.random() * 1.4 + 0.6, vx: (Math.random() - 0.5) * 0.28, vy: -Math.random() * 0.30 - 0.08,
+          col: palette[i % palette.length]
+        }));
+
+        let lastTs = 0;
+        const minDelta = tier === "ultra" ? 16 : 33;
+        function frame(ts) {
+          if (document.documentElement.getAttribute("data-perf-tier") === "lite" || document.documentElement.classList.contains("tx-reduced-motion")) {
+            canvas.style.display = "none"; particleRafId = null; return;
+          }
+          if (ts - lastTs >= minDelta && !document.hidden) {
+            lastTs = ts;
+            if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+              w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight;
             }
-            loadPreferences();
+            ctx.clearRect(0, 0, w, h);
+            for (const p of pts) {
+              p.x += p.vx; p.y += p.vy;
+              if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+              if (p.x < 0) p.x = w; if (p.x > w) p.x = 0;
+              ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.fillStyle = p.col; ctx.globalAlpha = 0.34; ctx.fill();
+            }
+          }
+          particleRafId = requestAnimationFrame(frame);
+        }
+        particleRafId = requestAnimationFrame(frame);
+      }
+
+      async function measureRealPing() {
+        const valEl = document.getElementById("hdrPingVal");
+        const dotEl = document.getElementById("hdrPingDot");
+        if (!valEl) return;
+        const t0 = performance.now();
+        try {
+          await fetch(CONFIG.DB_ENDPOINT + "/rest/v1/", { method: "HEAD", headers: { apikey: CONFIG.DB_PUBLIC_KEY } });
+          const ms = Math.max(8, Math.round(performance.now() - t0));
+          valEl.textContent = `${ms}MS`;
+          if (dotEl) dotEl.className = `w-1.5 h-1.5 rounded-full ${ms < 90 ? "bg-[#10B981]" : ms < 180 ? "bg-[#F59E0B]" : "bg-[#F43F5E]"}`;
+        } catch (e) {
+          valEl.textContent = "OFFLINE";
+          if (dotEl) dotEl.className = "w-1.5 h-1.5 rounded-full bg-[#F43F5E]";
+        }
+      }
+
+      function computeTotalLocalStorageKB() {
+        let totalChars = 0;
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            totalChars += (k?.length || 0) + (localStorage.getItem(k)?.length || 0);
+          }
+        } catch (e) {}
+        return ((totalChars * 2) / 1024).toFixed(1);
+      }
+
+      function probeGpuRenderer() {
+        try {
+          const c = document.createElement("canvas");
+          const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+          if (gl) {
+            const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+            const raw = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+            if (raw) return raw.replace(/ANGLE \((.*)\)/i, "$1").slice(0, 26);
+          }
+        } catch (e) {}
+        return "Hardware WebGL";
+      }
+
+      function probeLiveFps(cb) {
+        if (fpsProbeRafId) cancelAnimationFrame(fpsProbeRafId);
+        let frames = 0;
+        const t0 = performance.now();
+        function step(now) {
+          frames++;
+          if (now - t0 < 520) {
+            fpsProbeRafId = requestAnimationFrame(step);
+          } else {
+            const fps = Math.min(240, Math.max(15, Math.round((frames * 1000) / Math.max(1, now - t0))));
+            fpsProbeRafId = null;
+            cb(fps);
+          }
+        }
+        fpsProbeRafId = requestAnimationFrame(step);
+      }
+
+      async function runLiveDiagnostics(silent = false) {
+        const btn = document.getElementById("btnRunDiag");
+        if (!silent && btn) {
+          doHaptic("heavy");
+          btn.disabled = true;
+          btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Scanning...</span>`;
+        }
+
+        const cores = navigator.hardwareConcurrency || 4;
+        const ram = navigator.deviceMemory ? `${navigator.deviceMemory}GB+ RAM` : "Auto RAM";
+        const tier = (document.documentElement.getAttribute("data-perf-tier") || "balanced").toUpperCase();
+        const kb = computeTotalLocalStorageKB();
+
+        document.getElementById("diagHwVal").textContent = `${cores} Cores • ${ram}`;
+        document.getElementById("diagGpuVal").textContent = `${tier} • ${probeGpuRenderer()}`;
+        document.getElementById("diagStorageVal").textContent = `${kb} KB Used`;
+        document.getElementById("cacheSummaryDesc").textContent = `Total local storage footprint: ${kb} KB • Tap to clear temp caches`;
+
+        await measureRealPing();
+        probeLiveFps((fps) => {
+          document.getElementById("diagFpsVal").textContent = `${fps} FPS`;
+          if (!silent && btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-gauge-high"></i><span>Benchmark Device</span>`;
+            showToast(`Benchmark complete: ${fps} FPS • ${tier} Tier • ${kb} KB cache`);
+          }
+        });
+      }
+
+      // ============================================================================
+      // 4. PREFERENCE LOAD, CROSS-PAGE SYNC & CLOUD SAVE ENGINE
+      // ============================================================================
+      function initDatabaseEngine() {
+        if (window.supabase && CONFIG.DB_ENDPOINT && CONFIG.DB_PUBLIC_KEY) {
+          dbClient = window.supabase.createClient(CONFIG.DB_ENDPOINT, CONFIG.DB_PUBLIC_KEY, {
+            auth: { persistSession: true, autoRefreshToken: true }
+          });
+          isDbReady = true;
+        }
+      }
+
+      async function safeQuery(executor, fallbackData = null) {
+        if (!isDbReady || !dbClient) return { data: fallbackData, error: new Error("Offline") };
+        try {
+          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), CONFIG.QUERY_TIMEOUT_MS));
+          const res = await Promise.race([Promise.resolve().then(executor), timeoutPromise]);
+          if (res?.error) return { data: fallbackData, error: res.error };
+          return { data: res?.data ?? fallbackData, error: null };
+        } catch (err) {
+          return { data: fallbackData, error: err };
+        }
+      }
+
+      function getPrefVal(key) {
+        const stored = localStorage.getItem(key);
+        return stored !== null ? stored : DEFAULT_PREFS[key];
+      }
+
+      function gatherAllPreferencesObject() {
+        const out = {};
+        for (const k of ALLOWED_PREF_KEYS) {
+          out[k] = getPrefVal(k);
+        }
+        return out;
+      }
+
+      function renderAllPreferenceControls() {
+        // 1. Graphics Tier
+        const isAuto = getPrefVal("tournyx_perf_auto") !== "0";
+        document.getElementById("prefPerfTier").value = isAuto ? "auto" : getPrefVal("tournyx_perf_tier");
+
+        // 2. Accent Theme Swatches
+        const activeTheme = getPrefVal("tournyx_theme_id") || "aurora";
+        document.querySelectorAll("[data-theme-id]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.themeId === activeTheme);
         });
 
-        // --- UX HELPERS ---
-        function triggerHaptic() {
-            if(localStorage.getItem('tournyx_haptics') !== 'false' && navigator.vibrate) {
-                navigator.vibrate(40); // Standard soft vibration
+        // 3. Language, Font Scale, Display Switches
+        const curLang = (window.TournyxI18n?.getLanguage?.() || getPrefVal("tournyx_lang") || "en").toLowerCase();
+        const langSel = document.getElementById("prefLanguageSelect");
+        if (langSel && Array.from(langSel.options).some((o) => o.value === curLang)) langSel.value = curLang;
+
+        document.getElementById("prefStreamer").checked = getPrefVal("tournyx_wallet_privacy") === "true" || getPrefVal("tournyx_streamer") === "true";
+        document.getElementById("prefFontScale").value = getPrefVal("tournyx_font_scale") || "standard";
+        document.getElementById("prefCompact").checked = getPrefVal("tournyx_compact") === "true";
+        document.getElementById("prefPing").checked = getPrefVal("tournyx_ping_overlay") !== "false";
+        document.getElementById("prefReducedMotion").checked = getPrefVal("tournyx_reduced_motion") === "true";
+        document.getElementById("prefSidebarCollapsed").checked = getPrefVal("tournyx_sidebar_collapsed") === "true";
+
+        // 4. Native App Controls
+        document.getElementById("prefGame120Hz").checked = getPrefVal("tournyx_game_mode_120hz") !== "false";
+        document.getElementById("prefFlagSecure").checked = getPrefVal("tournyx_flag_secure") !== "false";
+        document.getElementById("prefRoomPin60s").checked = getPrefVal("tournyx_room_pin_60s") !== "false";
+        document.getElementById("prefOfflineVault").checked = getPrefVal("tournyx_offline_vault") !== "false";
+        document.getElementById("prefExitGuard").checked = getPrefVal("tournyx_back_exit_guard") !== "false";
+
+        // 5. Matchmaking & Social
+        document.getElementById("prefPrimaryGame").value = getPrefVal("tournyx_primary_game") || "Free Fire MAX";
+        document.getElementById("prefRegion").value = getPrefVal("tournyx_region") || "India";
+        document.getElementById("prefAutoCopyRoom").checked = getPrefVal("tournyx_auto_copy_room") !== "false";
+        document.getElementById("prefWaitlist").checked = getPrefVal("tournyx_waitlist") === "true";
+        document.getElementById("prefAutoClan").checked = getPrefVal("tournyx_autoclan") === "true";
+        document.getElementById("prefDnd").checked = getPrefVal("tournyx_dnd") === "true";
+
+        // 6. Voice & Reels
+        document.getElementById("prefVoiceNs").checked = getPrefVal("tournyx_voice_ns") !== "false";
+        document.getElementById("prefVoiceBg").checked = getPrefVal("tournyx_voice_bg") !== "false";
+        document.getElementById("prefReelsAutoplay").checked = getPrefVal("tournyx_reels_autoplay") !== "false";
+        document.getElementById("prefReelsQuality").value = getPrefVal("tournyx_reels_quality") || "1080p";
+        document.getElementById("prefDataSaver").checked = getPrefVal("tournyx_data_saver") === "true";
+
+        // 7. Alerts & Quiet Hours
+        document.getElementById("prefWaAlerts").checked = getPrefVal("tournyx_wa_alerts") !== "false";
+        document.getElementById("prefPayoutAlerts").checked = getPrefVal("tournyx_payout_alerts") !== "false";
+        document.getElementById("prefDrops").checked = getPrefVal("tournyx_drop_alerts") !== "false";
+        document.getElementById("prefReminders").value = getPrefVal("tournyx_reminders") || "15m";
+        document.getElementById("prefQuietHours").checked = getPrefVal("tournyx_quiet_hours") === "true";
+        document.getElementById("prefQuietStart").value = getPrefVal("tournyx_quiet_start") || "23:00";
+        document.getElementById("prefQuietEnd").value = getPrefVal("tournyx_quiet_end") || "07:00";
+
+        // 8. Haptics, SFX & Device Fingerprint
+        document.getElementById("prefHaptics").checked = getPrefVal("tournyx_haptics") !== "false";
+        document.getElementById("prefSfx").checked = getPrefVal("tournyx_sfx") !== "false";
+
+        const fp = getDeviceFp();
+        document.getElementById("deviceFpDisplay").textContent = `${fp.slice(0, 8)}••••${fp.slice(-4)}`;
+      }
+
+      function scheduleCloudSettingsSave() {
+        const statusEl = document.getElementById("cloudSyncStatusText");
+        if (isGuest || !navigator.onLine) {
+          if (statusEl) statusEl.textContent = isGuest ? "Saved Locally (Sign In for Cloud Sync)" : "Saved Locally (Offline)";
+          return;
+        }
+        if (statusEl) statusEl.textContent = "Syncing to Tournyx Cloud...";
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(async () => {
+          const payload = gatherAllPreferencesObject();
+          const { data: res } = await safeQuery(() => dbClient.rpc("tx_settings_save", {
+            p_email: normStr(currentUser.email),
+            p_settings: payload,
+            p_device_meta: detectRuntimeLabel()
+          }), null);
+          if (statusEl) {
+            statusEl.textContent = res?.ok ? "Cloud Synced Across Devices ✓" : "Saved Locally (Run SQL for Cloud Sync)";
+          }
+        }, 680);
+      }
+
+      async function pullCloudSettings(isManual = false) {
+        const spin = document.getElementById("syncSpinIcon");
+        if (isManual && spin) spin.classList.add("fa-spin");
+
+        try {
+          const raw = localStorage.getItem("tournyx_user");
+          const parsed = raw && raw !== "undefined" ? JSON.parse(raw) : null;
+          if (parsed?.email && normStr(parsed.email) !== "guest@tournyx.com") {
+            currentUser = parsed;
+            isGuest = false;
+          } else {
+            isGuest = true;
+          }
+        } catch (e) { isGuest = true; }
+
+        const fullName = isGuest ? "Guest Player" : String(currentUser.username || currentUser.ign || "Player");
+        const avatar = safeAvatarUrl(currentUser.avatar, fullName.split(" ")[0]);
+        ["sidebarUserImg", "drawerUserImg"].forEach((id) => { const el = document.getElementById(id); if (el) el.src = avatar; });
+        ["sidebarUserName", "drawerUserName"].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = fullName; });
+        ["sidebarUserSub", "drawerUserSub"].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = isGuest ? "Local Mode" : currentUser.email; });
+
+        if (!isGuest && navigator.onLine) {
+          const { data: res } = await safeQuery(() => dbClient.rpc("tx_settings_get", { p_email: normStr(currentUser.email) }), null);
+          if (res?.ok) {
+            hasVaultPin = Boolean(res.has_vault_pin);
+            pendingWithdrawalsCount = safeNum(res.pending_withdrawals, 0);
+            accountWinnings = safeNum(res.profile?.winnings, 0);
+            if (res.profile) {
+              currentUser = { ...currentUser, ...res.profile };
+              document.documentElement.classList.toggle("theme-vip-gold", isVipUser());
             }
-        }
 
-        function showToast(msg, isError = false) {
-            const t = document.getElementById('customToast');
-            t.innerHTML = `<i class="fa-solid ${isError ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i> ${msg}`;
-            t.className = "show";
-            t.style.backgroundColor = isError ? "var(--accent-red)" : (document.documentElement.classList.contains('theme-vip') ? "#FFD700" : "var(--accent-cyan)");
-            t.style.color = isError ? "white" : "#000";
-            t.style.boxShadow = isError ? "0 5px 20px rgba(255,77,77,0.6)" : (document.documentElement.classList.contains('theme-vip') ? "0 5px 20px rgba(255,215,0,0.6)" : "0 5px 20px rgba(0,242,255,0.6)");
-            triggerHaptic();
-            setTimeout(() => t.className = "", 3000);
-        }
-
-        // --- PREFERENCES LOGIC ---
-        function loadPreferences() {
-            // Load Booleans
-            document.getElementById('prefStreamer').checked = localStorage.getItem('tournyx_streamer') === 'true';
-            document.getElementById('prefCompact').checked = localStorage.getItem('tournyx_compact') === 'true';
-            document.getElementById('prefPing').checked = localStorage.getItem('tournyx_ping_overlay') === 'true';
-            document.getElementById('prefWaitlist').checked = localStorage.getItem('tournyx_waitlist') === 'true';
-            document.getElementById('prefAutoClan').checked = localStorage.getItem('tournyx_autoclan') === 'true';
-            document.getElementById('prefDnd').checked = localStorage.getItem('tournyx_dnd') === 'true';
-            document.getElementById('prefWaAlerts').checked = localStorage.getItem('tournyx_wa_alerts') === 'true';
-            document.getElementById('prefDrops').checked = localStorage.getItem('tournyx_drop_alerts') === 'true';
-            
-            // Haptics Default is True
-            document.getElementById('prefHaptics').checked = localStorage.getItem('tournyx_haptics') !== 'false';
-            
-            // UI Performance (Inverted logic: If psm is true, animations are OFF)
-            document.getElementById('prefAnimations').checked = localStorage.getItem('tournyx_psm') !== 'true';
-
-            // Load Dropdowns
-            document.getElementById('prefRegion').value = localStorage.getItem('tournyx_region') || 'India';
-            document.getElementById('prefReminders').value = localStorage.getItem('tournyx_reminders') || '15m';
-            document.getElementById('prefLang').value = localStorage.getItem('tournyx_lang') || 'EN';
-        }
-
-        function toggleSetting(key, isEnabled, name) {
-            localStorage.setItem(key, isEnabled.toString());
-            let status = isEnabled ? "Enabled" : "Disabled";
-            showToast(`${name} ${status}`);
-            triggerHaptic();
-            syncSettingsToCloud();
-        }
-
-        function saveDropdown(key, val, name) {
-            localStorage.setItem(key, val);
-            showToast(`${name} set to ${val}`);
-            triggerHaptic();
-            syncSettingsToCloud();
-        }
-
-        function toggleAnimations(isEnabled) {
-            // If animations are enabled, power saving mode (psm) is FALSE.
-            localStorage.setItem('tournyx_psm', (!isEnabled).toString());
-            showToast(isEnabled ? "High Performance UI Enabled" : "Data Saver Enabled");
-            triggerHaptic();
-            
-            if(isEnabled) {
-                animPaused = false;
-                anim();
-            } else {
-                animPaused = true;
-                ctx.clearRect(0,0,canvas.width,canvas.height);
+            const pinTxt = document.getElementById("vaultPinStatusText");
+            if (pinTxt) {
+              pinTxt.textContent = hasVaultPin
+                ? "Status: ACTIVE ✓ (4-Digit Server-Hashed bcrypt PIN)"
+                : "Status: NOT SET — Create a 4-Digit PIN in Withdraw Vault";
             }
-            syncSettingsToCloud();
-        }
 
-        // --- SECURE CLOUD SYNC ENGINE ---
-        function syncSettingsToCloud() {
-            // Gather all 15 settings into a single JSON payload
-            let settingsObj = {
-                streamer_mode: localStorage.getItem('tournyx_streamer') === 'true',
-                performance_ui: localStorage.getItem('tournyx_psm') !== 'true',
-                compact_ui: localStorage.getItem('tournyx_compact') === 'true',
-                ping_overlay: localStorage.getItem('tournyx_ping_overlay') === 'true',
-                region: localStorage.getItem('tournyx_region') || 'India',
-                waitlist: localStorage.getItem('tournyx_waitlist') === 'true',
-                auto_clan: localStorage.getItem('tournyx_autoclan') === 'true',
-                dnd_mode: localStorage.getItem('tournyx_dnd') === 'true',
-                wa_alerts: localStorage.getItem('tournyx_wa_alerts') === 'true',
-                reminders: localStorage.getItem('tournyx_reminders') || '15m',
-                drop_alerts: localStorage.getItem('tournyx_drop_alerts') === 'true',
-                haptics: localStorage.getItem('tournyx_haptics') !== 'false',
-                language: localStorage.getItem('tournyx_lang') || 'EN'
-            };
-            
-            // Send to Google Sheets securely
-            secureFetch({ action: 'update_app_settings', email: currentUser.email, settings: JSON.stringify(settingsObj) })
-            .catch(e => console.log("Settings sync failed", e));
-        }
-
-        // --- SYSTEM ACTIONS ---
-        function clearAppCache() {
-            triggerHaptic();
-            if(confirm("Clear local cache? This will refresh your app without logging you out.")) {
-                // Keep the 'tournyx_user' and settings, just clear temp data
-                localStorage.removeItem('tournyx_txns');
-                localStorage.removeItem('tournyx_my_clans_cache');
-                showToast("System Memory Cleared. Running optimized!");
+            // Apply valid allowlisted cloud preferences locally
+            if (res.settings && typeof res.settings === "object") {
+              Object.entries(res.settings).forEach(([k, v]) => {
+                if (ALLOWED_PREF_KEYS.has(k) && (typeof v === "string" || typeof v === "boolean" || typeof v === "number")) {
+                  localStorage.setItem(k, String(v));
+                }
+              });
             }
+            document.getElementById("cloudSyncStatusText").textContent = "Cloud Synced Across Devices ✓";
+          } else if (isManual) {
+            showToast("Run supabase_settings_v11.sql in Supabase SQL Editor for cloud sync.", true);
+          }
         }
 
-        function openModal(id) { document.getElementById(id).classList.add('active'); }
-        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+        renderAllPreferenceControls();
+        if (isManual) showToast("Preferences synced!");
+        if (spin) setTimeout(() => spin.classList.remove("fa-spin"), 350);
+      }
 
-        function executeAccountDeletion() {
-            const btn = document.getElementById('btnDelete');
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Erasing Data...';
-            btn.disabled = true;
+      // ============================================================================
+      // 5. INDIVIDUAL SETTING HANDLERS (CROSS-PAGE CONSISTENT)
+      // ============================================================================
+      function togglePref(key, checked, label) {
+        if (!ALLOWED_PREF_KEYS.has(key)) return;
+        localStorage.setItem(key, checked ? "true" : "false");
+        showToast(`${label} ${checked ? "enabled" : "disabled"}.`);
+        scheduleCloudSettingsSave();
+      }
 
-            secureFetch({ action: 'delete_account', email: currentUser.email })
-            .then(() => {
-                localStorage.clear();
-                showToast("Account successfully wiped.");
-                setTimeout(() => { window.location.href = 'login.html'; }, 1500);
-            }).catch(() => {
-                showToast("Network Error. Cannot delete right now.", true);
-                btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> I understand, Delete Account';
-                btn.disabled = false;
+      function saveSelectPref(key, val, label) {
+        if (!ALLOWED_PREF_KEYS.has(key)) return;
+        localStorage.setItem(key, String(val));
+        showToast(`${label} set to ${val}.`);
+        scheduleCloudSettingsSave();
+      }
+
+      function setGraphicsTierFromSelect(val) {
+        if (val === "auto") {
+          localStorage.setItem("tournyx_perf_auto", "1");
+          localStorage.setItem("tournyx_psm", "false");
+          const ram = Number(navigator.deviceMemory) || 4;
+          const cores = Number(navigator.hardwareConcurrency) || 4;
+          const tier = (ram <= 2 || cores <= 4) ? "lite" : ((ram >= 6 && cores >= 8) ? "ultra" : "balanced");
+          localStorage.setItem("tournyx_perf_tier", tier);
+          document.documentElement.setAttribute("data-perf-tier", tier);
+          window.TournyxNative?.setPerfTier?.(tier, true);
+          initGamerParticles();
+          showToast(`Graphics set to AUTO (${tier.toUpperCase()}).`);
+        } else {
+          localStorage.setItem("tournyx_perf_auto", "0");
+          localStorage.setItem("tournyx_perf_tier", val);
+          localStorage.setItem("tournyx_psm", val === "lite" ? "true" : "false");
+          document.documentElement.setAttribute("data-perf-tier", val);
+          window.TournyxNative?.setPerfTier?.(val, false);
+          initGamerParticles();
+          showToast(`Graphics locked to ${val.toUpperCase()} mode.`);
+        }
+        scheduleCloudSettingsSave();
+        runLiveDiagnostics(true);
+      }
+
+      function selectAccentTheme(themeId) {
+        const theme = ACCENT_THEMES[themeId];
+        if (!theme) return;
+        if (theme.vipOnly && !isVipUser()) {
+          showToast("VIP Gold theme is unlocked for Tournyx VIP Pro members!", true);
+          return;
+        }
+        localStorage.setItem("tournyx_theme_id", themeId);
+        localStorage.setItem("tournyx_theme_config", JSON.stringify(theme));
+        document.documentElement.classList.toggle("theme-vip-gold", themeId === "vip_gold");
+        document.querySelectorAll("[data-theme-id]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.themeId === themeId);
+        });
+        showToast(`${theme.label} Liquid Glass theme applied!`);
+        scheduleCloudSettingsSave();
+      }
+
+      function changeAppLanguage(lang) {
+        localStorage.setItem("tournyx_lang", lang);
+        try {
+          if (typeof window.TournyxI18n?.setLanguage === "function") {
+            window.TournyxI18n.setLanguage(lang);
+          }
+        } catch (e) {}
+        showToast(`Language updated (${lang.toUpperCase()}).`);
+        scheduleCloudSettingsSave();
+      }
+
+      function toggleStreamerGlobal(checked) {
+        // Sync BOTH keys so tickets.html, withdraw.html, refer.html, redeem.html & explore.html all obey!
+        localStorage.setItem("tournyx_wallet_privacy", checked ? "true" : "false");
+        localStorage.setItem("tournyx_streamer", checked ? "true" : "false");
+        showToast(checked ? "Global Streamer Privacy Shield ON" : "Streamer Privacy Shield OFF");
+        scheduleCloudSettingsSave();
+      }
+
+      function setFontScale(scale) {
+        const valid = ["compact", "standard", "large"].includes(scale) ? scale : "standard";
+        localStorage.setItem("tournyx_font_scale", valid);
+        document.documentElement.setAttribute("data-font-scale", valid);
+        showToast(`Text scale set to ${valid.toUpperCase()}.`);
+        scheduleCloudSettingsSave();
+      }
+
+      function toggleReducedMotion(checked) {
+        localStorage.setItem("tournyx_reduced_motion", checked ? "true" : "false");
+        document.documentElement.classList.toggle("tx-reduced-motion", checked);
+        initGamerParticles();
+        showToast(checked ? "Reduced Motion ON" : "Full Motion Restored");
+        scheduleCloudSettingsSave();
+      }
+
+      function toggleSidebarPref(checked) {
+        localStorage.setItem("tournyx_sidebar_collapsed", checked ? "true" : "false");
+        document.body.classList.toggle("sidebar-collapsed", checked);
+        const btn = document.getElementById("sidebarToggleBtn");
+        if (btn) btn.innerHTML = `<i class="fa-solid ${checked ? "fa-angles-right" : "fa-angles-left"} text-xs"></i>`;
+        scheduleCloudSettingsSave();
+      }
+
+      function toggleNativeFeature(key, checked, label) {
+        localStorage.setItem(key, checked ? "true" : "false");
+        try {
+          if (key === "tournyx_flag_secure") window.TournyxAndroidBridge?.setSecureScreen?.(Boolean(checked));
+          if (key === "tournyx_game_mode_120hz") window.TournyxAndroidBridge?.setHighRefreshRate?.(Boolean(checked));
+        } catch (e) {}
+        showToast(`${label} ${checked ? "enabled" : "disabled"}.`);
+        scheduleCloudSettingsSave();
+      }
+
+      async function checkNativeAppUpdate() {
+        const lbl = document.getElementById("nativeUpdateStatus");
+        if (lbl) lbl.textContent = "Checking Tournyx release manifest...";
+        try {
+          const r = await fetch("app-version.json", { cache: "no-store" });
+          if (!r.ok) throw new Error("Manifest offline");
+          const data = await r.json();
+          const latest = String(data.latest_version || CONFIG.APP_BUILD_VERSION);
+          if (latest !== CONFIG.APP_BUILD_VERSION) {
+            if (lbl) lbl.textContent = `Update Available: v${latest}! Opening Download Hub...`;
+            showToast(`New version v${latest} available!`);
+            setTimeout(() => { window.location.href = "download.html"; }, 1100);
+          } else {
+            if (lbl) lbl.textContent = `Up to Date ✓ (v${CONFIG.APP_BUILD_VERSION} Production Stable)`;
+            showToast(`You are on the latest Tournyx build (v${CONFIG.APP_BUILD_VERSION})!`);
+          }
+        } catch (e) {
+          if (lbl) lbl.textContent = `Installed: v${CONFIG.APP_BUILD_VERSION}`;
+          showToast("Could not reach update server right now.", true);
+        }
+      }
+
+      // Web & PWA Handlers
+      function updateBrowserNotificationStatus() {
+        const el = document.getElementById("browserPermStatus");
+        if (!el) return;
+        if (!("Notification" in window)) { el.textContent = "Status: Unsupported in this browser"; return; }
+        const p = Notification.permission;
+        el.textContent = p === "granted" ? "Status: Enabled ✓ (Live Room Alerts Active)" : p === "denied" ? "Status: Blocked in Browser Settings" : "Status: Tap Enable for Room ID Alerts";
+      }
+
+      async function requestBrowserNotifications() {
+        if (!("Notification" in window)) { showToast("Browser notifications not supported here.", true); return; }
+        const res = await Notification.requestPermission();
+        updateBrowserNotificationStatus();
+        showToast(res === "granted" ? "Browser alerts enabled!" : "Permission not granted.", res !== "granted");
+      }
+
+      function triggerPwaInstall() {
+        if (deferredPwaPrompt) {
+          deferredPwaPrompt.prompt();
+          deferredPwaPrompt.userChoice.then(() => { deferredPwaPrompt = null; });
+        } else {
+          showToast("In browser menu, tap 'Add to Home Screen' or 'Install App' (or visit Download Hub).");
+        }
+      }
+
+      async function forceRefreshServiceWorker() {
+        if (!("serviceWorker" in navigator)) { showToast("Service Worker not active.", true); return; }
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.update()));
+          showToast("App shell updated! Reloading cleanly...");
+          setTimeout(() => window.location.reload(), 900);
+        } catch (e) {
+          showToast("Could not refresh Service Worker.", true);
+        }
+      }
+
+      async function resyncOneSignalPush() {
+        if (isGuest) { openModal("loginPromptModal"); return; }
+        const lbl = document.getElementById("pushBindStatus");
+        try {
+          if (window.OneSignal?.login) {
+            await window.OneSignal.login(normStr(currentUser.email));
+            if (lbl) lbl.textContent = `Synced to ${currentUser.email} ✓`;
+            showToast("Push device alias re-bound successfully!");
+          } else {
+            showToast("OneSignal SDK initializing — retry in 2s.", true);
+          }
+        } catch (e) {
+          showToast("Push sync skipped by browser privacy shield.", true);
+        }
+      }
+
+      function copyDeviceFingerprint() {
+        copyText(getDeviceFp(), "Device Fingerprint ID");
+      }
+
+      // ============================================================================
+      // 6. LIVE SEARCH, SELECTIVE CACHE MANAGER, BACKUP/RESTORE, DPDP & DELETE
+      // ============================================================================
+      function filterSettingsRows() {
+        const q = normStr(document.getElementById("settingsSearchInput")?.value);
+        document.querySelectorAll("[data-setting-group]").forEach((group) => {
+          // Keep environment-hidden section hidden
+          if (group.id === "secNativeApp" && !IS_APP_ENV) return;
+          if (group.id === "secWebPwa" && IS_APP_ENV) return;
+          let visibleCount = 0;
+          group.querySelectorAll("[data-setting-row]").forEach((row) => {
+            const text = normStr(`${row.textContent} ${row.dataset.keywords || ""}`);
+            const show = !q || text.includes(q);
+            row.style.display = show ? "" : "none";
+            if (show) visibleCount++;
+          });
+          group.classList.toggle("hidden", visibleCount === 0);
+        });
+      }
+
+      function openCacheManagerModal() {
+        renderCacheBucketsList();
+        openModal("cacheManagerModal");
+      }
+
+      function renderCacheBucketsList() {
+        const box = document.getElementById("cacheBucketsList");
+        if (!box) return;
+        box.innerHTML = TEMP_CACHE_BUCKETS.map((b) => {
+          const raw = localStorage.getItem(b.key) || "";
+          const kb = ((raw.length * 2) / 1024).toFixed(1);
+          const hasData = raw.length > 0;
+          return `
+            <div class="p-3 rounded-2xl glass-inset flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-display text-xs font-extrabold text-white truncate">${escapeHtml(b.label)}</div>
+                <div class="font-mono text-[10px] text-[#94A3B8]" data-no-translate>${kb} KB</div>
+              </div>
+              <button type="button" data-clear-cache-key="${escapeHtml(b.key)}" ${hasData ? "" : "disabled"}
+                class="liquid-btn min-h-[34px] px-3 rounded-xl font-mono text-[10px] font-bold uppercase flex-shrink-0">
+                ${hasData ? "Clear" : "Empty"}
+              </button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function clearSingleCacheKey(key) {
+        if (!TEMP_CACHE_BUCKETS.some((b) => b.key === key)) return;
+        localStorage.removeItem(key);
+        renderCacheBucketsList();
+        runLiveDiagnostics(true);
+        showToast("Cache bucket cleared!");
+      }
+
+      function clearAllTempCaches() {
+        TEMP_CACHE_BUCKETS.forEach((b) => localStorage.removeItem(b.key));
+        renderCacheBucketsList();
+        runLiveDiagnostics(true);
+        showToast("All temporary caches cleared! Login session preserved.");
+      }
+
+      function exportSettingsProfileJSON() {
+        const payload = {
+          app: "Tournyx Esports",
+          version: CONFIG.APP_BUILD_VERSION,
+          exported_at: new Date().toISOString(),
+          preferences: gatherAllPreferencesObject()
+        };
+        saveJsonFileCrossPlatform(payload, `Tournyx_Settings_Profile_v${CONFIG.APP_BUILD_VERSION}.json`);
+        showToast("Settings profile JSON exported!");
+      }
+
+      function importSettingsProfileJSON(e) {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        if (file.size > 200 * 1024) { showToast("Settings file too large.", true); return; }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || "{}"));
+            const prefs = parsed.preferences || parsed;
+            if (!prefs || typeof prefs !== "object") throw new Error("Invalid JSON");
+            let applied = 0;
+            Object.entries(prefs).forEach(([k, v]) => {
+              if (ALLOWED_PREF_KEYS.has(k) && (typeof v === "string" || typeof v === "boolean" || typeof v === "number")) {
+                localStorage.setItem(k, String(v));
+                applied++;
+              }
             });
-        }
+            if (applied === 0) throw new Error("No valid Tournyx preferences found.");
+            renderAllPreferenceControls();
+            scheduleCloudSettingsSave();
+            showToast(`Restored ${applied} preference(s) cleanly!`);
+          } catch (err) {
+            showToast("Invalid Tournyx settings JSON file.", true);
+          }
+        };
+        reader.readAsText(file);
+      }
 
-        // --- BACKGROUND ANIMATION ---
-        const canvas = document.getElementById('particles-canvas');
-        const ctx = canvas.getContext('2d');
-        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-        let particles = [];
-        let animPaused = localStorage.getItem('tournyx_psm') === 'true';
+      async function exportDpdpAccountData() {
+        if (isGuest) { openModal("loginPromptModal"); return; }
+        if (!navigator.onLine) { showToast("Reconnect to export DPDP account data.", true); return; }
+        if (inFlight.has("dpdpExport")) return;
 
-        class P {
-            constructor(){ this.x=Math.random()*canvas.width; this.y=Math.random()*canvas.height; this.s=Math.random()*2; this.vx=Math.random()*0.5-0.25; this.vy=Math.random()*0.5-0.25; }
-            u(){ this.x+=this.vx; this.y+=this.vy; if(this.x<0||this.x>canvas.width)this.vx*=-1; if(this.y<0||this.y>canvas.height)this.vy*=-1; }
-            d(){ ctx.fillStyle='rgba(0,242,255,0.3)'; ctx.beginPath(); ctx.arc(this.x,this.y,this.s,0,Math.PI*2); ctx.fill(); }
+        inFlight.add("dpdpExport");
+        const btn = document.getElementById("btnDpdpExport");
+        btn.disabled = true;
+        btn.textContent = "Exporting...";
+        try {
+          const { data: res, error } = await dbClient.rpc("tx_settings_export_data", { p_email: normStr(currentUser.email) });
+          if (error || !res?.ok) throw new Error(res?.error || error?.message || "Export unavailable.");
+          saveJsonFileCrossPlatform(res, `Tournyx_DPDP_Data_${String(currentUser.ign || "Player").replace(/[^A-Z0-9]/gi, "_")}.json`);
+          showToast("Sanitized DPDP Account Data JSON downloaded!");
+        } catch (err) {
+          showToast(err?.message || "Could not export DPDP data.", true);
+        } finally {
+          inFlight.delete("dpdpExport");
+          btn.disabled = false;
+          btn.textContent = "Download";
         }
-        for(let i=0;i<40;i++) particles.push(new P());
-        
-        function anim(){ 
-            if(!animPaused) {
-                ctx.clearRect(0,0,canvas.width,canvas.height); 
-                particles.forEach(p=>{p.u();p.d()}); 
-            }
-            requestAnimationFrame(anim); 
+      }
+
+      function resetPreferencesToDefaults() {
+        if (!window.confirm("Reset all App Engine preferences to factory defaults? Your login and wallet remain untouched.")) return;
+        Object.entries(DEFAULT_PREFS).forEach(([k, v]) => localStorage.setItem(k, v));
+        localStorage.removeItem("tournyx_theme_config");
+        document.documentElement.setAttribute("data-font-scale", "standard");
+        document.documentElement.classList.remove("tx-reduced-motion");
+        document.body.classList.remove("sidebar-collapsed");
+        setGraphicsTierFromSelect("auto");
+        renderAllPreferenceControls();
+        scheduleCloudSettingsSave();
+        showToast("Factory preferences restored!");
+      }
+
+      function logoutCurrentDevice() {
+        if (!window.confirm("Sign out of Tournyx on this device?")) return;
+        localStorage.removeItem("tournyx_user");
+        localStorage.removeItem("tournyx_userData");
+        window.location.href = "login.html";
+      }
+
+      function openDeleteAccountModal() {
+        if (isGuest) { openModal("loginPromptModal"); return; }
+        document.getElementById("deleteConfirmPhraseInput").value = "";
+        const guard = document.getElementById("deleteEscrowGuardBox");
+        const blocked = pendingWithdrawalsCount > 0 || accountWinnings >= 50;
+
+        if (blocked) {
+          guard.classList.remove("hidden");
+          guard.innerHTML = pendingWithdrawalsCount > 0
+            ? `<i class="fa-solid fa-shield-halved mr-1.5"></i><strong>Escrow Lock Active:</strong> You have ${pendingWithdrawalsCount} withdrawal(s) currently processing. Wait for settlement or cancel them before deleting.`
+            : `<i class="fa-solid fa-wallet mr-1.5"></i><strong>Withdrawable Balance Detected:</strong> You still have ₹${accountWinnings.toLocaleString("en-IN")} in winnings. Please withdraw your winnings first.`;
+        } else {
+          guard.classList.add("hidden");
         }
-        
-        if(!animPaused) anim();
-        window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
-    </script>
+        validateDeletePhrase();
+        openModal("deleteAccountModal");
+      }
+
+      function validateDeletePhrase() {
+        const phrase = (document.getElementById("deleteConfirmPhraseInput")?.value || "").trim().toUpperCase();
+        const blocked = pendingWithdrawalsCount > 0 || accountWinnings >= 50;
+        const btn = document.getElementById("btnExecuteAccountDelete");
+        if (btn) btn.disabled = blocked || phrase !== "DELETE";
+      }
+
+      async function executeSafeAccountDeletion() {
+        if (inFlight.has("delAcc") || isGuest) return;
+        const phrase = (document.getElementById("deleteConfirmPhraseInput")?.value || "").trim().toUpperCase();
+        if (phrase !== "DELETE") return;
+
+        inFlight.add("delAcc");
+        const btn = document.getElementById("btnExecuteAccountDelete");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Erasing Account...</span>`;
+
+        try {
+          const { data: res, error } = await dbClient.rpc("tx_settings_delete_account", {
+            p_email: normStr(currentUser.email),
+            p_confirm_phrase: phrase
+          });
+          if (error || !res?.ok) throw new Error(res?.error || error?.message || "Account deletion blocked.");
+          localStorage.clear();
+          showToast("Account permanently erased.");
+          setTimeout(() => { window.location.href = "login.html"; }, 1400);
+        } catch (err) {
+          showToast(err?.message || "Could not delete account.", true);
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-trash-can"></i><span>Erase My Account Permanently</span>`;
+        } finally {
+          inFlight.delete("delAcc");
+        }
+      }
+
+      // ============================================================================
+      // 7. DELEGATED LISTENERS, DESKTOP HOTKEYS & BOOT SEQUENCE
+      // ============================================================================
+      document.addEventListener("click", (e) => {
+        if (e.target.classList.contains("sheet-overlay") && e.target.id) {
+          closeModal(e.target.id);
+          return;
+        }
+        const clearBtn = e.target.closest("[data-clear-cache-key]");
+        if (clearBtn) clearSingleCacheKey(clearBtn.dataset.clearCacheKey);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        const tag = (e.target?.tagName || "").toUpperCase();
+        const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+        if (e.key === "Escape") {
+          if (document.getElementById("commandDrawer")?.classList.contains("active")) toggleCommandDrawer(false);
+          else if (modalStack.length > 0) closeModal(modalStack[modalStack.length - 1]);
+          return;
+        }
+        if (!inInput && e.key === "/") {
+          e.preventDefault();
+          document.getElementById("settingsSearchInput")?.focus();
+        } else if (!inInput && e.key === "[" && window.innerWidth >= 1024) {
+          toggleDesktopSidebar();
+        }
+      });
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+      });
+      window.addEventListener("offline", () => document.getElementById("offlineBanner")?.classList.remove("hidden"));
+      window.addEventListener("online", () => {
+        document.getElementById("offlineBanner")?.classList.add("hidden");
+        scheduleCloudSettingsSave();
+      });
+      window.addEventListener("pagehide", () => {
+        clearTimeout(cloudSyncTimer);
+        if (particleRafId) cancelAnimationFrame(particleRafId);
+        if (fpsProbeRafId) cancelAnimationFrame(fpsProbeRafId);
+        try { audioCtx?.close?.(); } catch (e) {}
+      });
+
+      window.__txHandleSettingsBack = () => handleUniversalBack();
+      Object.assign(window, {
+        toggleDesktopSidebar, handleProtectedNav, toggleCommandDrawer, handleUniversalBack,
+        pullCloudSettings, runLiveDiagnostics, filterSettingsRows,
+        setGraphicsTierFromSelect, selectAccentTheme, changeAppLanguage, toggleStreamerGlobal,
+        setFontScale, togglePref, toggleReducedMotion, toggleSidebarPref, toggleNativeFeature,
+        checkNativeAppUpdate, triggerPwaInstall, requestBrowserNotifications, forceRefreshServiceWorker,
+        openModal, closeModal, saveSelectPref, resyncOneSignalPush, testHapticPulse,
+        playUiSynthBeep, copyDeviceFingerprint, openCacheManagerModal, exportSettingsProfileJSON,
+        importSettingsProfileJSON, exportDpdpAccountData, resetPreferencesToDefaults,
+        logoutCurrentDevice, openDeleteAccountModal, clearAllTempCaches, validateDeletePhrase,
+        executeSafeAccountDeletion, hideToast
+      });
+
+      window.addEventListener("DOMContentLoaded", async () => {
+        initDatabaseEngine();
+        applyEnvironmentSections();
+        if (localStorage.getItem("tournyx_sidebar_collapsed") === "true") {
+          document.body.classList.add("sidebar-collapsed");
+          const btn = document.getElementById("sidebarToggleBtn");
+          if (btn) btn.innerHTML = `<i class="fa-solid fa-angles-right text-xs"></i>`;
+        }
+        if (!navigator.onLine) document.getElementById("offlineBanner")?.classList.remove("hidden");
+
+        initGamerParticles();
+        renderAllPreferenceControls();
+        await pullCloudSettings(false);
+        runLiveDiagnostics(true);
+      });
+    })();
+  </script>
+
+  <!-- Persistent Cross-Page Squad Voice Bar -->
+  <script src="tournyx-voice.js" defer></script>
 </body>
 </html>
