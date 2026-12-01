@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark" lang="en-IN" data-perf-tier="balanced" style="color-scheme: dark;">
+<html class="dark tx-auth-locked" lang="en-IN" data-perf-tier="balanced" style="color-scheme: dark;">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -35,7 +35,7 @@
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" as="image" href="logo-full.png">
+  <link rel="preload" as="image" href="logo-transparent.png">
   <link rel="preload" as="image" href="https://tournyx.in/hq-fallback-bg.jpg">
 
   <!-- AEO STRUCTURED DATA -->
@@ -61,11 +61,12 @@
   }
   </script>
 
-  <!-- PRE-PAINT NATIVE APP DETECTOR, FULL-SCREEN AUTH LOCK & TIER GUARD -->
+  <!-- PRE-PAINT NATIVE APP DETECTOR, FULL-SCREEN AUTH LOCK & OAUTH VERIFYING GUARD -->
   <script>
     (function() {
       try {
         var qs = window.location.search || "";
+        var hash = window.location.hash || "";
         var inFrame = false;
         try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
         var isNative = Boolean(
@@ -80,6 +81,17 @@
           /TournyxApp|Capacitor|Tauri/i.test(navigator.userAgent || "")
         );
         window.__TX_IS_DEDICATED_APP = isNative;
+        document.documentElement.classList.add("tx-auth-locked");
+
+        // Instant Pre-Paint OAuth Verifying Flag (eliminates frozen login screen on Google/Discord return)
+        var isOAuthReturnNow = Boolean(
+          (qs.indexOf("code=") !== -1 || qs.indexOf("native_oauth=1") !== -1 || hash.indexOf("access_token=") !== -1) &&
+          hash.indexOf("error_description=") === -1
+        );
+        if (isOAuthReturnNow) {
+          document.documentElement.classList.add("tx-oauth-verifying");
+        }
+
         if (isNative) {
           document.documentElement.classList.add("is-native-app");
           if (inFrame && window.parent) {
@@ -88,7 +100,8 @@
         }
 
         var savedTier = localStorage.getItem("tournyx_perf_tier");
-        if (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite") {
+        var isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
+        if (!isAuto && (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite")) {
           document.documentElement.setAttribute("data-perf-tier", savedTier);
         } else if (
           localStorage.getItem("tournyx_psm") === "true" ||
@@ -109,7 +122,7 @@
 
   <!-- Shared Theme, Native Bridge & Device-Wide 24-Language Engine -->
   <link rel="stylesheet" href="styles/tournyx-theme.css">
-  <script src="native-bridge.js" defer></script>
+  <script src="native-bridge.js"></script>
   <script src="js/tournyx-i18n.js" defer></script>
 
   <!-- Supabase JS v2, Google Identity Services & Tailwind CSS -->
@@ -216,16 +229,46 @@
       transition: background-color 5000s ease-in-out 0s;
     }
 
+    /* 0. INSTANT PRE-PAINT OAUTH VERIFYING LOADER (ZERO FROZEN LOGIN SCREEN) */
+    #oauthVerifyingOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background:
+        radial-gradient(560px circle at 50% 42%, rgba(56, 189, 248, 0.16), transparent 64%),
+        #050508;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    html.tx-oauth-verifying #oauthVerifyingOverlay,
+    #oauthVerifyingOverlay.is-active {
+      display: flex !important;
+    }
+    .tx-oauth-ring {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 3px solid rgba(255, 255, 255, 0.14);
+      border-top-color: #38BDF8;
+      border-right-color: #8B5CF6;
+      animation: txOAuthSpin 0.72s linear infinite;
+    }
+    @keyframes txOAuthSpin { to { transform: rotate(360deg); } }
+
     /* 1. FRAMELESS METALLIC CREST EMBLEM */
     .tx-logo-emblem {
       position: relative;
       border-radius: 20px;
       padding: 2px;
-      background: linear-gradient(145deg, rgba(226, 232, 240, 0.55) 0%, rgba(56, 189, 248, 0.65) 36%, rgba(139, 92, 246, 0.72) 72%, rgba(245, 158, 11, 0.45) 100%);
+      background: linear-gradient(145deg, rgba(226, 232, 240, 0.52) 0%, rgba(56, 189, 248, 0.60) 38%, rgba(139, 92, 246, 0.68) 72%, rgba(245, 158, 11, 0.42) 100%);
       box-shadow:
         0 14px 36px -8px rgba(0, 0, 0, 0.90),
-        0 0 24px rgba(56, 189, 248, 0.24),
-        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        0 0 22px rgba(56, 189, 248, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.42);
       overflow: hidden;
       flex-shrink: 0;
     }
@@ -234,14 +277,18 @@
       width: 100%;
       height: 100%;
       border-radius: 18px;
-      background: #080A14;
+      background: radial-gradient(circle at 50% 45%, #16102E 0%, #070812 72%, #050508 100%);
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px;
     }
     .tx-logo-emblem-inner img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
     }
     .tx-logo-emblem::after {
@@ -259,8 +306,9 @@
       32%, 100% { transform: translateX(340%) skewX(-18deg); }
     }
 
-    /* 2. WEB TITLE SPLASH (BLOCKED IN DEDICATED NATIVE APPS) */
-    html.is-native-app #webTitleSplash {
+    /* 2. WEB TITLE SPLASH (BLOCKED IN DEDICATED NATIVE APPS & DURING OAUTH VERIFY) */
+    html.is-native-app #webTitleSplash,
+    html.tx-oauth-verifying #webTitleSplash {
       display: none !important;
       opacity: 0 !important;
       pointer-events: none !important;
@@ -654,7 +702,7 @@
       42%, 100% { transform: translateX(350%) skewX(-20deg); }
     }
 
-    /* App SMS OTP Return Handoff Overlay (Bridges Chrome Custom Tab -> Native App!) */
+    /* App SMS OTP Return Handoff Overlay */
     #appReturnHandoffOverlay {
       position: fixed;
       inset: 0;
@@ -781,6 +829,28 @@
     <i class="fa-solid fa-wifi mr-1.5"></i> Offline — Reconnect to Authenticate or Enter Arena
   </div>
 
+  <!-- INSTANT FULLSCREEN OAUTH VERIFYING OVERLAY (ELIMINATES FROZEN LOGIN AFTER GOOGLE/DISCORD) -->
+  <div id="oauthVerifyingOverlay" role="status" aria-live="polite" aria-label="Verifying Sign-In">
+    <div class="glass-card rounded-3xl p-7 max-w-sm w-full flex flex-col items-center space-y-4 border border-[#38BDF8]/40">
+      <div class="tx-logo-emblem w-[78px] h-[78px]">
+        <div class="tx-logo-emblem-inner">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
+        </div>
+      </div>
+      <div class="tx-oauth-ring" aria-hidden="true"></div>
+      <div class="space-y-1">
+        <div id="oauthVerifyTitle" class="font-orbitron text-sm font-black text-white tracking-wider uppercase">VERIFYING SIGN-IN</div>
+        <p id="oauthVerifySub" class="font-body text-xs text-[#94A3B8] leading-relaxed">
+          Syncing your verified account with Tournyx Arena...
+        </p>
+      </div>
+      <button id="btnCancelOAuthVerify" onclick="cancelOAuthVerifyingOverlay()" type="button"
+        class="hidden liquid-btn min-h-[38px] px-5 rounded-full font-mono text-[10.5px] font-bold text-[#CBD5E1] uppercase">
+        Back to Login
+      </button>
+    </div>
+  </div>
+
   <!-- APP SMS OTP HANDOFF OVERLAY (Bridges External Chrome Custom Tab Cleanly Back Into Tournyx App!) -->
   <div id="appReturnHandoffOverlay" role="status" aria-live="polite">
     <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-4 border border-[#10B981]/50">
@@ -804,7 +874,7 @@
     <div class="tx-splash-reveal relative flex flex-col items-center text-center px-6 max-w-sm w-full">
       <div class="tx-logo-emblem w-[112px] h-[112px] sm:w-[124px] sm:h-[124px]">
         <div class="tx-logo-emblem-inner">
-          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports Official Logo">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports Official Logo">
         </div>
       </div>
       <button onclick="dismissWebSplash()" type="button"
@@ -896,7 +966,7 @@
     <div class="my-auto flex flex-col items-center text-center pointer-events-none px-4">
       <div class="tx-logo-emblem w-[84px] h-[84px] sm:w-[100px] sm:h-[100px] mb-4">
         <div class="tx-logo-emblem-inner">
-          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
         </div>
       </div>
 
@@ -1029,7 +1099,7 @@
         <div class="relative mb-1.5">
           <div class="tx-logo-emblem w-12 h-12 sm:w-16 sm:h-16">
             <div class="tx-logo-emblem-inner">
-              <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports Logo">
+              <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports Logo">
             </div>
           </div>
           <span class="absolute -bottom-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#10B981] text-[#050508] flex items-center justify-center text-[8.5px] font-black border-2 border-[#050508]" title="Server Auth Firewall Active">
@@ -1415,7 +1485,7 @@
     </section>
   </main>
 
-  <!-- 6. COMPACT INSTITUTIONAL FOOTER -->
+  <!-- 6. COMPACT INSTITUTIONAL FOOTER (HIDDEN AUTOMATICALLY IN DEDICATED APPS) -->
   <footer id="pageFooter" class="relative z-20 w-full max-w-[1280px] mx-auto px-4 py-2 pb-safe flex flex-col sm:flex-row items-center justify-between gap-1 text-center border-t border-white/[0.06]">
     <div class="font-mono text-[9.5px] text-[#10B981] inline-flex items-center gap-1.5">
       <i class="fa-solid fa-shield-halved"></i><span>Server-Hardened Auth Firewall Active</span>
@@ -1448,8 +1518,8 @@
       </button>
 
       <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg overflow-hidden border border-white/20 bg-[#080A14]">
-          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="" class="w-full h-full object-cover">
+        <div class="w-7 h-7 rounded-lg overflow-hidden border border-white/20 bg-[#080A14] p-0.5">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="" class="w-full h-full object-contain">
         </div>
         <span id="appOnbStageLabel" class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase tracking-wider">CREATE PLAYER ID</span>
       </div>
@@ -1467,7 +1537,7 @@
         <div class="flex justify-center">
           <div class="tx-logo-emblem w-[88px] h-[88px]">
             <div class="tx-logo-emblem-inner">
-              <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports">
+              <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
             </div>
           </div>
         </div>
@@ -1633,7 +1703,7 @@
             </div>
           </div>
 
-          <!-- STEP 4: APP-SAFE +91 FREE SMS OTP (ZERO STUCK "VERIFYING..." IN APP & WEB!) -->
+          <!-- STEP 4: APP-SAFE +91 FREE SMS OTP -->
           <div id="wizStep4" class="tx-wiz-step space-y-4">
             <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Anti-Smurf Shield</span>
@@ -1652,7 +1722,6 @@
               <input type="tel" id="wizPhone" value="+91 " maxlength="14" readonly
                 placeholder="Tap Verify via SMS below" class="tx-input font-mono text-sm opacity-90">
 
-              <!-- Unified App & Web SMS Launcher (Replaces Broken Popup-Only Widget!) -->
               <div id="wizPeSmsWrap" class="space-y-2">
                 <button id="btnWizVerifySms" type="button" onclick="launchPhoneEmailVerification('wiz')"
                   class="btn-emerald w-full min-h-[46px] rounded-2xl font-orbitron text-xs uppercase flex items-center justify-center gap-2">
@@ -1663,7 +1732,6 @@
                 </p>
               </div>
 
-              <!-- Instant Recovery Retry Box (Never Stuck On Verifying!) -->
               <div id="wizSmsRetryBox" class="hidden p-3 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/40 flex items-center justify-between gap-2">
                 <span class="font-mono text-[10px] text-[#FDE68A]">OTP received — tap Retry to finish check</span>
                 <button id="btnWizRetrySmsVerify" type="button" onclick="retryPendingPhoneEmailVerify()"
@@ -1746,7 +1814,7 @@
     <div class="relative z-10 flex flex-col items-center text-center px-6 max-w-md w-full space-y-5">
       <div class="tx-warp-emblem-in tx-logo-emblem w-[104px] h-[104px] sm:w-[118px] sm:h-[118px]">
         <div class="tx-logo-emblem-inner">
-          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports">
+          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
         </div>
       </div>
 
@@ -1937,8 +2005,8 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#94A3B8] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
-  <!-- 11. TOURNYX v11.3 ESPORTS AUTH, APP-SAFE SMS OTP & SHELL LAUNCH ENGINE -->
+<!-- === END PART 1 OF 2 — PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+  <!-- 11. TOURNYX v11.3.2 ESPORTS AUTH, OAUTH VERIFY LOADER, APP-SAFE SMS OTP & SHELL LAUNCH ENGINE -->
   <script>
     (() => {
       "use strict";
@@ -1959,6 +2027,8 @@
       let supabaseClient = null;
       let isSupabaseReady = false;
       let oauthCallbackProcessed = false;
+      let oauthVerifyRevealTimer = null;
+      let oauthVerifyWatchdogTimer = null;
       let isLocationGranted = false;
       let userGeoLocation = { city: "", state: "", stateShort: "", coords: "" };
 
@@ -1993,6 +2063,61 @@
       const getTopBridge = () => {
         try { return window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge || null; } catch (e) { return null; }
       };
+
+      // ============================================================================
+      // 0. FULLSCREEN OAUTH VERIFYING OVERLAY CONTROLLER (ZERO SILENT STALL)
+      // ============================================================================
+      function showOAuthVerifyingState(title = "VERIFYING SIGN-IN", sub = "Syncing your verified account with Tournyx Arena...") {
+        dismissWebSplash();
+        window.TournyxNative?.hideOAuthVerifyingOverlay?.();
+        document.documentElement.classList.add("tx-oauth-verifying");
+
+        const ov = document.getElementById("oauthVerifyingOverlay");
+        const tEl = document.getElementById("oauthVerifyTitle");
+        const sEl = document.getElementById("oauthVerifySub");
+        const cancelBtn = document.getElementById("btnCancelOAuthVerify");
+
+        if (tEl) tEl.textContent = title;
+        if (sEl) sEl.textContent = sub;
+        if (ov) ov.classList.add("is-active");
+        cancelBtn?.classList.add("hidden");
+
+        clearTimeout(oauthVerifyRevealTimer);
+        clearTimeout(oauthVerifyWatchdogTimer);
+
+        oauthVerifyRevealTimer = setTimeout(() => {
+          cancelBtn?.classList.remove("hidden");
+        }, 5500);
+
+        oauthVerifyWatchdogTimer = setTimeout(() => {
+          if (!oauthCallbackProcessed) {
+            hideOAuthVerifyingState();
+            sessionStorage.removeItem("tx_oauth_pending");
+            showToast("Sign-in took too long. Check your connection and tap Google/Discord again.");
+          }
+        }, 16000);
+      }
+
+      function hideOAuthVerifyingState() {
+        clearTimeout(oauthVerifyRevealTimer);
+        clearTimeout(oauthVerifyWatchdogTimer);
+        document.documentElement.classList.remove("tx-oauth-verifying");
+        document.getElementById("oauthVerifyingOverlay")?.classList.remove("is-active");
+        document.getElementById("btnCancelOAuthVerify")?.classList.add("hidden");
+        window.TournyxNative?.hideOAuthVerifyingOverlay?.();
+      }
+
+      function cancelOAuthVerifyingOverlay() {
+        doHaptic();
+        oauthCallbackProcessed = true;
+        sessionStorage.removeItem("tx_oauth_pending");
+        hideOAuthVerifyingState();
+        if (window.location.hash || window.location.search.includes("code=") || window.location.search.includes("native_oauth=")) {
+          try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+        }
+        hideTapAnywhereLobby(Boolean(getPrimarySavedAccount()));
+        switchAuthTab("login");
+      }
 
       // ============================================================================
       // 1. DEVICE FINGERPRINT, GAME ENGINE TELEMETRY, 3-TIER GPU & EMBERS
@@ -2043,11 +2168,7 @@
         if (localStorage.getItem("tournyx_haptics") === "false") return;
         try {
           if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
-          if (window.Capacitor?.Plugins?.Haptics?.impact) {
-            window.Capacitor.Plugins.Haptics.impact({ style: style === "heavy" ? "HEAVY" : "LIGHT" });
-            return;
-          }
-          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? [18, 28, 18] : 9);
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 14 : 7);
         } catch (e) {}
       }
 
@@ -2073,8 +2194,9 @@
       }
 
       function detectHardwarePerfTier() {
+        const isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
         const saved = localStorage.getItem("tournyx_perf_tier");
-        if (saved === "ultra" || saved === "balanced" || saved === "lite") return saved;
+        if (!isAuto && (saved === "ultra" || saved === "balanced" || saved === "lite")) return saved;
         if (localStorage.getItem("tournyx_psm") === "true") return "lite";
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "lite";
         if (navigator.connection?.saveData) return "lite";
@@ -2111,6 +2233,7 @@
         doHaptic();
         const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
         const next = cur === "ultra" ? "balanced" : cur === "balanced" ? "lite" : "ultra";
+        localStorage.setItem("tournyx_perf_auto", "0");
         localStorage.setItem("tournyx_perf_tier", next);
         window.TournyxNative?.setPerfTier?.(next, false);
         applyPerfTier(next, true);
@@ -2121,13 +2244,16 @@
         if (!canvas) return;
         if (particleRafId) { cancelAnimationFrame(particleRafId); particleRafId = null; }
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        if (tier === "lite") { canvas.style.display = "none"; return; }
+        if (tier === "lite" || document.documentElement.dataset.txPlatform === "android") {
+          canvas.style.display = "none";
+          return;
+        }
         canvas.style.display = "block";
 
         const ctx = canvas.getContext("2d");
         let w = (canvas.width = window.innerWidth);
         let h = (canvas.height = window.innerHeight);
-        const count = tier === "ultra" ? (w < 768 ? 18 : 30) : (w < 768 ? 8 : 14);
+        const count = tier === "ultra" ? (w < 768 ? 16 : 26) : (w < 768 ? 8 : 14);
         const colors = ["#38BDF8", "#8B5CF6", "#FBBF24", "#10B981"];
         const embers = Array.from({ length: count }, (_, i) => ({
           x: Math.random() * w,
@@ -2190,7 +2316,7 @@
         let w = (canvas.width = window.innerWidth);
         let h = (canvas.height = window.innerHeight);
 
-        const nodeCount = tier === "ultra" ? (w < 768 ? 24 : 38) : (w < 768 ? 14 : 20);
+        const nodeCount = tier === "ultra" ? (w < 768 ? 20 : 32) : (w < 768 ? 12 : 18);
         const palette = ["#8B5CF6", "#38BDF8", "#10B981", "#FBBF24"];
         const nodes = Array.from({ length: nodeCount }, (_, i) => ({
           x: Math.random() * w,
@@ -2269,7 +2395,6 @@
 
       let toastTimer = null;
       function showToast(msg, isSuccess = false) {
-        doHaptic();
         const toast = document.getElementById("toast");
         const toastMsg = document.getElementById("toastMsg");
         const badge = document.getElementById("toast-badge");
@@ -2355,6 +2480,19 @@
       }
 
       function isHumanDwellOk() { return (Date.now() - BOOT_TS) >= 450; }
+
+      // Hardware Back Button Support inside Dedicated Native App
+      window.__txHandlePageBack = function() {
+        if (document.querySelector(".modal-overlay.active")) {
+          closeModals();
+          return true;
+        }
+        if (isOnboardingOpen) {
+          appOnboardingBack();
+          return true;
+        }
+        return false;
+      };
 
       // ============================================================================
       // 2. INDIA DIRECTORY, GPS AUTO-FILL & IP AUTO-SERVER FALLBACK
@@ -3158,7 +3296,6 @@
         }
       ];
 
-      // Saves non-sensitive signup fields before SMS OTP redirect (NEVER stores passwords!)
       function saveSignupDraft(source = "wiz") {
         try {
           const isWiz = source === "wiz";
@@ -3454,7 +3591,7 @@
         const w = (canvas.width = window.innerWidth);
         const h = (canvas.height = window.innerHeight);
         const cx = w / 2, cy = h / 2;
-        const starCount = tier === "ultra" ? 95 : 52;
+        const starCount = tier === "ultra" ? 80 : 44;
         const colors = ["#38BDF8", "#8B5CF6", "#10B981", "#E2E8F0"];
 
         const stars = Array.from({ length: starCount }, (_, i) => ({
@@ -3527,7 +3664,7 @@
       }
 
       function launchWarpArenaEntry(profile, targetUrl = REDIRECT_URL) {
-        doHaptic("heavy");
+        hideOAuthVerifyingState();
         closeModals();
         closeAppOnboardingStage();
         try { localStorage.removeItem(SIGNUP_DRAFT_KEY); sessionStorage.removeItem(PENDING_PE_URL_KEY); } catch (e) {}
@@ -3565,14 +3702,18 @@
 
         setTimeout(() => {
           if (lbl) lbl.textContent = "DEPLOYING TO LOBBY...";
-        }, 520);
+        }, 480);
 
         setTimeout(() => {
           overlay?.classList.add("is-exiting");
-        }, 900);
+        }, 840);
 
         setTimeout(() => {
           const dest = targetUrl || REDIRECT_URL;
+          if (window.TournyxNative?.notifyAuthSuccess) {
+            window.TournyxNative.notifyAuthSuccess(cleanProfile, dest);
+            return;
+          }
           if (window.parent && window.parent !== window) {
             try {
               window.parent.postMessage({ type: "TX_AUTH_SUCCESS", profile: cleanProfile, targetUrl: dest }, window.location.origin);
@@ -3584,7 +3725,7 @@
             }
           }
           window.location.replace(dest);
-        }, 1220);
+        }, 1140);
       }
 
       // ============================================================================
@@ -3749,8 +3890,13 @@
         inFlight.add("oauth");
 
         const labels = { google: "Google", discord: "Discord", facebook: "Facebook", apple: "Apple" };
-        const isCapNative = Boolean(window.Capacitor?.isNativePlatform?.() || window.top?.Capacitor?.isNativePlatform?.());
-        const redirectTarget = isCapNative
+        const isNativeDeepLink = Boolean(
+          window.Capacitor?.isNativePlatform?.() ||
+          window.top?.Capacitor?.isNativePlatform?.() ||
+          window.__TAURI_INTERNALS__ ||
+          window.top?.__TAURI_INTERNALS__
+        );
+        const redirectTarget = isNativeDeepLink
           ? `${OAUTH_CALLBACK_URI}?source=app`
           : (window.location.origin + window.location.pathname);
 
@@ -3763,7 +3909,7 @@
           sessionStorage.setItem("tx_oauth_pending", "1");
           showToast(`Connecting to ${labels[provider] || provider}...`, true);
 
-          if (isCapNative) {
+          if (isNativeDeepLink) {
             extraOpts.skipBrowserRedirect = true;
             const { data, error } = await supabaseClient.auth.signInWithOAuth({ provider, options: extraOpts });
             if (error || !data?.url) throw error || new Error("OAuth URL unavailable");
@@ -3772,6 +3918,8 @@
               window.parent.postMessage({ type: "TX_OPEN_OAUTH", url: data.url }, window.location.origin);
             } else if (window.Capacitor?.Plugins?.Browser?.open) {
               await window.Capacitor.Plugins.Browser.open({ url: data.url, toolbarColor: "#000000" });
+            } else {
+              window.open(data.url, "_blank", "noopener,noreferrer");
             }
             return;
           }
@@ -3794,44 +3942,58 @@
       async function handleGoogleOneTap(response) {
         if (!response?.credential || !isSupabaseReady || !supabaseClient || !verifyTermsChecked()) return;
         try {
-          showToast("Verifying Google One-Tap...", true);
+          showOAuthVerifyingState("VERIFYING GOOGLE", "Confirming Google One-Tap credentials...");
           const { data, error } = await supabaseClient.auth.signInWithIdToken({ provider: "google", token: response.credential });
           if (error || !data?.user) throw error;
           await handleOAuthCallbackUser(data.user);
-        } catch (e) { showToast("Google One-Tap sign-in failed."); }
+        } catch (e) {
+          hideOAuthVerifyingState();
+          showToast("Google One-Tap sign-in failed.");
+        }
       }
 
       async function handleOAuthCallbackUser(sbUser) {
-        if (!sbUser) return;
-        dismissWebSplash();
+        if (!sbUser) {
+          hideOAuthVerifyingState();
+          return;
+        }
+        showOAuthVerifyingState("SYNCING PROFILE", "Checking your Tournyx Player Dossier...");
         sessionStorage.removeItem("tx_oauth_pending");
-        if (window.location.hash || window.location.search.includes("code=")) {
-          window.history.replaceState({}, document.title, window.location.pathname);
+
+        if (window.location.hash || window.location.search.includes("code=") || window.location.search.includes("native_oauth=")) {
+          try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
         }
 
         const email = String(sbUser.email || "").trim().toLowerCase();
         const fullName = sbUser.user_metadata?.full_name || sbUser.user_metadata?.name || sbUser.user_metadata?.custom_claims?.global_name || "";
         const avatar = sbUser.user_metadata?.avatar_url || sbUser.user_metadata?.picture || "";
 
-        if (isSupabaseReady && supabaseClient && email) {
-          const { data: res } = await supabaseClient.rpc("tx_auth_oauth_sync", {
-            p_email: email,
-            p_device_fp: getOrCreateDeviceFp(),
-            p_device_label: getDeviceLabel(),
-            p_city: userGeoLocation.city || "",
-            p_state: userGeoLocation.state || ""
-          });
-          if (res?.ok && res.exists && res.profile) {
-            saveDeviceAccountVault(res.profile, res.resume_token || "");
-            launchWarpArenaEntry(res.profile, REDIRECT_URL);
-            return;
+        try {
+          if (isSupabaseReady && supabaseClient && email) {
+            const { data: res } = await supabaseClient.rpc("tx_auth_oauth_sync", {
+              p_email: email,
+              p_device_fp: getOrCreateDeviceFp(),
+              p_device_label: getDeviceLabel(),
+              p_city: userGeoLocation.city || "",
+              p_state: userGeoLocation.state || ""
+            });
+            if (res?.ok && res.exists && res.profile) {
+              saveDeviceAccountVault(res.profile, res.resume_token || "");
+              launchWarpArenaEntry(res.profile, REDIRECT_URL);
+              return;
+            }
           }
+        } catch (err) {
+          hideOAuthVerifyingState();
+          showToast("Could not sync profile. Check your internet and try again.");
+          return;
         }
 
+        hideOAuthVerifyingState();
         hideTapAnywhereLobby(false);
         activateGoogleSignupMode(email, fullName, avatar);
         launchAppOnboardingFlow(true, 1);
-        showToast("OAuth verified! Complete your esports profile to enter the Arena.", true);
+        showToast("Account verified! Complete your esports profile to enter the Arena.", true);
       }
 
       function activateGoogleSignupMode(verifiedEmail, fullName, avatarUrl) {
@@ -3870,7 +4032,6 @@
 
       // ============================================================================
       // 9. APP-SAFE FREE SMS OTP ENGINE (INLINE WEBVIEW REDIRECT + 15s WATCHDOG + FALLBACK)
-      //    Permanently fixes Phone.Email getting stuck on "VERIFYING..." inside the App!
       // ============================================================================
       const ALLOWED_PE_JSON_REGEX = /^https:\/\/user\.phone\.email\/[A-Za-z0-9_.\-\/]+\.json(\?[^\s]*)?$/i;
 
@@ -3932,8 +4093,6 @@
         }
       }
 
-      // Launches Phone.Email inline inside the App WebView (never loses window.opener!)
-      // On Desktop/Web browsers, opens clean centered popup (with same-tab redirect fallback).
       function launchPhoneEmailVerification(source = "wiz") {
         doHaptic();
         saveSignupDraft(source);
@@ -3949,13 +4108,11 @@
           `&redirect_url=${encodeURIComponent(returnUrl)}`;
 
         if (isDedicatedApp()) {
-          // Stay 100% inside the same WebView so Phone.Email redirects right back into login.html with localStorage intact!
           showToast("Opening Free SMS OTP check...", true);
           window.location.assign(peAuthUrl);
           return;
         }
 
-        // Web Browser: try popup first, fall back to same-tab redirect if popup blocked
         const popup = window.open(peAuthUrl, "tx_phone_email_otp", "width=460,height=640,scrollbars=yes,resizable=yes");
         if (!popup || popup.closed) {
           window.location.assign(peAuthUrl);
@@ -3991,7 +4148,6 @@
         try {
           let digits = "";
 
-          // Primary: Server-side Edge Function verification (strict 15s timeout so it NEVER hangs!)
           try {
             const resp = await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/tournyx-auth-gateway`, {
               method: "POST",
@@ -4007,11 +4163,8 @@
             if (resp.ok && data?.ok && data?.digits) {
               digits = String(data.digits).replace(/\D/g, "").slice(-10);
             }
-          } catch (edgeErr) {
-            // Fall through to direct allowlisted JSON verification if Edge Function timed out or cold-started
-          }
+          } catch (edgeErr) {}
 
-          // Fallback: Direct verification from allowlisted https://user.phone.email/*.json
           if (!digits || digits.length !== 10) {
             const peResp = await fetchWithTimeout(userJsonUrl, { method: "GET" }, 12000);
             if (!peResp.ok) throw new Error(`SMS verification server timed out (HTTP ${peResp.status}). Tap Retry.`);
@@ -4024,7 +4177,6 @@
             throw new Error("Could not read verified 10-digit mobile number. Please tap Retry.");
           }
 
-          // Anti-Smurf Check: Block duplicate mobile numbers already linked to another account
           if (isSupabaseReady && supabaseClient) {
             const { data: avail } = await supabaseClient.rpc("tx_check_handle_availability", {
               p_ign: "", p_email: "", p_phone: digits
@@ -4037,10 +4189,8 @@
           }
 
           setSmsStatusUI("verified", digits);
-          doHaptic("heavy");
           showToast(`+91 ${digits} verified via SMS!`, true);
 
-          // Automatically advance Create ID Wizard from Step 4 -> Step 5 cleanly
           if (isOnboardingOpen && wizardStep === 4) {
             setTimeout(() => {
               if (isOnboardingOpen && wizardStep === 4 && isPhoneVerified) setWizardStep(5);
@@ -4061,7 +4211,6 @@
         else launchPhoneEmailVerification("wiz");
       }
 
-      // Hook for Phone.Email popup listener + cross-window postMessage
       window.phoneEmailListener = function(userObj) {
         const url = String(userObj?.user_json_url || "").trim();
         if (url) verifyPhoneEmailJsonUrl(url);
@@ -4298,7 +4447,7 @@
       }
 
       // ============================================================================
-      // 11. SUPABASE INIT, NATIVE OAUTH PKCE WATCHDOG & BOOT SEQUENCE
+      // 11. SUPABASE INIT, FULLSCREEN OAUTH VERIFY WATCHDOG & BOOT SEQUENCE
       // ============================================================================
       function initSupabaseEngine() {
         const qs = new URLSearchParams(window.location.search);
@@ -4306,9 +4455,18 @@
         const pkceCode = qs.get("code");
         const accTok = hashParams.get("access_token");
         const refTok = hashParams.get("refresh_token");
-        const hadOAuthHash = Boolean(accTok || window.location.hash.includes("error_description=") || pkceCode || qs.get("native_oauth") === "1");
-        const isOAuthReturn = hadOAuthHash || sessionStorage.getItem("tx_oauth_pending") === "1";
-        if (hadOAuthHash) dismissWebSplash();
+        const oauthErr = hashParams.get("error_description") || qs.get("error_description") || "";
+        const hadOAuthCallback = Boolean(accTok || pkceCode || qs.get("native_oauth") === "1");
+        const isOAuthReturn = (hadOAuthCallback || sessionStorage.getItem("tx_oauth_pending") === "1") && !oauthErr;
+
+        if (oauthErr) {
+          hideOAuthVerifyingState();
+          sessionStorage.removeItem("tx_oauth_pending");
+          try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+          showToast(decodeURIComponent(oauthErr.replace(/\+/g, " ")));
+        } else if (hadOAuthCallback) {
+          showOAuthVerifyingState("VERIFYING SIGN-IN", "Completing secure authentication with Tournyx...");
+        }
 
         if (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) {
           supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -4318,7 +4476,7 @@
 
           supabaseClient.auth.onAuthStateChange(async (event, session) => {
             if (window.location.hash.includes("access_token") || window.location.search.includes("code=")) {
-              window.history.replaceState({}, document.title, window.location.pathname);
+              try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
             }
             if (isOAuthReturn && (event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) {
               if (oauthCallbackProcessed) return;
@@ -4327,8 +4485,8 @@
             }
           });
 
-          // Explicit PKCE / Token exchange fallback for native app deep-link return
-          if (hadOAuthHash) {
+          // Explicit PKCE / Token exchange + existing session fallback for native app deep-link return
+          if (hadOAuthCallback && !oauthErr) {
             (async () => {
               try {
                 let userObj = null;
@@ -4338,16 +4496,27 @@
                 } else if (accTok && refTok && typeof supabaseClient.auth.setSession === "function") {
                   const { data } = await supabaseClient.auth.setSession({ access_token: accTok, refresh_token: refTok });
                   userObj = data?.session?.user || data?.user || null;
+                } else {
+                  const { data } = await supabaseClient.auth.getSession();
+                  userObj = data?.session?.user || null;
                 }
+
                 if (userObj && !oauthCallbackProcessed) {
                   oauthCallbackProcessed = true;
                   await handleOAuthCallbackUser(userObj);
+                } else if (!userObj && !pkceCode && !accTok && !oauthCallbackProcessed) {
+                  hideOAuthVerifyingState();
+                  sessionStorage.removeItem("tx_oauth_pending");
                 }
               } catch (e) {
+                hideOAuthVerifyingState();
                 sessionStorage.removeItem("tx_oauth_pending");
+                showToast("Could not verify sign-in. Please tap Google/Discord again.");
               }
             })();
           }
+        } else if (hadOAuthCallback) {
+          hideOAuthVerifyingState();
         }
         return isOAuthReturn;
       }
@@ -4443,6 +4612,8 @@
         window.addEventListener("pagehide", () => {
           clearInterval(pingIntervalId);
           clearInterval(lockoutInterval);
+          clearTimeout(oauthVerifyRevealTimer);
+          clearTimeout(oauthVerifyWatchdogTimer);
           if (particleRafId) cancelAnimationFrame(particleRafId);
           stopCreateIdMeshCanvas();
           if (warpRafId) cancelAnimationFrame(warpRafId);
@@ -4450,7 +4621,7 @@
       }
 
       Object.assign(window, {
-        dismissWebSplash, doHaptic, togglePwd, openModal, closeModals, hideToast, cyclePerfTier,
+        cancelOAuthVerifyingOverlay, dismissWebSplash, doHaptic, togglePwd, openModal, closeModals, hideToast, cyclePerfTier,
         requestUserGeolocation, unlockViaIpRegionFallback, handleStateChange, handleCityChange, updateGameUidHint,
         generateQuickIgnIdeas, onIgnAvailabilityInput, onSignupEmailInput, evaluatePasswordStrength,
         showTapAnywhereLobby, hideTapAnywhereLobby, handleTapAnywhereLobby, switchToManualLoginFromLobby, logoutFromTapLobby,
@@ -4476,7 +4647,7 @@
         const peFromApp = params.get("pe_from_app") === "1";
         const peSrc = params.get("pe_src") || "wiz";
 
-        // If Phone.Email returned inside an external browser tab instead of the native app, bounce cleanly back into the app!
+        // Bounce Phone.Email callback cleanly back into native app if opened in external browser
         if (peReturn && peFromApp && !isDedicatedApp() && peUserJsonUrl && ALLOWED_PE_JSON_REGEX.test(peUserJsonUrl)) {
           dismissWebSplash();
           const deepTarget = `login.html?pe_return=1&pe_src=${encodeURIComponent(peSrc)}&user_json_url=${encodeURIComponent(peUserJsonUrl)}`;
@@ -4488,7 +4659,7 @@
           return;
         }
 
-        // If this tab was opened as a Web popup by Phone.Email, forward token to opener and close cleanly!
+        // Forward Web popup token cleanly to opener
         if (peReturn && peUserJsonUrl && window.opener && !window.opener.closed) {
           try {
             window.opener.postMessage({ user_json_url: peUserJsonUrl }, window.location.origin);
@@ -4512,7 +4683,7 @@
           if (el && m.code !== "en") el.textContent = m.name;
         }
 
-        if (!isDedicatedApp() && !peReturn) setTimeout(dismissWebSplash, 1300);
+        if (!isDedicatedApp() && !peReturn && !isOAuthReturn) setTimeout(dismissWebSplash, 1300);
         else dismissWebSplash();
 
         if (!navigator.onLine) document.getElementById("offlineBanner")?.classList.remove("hidden");
@@ -4526,9 +4697,8 @@
         const isSwitchMode = params.get("switch") === "1" || params.get("mode") === "login";
         const hasSavedAccount = Boolean(getPrimarySavedAccount());
 
-        // Handle Inline Phone.Email Return (Works 100% Inside Native App WebView & Mobile Web!)
         if (peReturn && peUserJsonUrl) {
-          window.history.replaceState({}, document.title, window.location.pathname);
+          try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
           hideTapAnywhereLobby(false);
           const restored = restoreSignupDraft(peSrc);
           if ((restored?.source || peSrc) === "web") {
