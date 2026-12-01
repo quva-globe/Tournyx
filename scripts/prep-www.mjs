@@ -71,7 +71,22 @@ function readAppVersionMeta() {
   return { version: "11.3.0", buildCode: 1130 };
 }
 
+/**
+ * LOGO PROTECTION:
+ * Uses your clean manually uploaded logo-transparent.png directly and NEVER lets
+ * build-icons.mjs overwrite it with jagged auto-cutout purple blocks.
+ */
 function ensureFramelessCutoutReady() {
+  const manualLogo = path.join(ROOT, "logo-transparent.png");
+  const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
+
+  if (fs.existsSync(manualLogo) && fs.statSync(manualLogo).size > 2000) {
+    fs.mkdirSync(path.dirname(cleanCutout), { recursive: true });
+    fs.copyFileSync(manualLogo, cleanCutout);
+    console.log("✅ Preserved clean manual logo-transparent.png (destructive auto-cutout skipped).");
+    return;
+  }
+
   const iconScript = path.join(ROOT, "scripts", "build-icons.mjs");
   if (!fs.existsSync(iconScript)) return;
   try {
@@ -155,7 +170,7 @@ function bundleLocalVendors() {
   }
 
   // 5. Copy Shared Theme CSS, Native App Shell CSS & Video Player CSS
-  //    (Mirrored to both www/vendor/ AND www/styles/ so zero path can ever 404!)
+  //    Mirrored to BOTH www/vendor/ AND www/styles/ so zero path can ever 404
   const stylesOutDir = path.join(OUT_DIR, "styles");
   fs.mkdirSync(stylesOutDir, { recursive: true });
 
@@ -211,10 +226,15 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/href=["']\/?styles\/video-player\.css["']/gi, 'href="vendor/video-player.css"');
   }
 
-  // 4. Rewrite extensionless /reels anchor links for offline/local www/ safety (preserves canonical/og URLs)
+  // 4. Rewrite extensionless /reels links & JS redirects to reels.html cleanly (prevents Reels -> Home redirect!)
   out = out.replace(/(<a\b[^>]*\bhref=["'])\/reels(\?[^"']*)?(["'])/gi, "$1reels.html$2$3");
+  out = out.replace(/window\.location\.href\s*=\s*`\/reels\?id=/g, "window.location.href = `reels.html?id=");
+  out = out.replace(/window\.history\.replaceState\(\s*null\s*,\s*""\s*,\s*`\/reels\?id=/g, 'window.history.replaceState(null, "", `reels.html?id=');
 
-  // 5. Inject anti-white-flash dark lock + missing shared CSS/JS modules cleanly (no duplicates!)
+  // 5. Strip passive haptic calls inside showToast() so notifications/toasts never buzz randomly
+  out = out.replace(/(function\s+showToast\s*\([^)]*\)\s*\{\s*)doHaptic\([^)]*\)\s*;/g, "$1");
+
+  // 6. Inject anti-white-flash dark lock + missing shared CSS/JS modules cleanly (no duplicates!)
   const isShell = lowerName === "app-shell.html";
   const injections = [
     `<style id="tx-native-boot-lock">html,body{background-color:${isShell ? "#000000" : "#050508"}!important;color:#F8FAFC;}</style>`
@@ -299,7 +319,7 @@ function ensureOfflineFallbackPage() {
     *{box-sizing:border-box}
     body{margin:0;min-height:100dvh;background:#050508;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
     .card{max-width:360px;width:100%;padding:28px 22px;border-radius:24px;background:linear-gradient(155deg,#131628,#090B14);border:1px solid rgba(56,189,248,.35);box-shadow:0 24px 56px rgba(0,0,0,.85)}
-    img{width:64px;height:64px;border-radius:16px;object-fit:cover;margin-bottom:14px;border:1px solid rgba(255,255,255,.2)}
+    img{width:68px;height:68px;object-fit:contain;margin-bottom:14px}
     h1{margin:0 0 8px;font-size:19px;font-weight:800}
     p{margin:0 0 20px;font-size:13px;color:#94A3B8;line-height:1.5}
     button{width:100%;min-height:46px;border:none;border-radius:14px;background:linear-gradient(135deg,#8B5CF6,#38BDF8);color:#fff;font-weight:800;font-size:13px;cursor:pointer}
@@ -307,7 +327,7 @@ function ensureOfflineFallbackPage() {
 </head>
 <body>
   <div class="card">
-    <img src="logo-full.png" onerror="this.style.display='none'" alt="Tournyx">
+    <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx">
     <h1>Connection Interrupted</h1>
     <p>Reconnect to mobile data or Wi-Fi to enter the Tournyx Esports live arena.</p>
     <button onclick="location.reload()">Reconnect Now</button>
@@ -347,9 +367,12 @@ const flags = bundleLocalVendors();
 copyTree(ROOT, OUT_DIR, flags);
 ensureOfflineFallbackPage();
 
-// Ensure frameless brand assets are present in www/
+// Strictly prioritize clean manual logo-transparent.png over any generated cutout
+const manualLogo = path.join(ROOT, "logo-transparent.png");
 const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
-if (fs.existsSync(cleanCutout)) {
+if (fs.existsSync(manualLogo) && fs.statSync(manualLogo).size > 2000) {
+  fs.copyFileSync(manualLogo, path.join(OUT_DIR, "logo-transparent.png"));
+} else if (fs.existsSync(cleanCutout)) {
   fs.copyFileSync(cleanCutout, path.join(OUT_DIR, "logo-transparent.png"));
 }
 const rootLogoFull = path.join(ROOT, "logo-full.png");
