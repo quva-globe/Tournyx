@@ -6,8 +6,8 @@ const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, "www");
 const VENDOR_DIR = path.join(OUT_DIR, "vendor");
 
-const DEFAULT_VERSION = "11.3.2";
-const DEFAULT_BUILD_CODE = 1132;
+const DEFAULT_VERSION = "11.3.3";
+const DEFAULT_BUILD_CODE = 1133;
 
 const EXCLUDE_DIRS = new Set([
   ".git",
@@ -60,6 +60,9 @@ const ALLOWED_EXTS = new Set([
   ".mp4", ".webm", ".mp3", ".wav", ".woff", ".woff2", ".ttf", ".webmanifest"
 ]);
 
+const INTERNAL_PAGE_GROUP =
+  "index|explore|matches|reels|clans|profile|tickets|withdraw|redeem|tournament|resolve|settings|giveaway|offer|refer|premium|support|help|about|contact|feedback|leaderboard|blogs|organizer|login|roster|boosttournaments";
+
 function readAppVersionMeta() {
   const verPath = path.join(ROOT, "app-version.json");
   if (fs.existsSync(verPath)) {
@@ -74,11 +77,6 @@ function readAppVersionMeta() {
   return { version: DEFAULT_VERSION, buildCode: DEFAULT_BUILD_CODE };
 }
 
-/**
- * LOGO PROTECTION:
- * Prioritizes your clean root logo-transparent.png directly and NEVER lets
- * any auto-cutout overwrite it.
- */
 function ensureFramelessCutoutReady() {
   const manualLogo = path.join(ROOT, "logo-transparent.png");
   const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
@@ -130,7 +128,7 @@ function bundleLocalVendors() {
     videoCss: false
   };
 
-  // 1. Pre-compile Tailwind CSS into static www/vendor/tournyx.min.css (Eliminates runtime JIT lag)
+  // 1. Pre-compile Tailwind CSS into static www/vendor/tournyx.min.css
   const twInput = path.join(ROOT, "styles", "tailwind-input.css");
   const twOut = path.join(VENDOR_DIR, "tournyx.min.css");
   if (fs.existsSync(twInput)) {
@@ -147,7 +145,7 @@ function bundleLocalVendors() {
     }
   }
 
-  // 2. Bundle Supabase UMD locally (0ms cold boot, zero CDN stalls)
+  // 2. Bundle Supabase UMD locally
   const supaSrc = path.join(ROOT, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.js");
   if (fs.existsSync(supaSrc)) {
     fs.copyFileSync(supaSrc, path.join(VENDOR_DIR, "supabase.min.js"));
@@ -161,7 +159,7 @@ function bundleLocalVendors() {
     flags.hls = true;
   }
 
-  // 4. Bundle FontAwesome CSS + Webfonts locally (0ms offline icons)
+  // 4. Bundle FontAwesome CSS + Webfonts locally
   const faRoot = path.join(ROOT, "node_modules", "@fortawesome", "fontawesome-free");
   if (fs.existsSync(path.join(faRoot, "css", "all.min.css"))) {
     fs.mkdirSync(path.join(VENDOR_DIR, "fa", "css"), { recursive: true });
@@ -172,8 +170,7 @@ function bundleLocalVendors() {
     flags.fa = true;
   }
 
-  // 5. Copy Shared Theme CSS, Native App Shell CSS & Video Player CSS
-  //    Mirrored to BOTH www/vendor/ AND www/styles/ so zero path can ever 404
+  // 5. Mirror Shared Theme, Native App Shell & Video Player CSS to BOTH www/vendor/ and www/styles/
   const stylesOutDir = path.join(OUT_DIR, "styles");
   fs.mkdirSync(stylesOutDir, { recursive: true });
 
@@ -193,6 +190,36 @@ function bundleLocalVendors() {
   }
 
   return flags;
+}
+
+function rewriteJsInternalRedirects(html) {
+  let out = html;
+  const quoteDefs = [
+    { q: '"', body: '[^"\\n\\r]*' },
+    { q: "'", body: "[^'\\n\\r]*" },
+    { q: "`", body: "[^`\\n\\r]*" }
+  ];
+
+  for (const def of quoteDefs) {
+    const re = new RegExp(
+      `window\\.location\\.href\\s*=\\s*${def.q}(\\/?(?:${INTERNAL_PAGE_GROUP})(?:\\.html)?(?:\\?${def.body})?)${def.q}`,
+      "gi"
+    );
+    out = out.replace(re, (_, rawTarget) => {
+      const stripped = rawTarget.replace(/^\/+/, "");
+      const fixedTarget = /^reels(\?|$)/i.test(stripped)
+        ? stripped.replace(/^reels/i, "reels.html")
+        : stripped;
+      return `(window.TournyxNative?.navigate ? window.TournyxNative.navigate(${def.q}${fixedTarget}${def.q}) : (window.location.href = ${def.q}${fixedTarget}${def.q}))`;
+    });
+  }
+  return out;
+}
+
+function resolveFestivalBannerScriptPath() {
+  if (fs.existsSync(path.join(ROOT, "js", "tournyx-festival-banner.js"))) return "js/tournyx-festival-banner.js";
+  if (fs.existsSync(path.join(ROOT, "tournyx-festival-banner.js"))) return "tournyx-festival-banner.js";
+  return "";
 }
 
 function patchHtmlForNative(html, flags, fileName) {
@@ -230,20 +257,23 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/href=["']\/?styles\/video-player\.css["']/gi, 'href="vendor/video-player.css"');
   }
 
-  // 4. Make existing native-bridge.js tags execute immediately in <head> (prevents early phantom haptics / unstyled paint)
+  // 4. Execute native-bridge.js synchronously in <head> (blocks early phantom haptics & unstyled paints)
   if (!isShell) {
     out = out.replace(/<script\b([^>]*\bsrc=["']\/?native-bridge\.js["'][^>]*)\s+defer\b([^>]*)><\/script>/gi, "<script$1$2></script>");
   }
 
-  // 5. Rewrite extensionless /reels links & JS redirects to reels.html cleanly
+  // 5. Rewrite extensionless /reels links & JS internal redirects so iframes NEVER hijack each other!
   out = out.replace(/(<a\b[^>]*\bhref=["'])\/reels(\?[^"']*)?(["'])/gi, "$1reels.html$2$3");
-  out = out.replace(/window\.location\.href\s*=\s*`\/reels\?id=/g, "window.location.href = `reels.html?id=");
   out = out.replace(/window\.history\.replaceState\(\s*null\s*,\s*""\s*,\s*`\/reels\?id=/g, 'window.history.replaceState(null, "", `reels.html?id=');
+
+  if (!isShell && lowerName !== "login.html") {
+    out = rewriteJsInternalRedirects(out);
+  }
 
   // 6. Strip passive haptic calls inside showToast() so notifications/toasts never buzz randomly
   out = out.replace(/(function\s+showToast\s*\([^)]*\)\s*\{\s*)doHaptic\([^)]*\)\s*;/g, "$1");
 
-  // 7. Inject pre-paint dark/footer lock + guaranteed shell CSS & native-bridge.js (no duplicates)
+  // 7. Inject pre-paint dark/footer lock + guaranteed shell CSS & JS modules (zero duplicates)
   const bootCss = isShell
     ? "html,body{background-color:#000000!important;color:#F8FAFC;}"
     : "html,body{background-color:#050508!important;color:#F8FAFC;}html.is-native-app footer,body.is-native-app footer,html.is-native-app main>footer,body.is-native-app main>footer{display:none!important;}";
@@ -270,8 +300,11 @@ function patchHtmlForNative(html, flags, fileName) {
   if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-video-engine.js")) && !out.includes("tournyx-video-engine.js")) {
     injections.push('<script src="js/tournyx-video-engine.js" defer></script>');
   }
-  if (lowerName === "index.html" && fs.existsSync(path.join(ROOT, "js", "tournyx-festival-banner.js")) && !out.includes("tournyx-festival-banner.js")) {
-    injections.push('<script src="js/tournyx-festival-banner.js" defer></script>');
+  if (lowerName === "index.html") {
+    const festScript = resolveFestivalBannerScriptPath();
+    if (festScript && !out.includes("tournyx-festival-banner.js")) {
+      injections.push(`<script src="${festScript}" defer></script>`);
+    }
   }
 
   if (/<\/head>/i.test(out)) {
@@ -398,7 +431,6 @@ copyTree(ROOT, OUT_DIR, flags);
 ensureAppVersionFile(appMeta);
 ensureOfflineFallbackPage();
 
-// Strictly prioritize clean manual logo-transparent.png over any generated cutout
 const manualLogo = path.join(ROOT, "logo-transparent.png");
 const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
 if (fs.existsSync(manualLogo) && fs.statSync(manualLogo).size > 2000) {
@@ -411,7 +443,6 @@ if (fs.existsSync(rootLogoFull)) {
   fs.copyFileSync(rootLogoFull, path.join(OUT_DIR, "logo-full.png"));
 }
 
-// Generate dynamic version-synced asset manifest for instant 0ms Cache Storage pre-warming
 const assetManifestList = [];
 function collectLocalAssets(dir, relBase = "") {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
