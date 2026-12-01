@@ -1,6 +1,6 @@
 /* =========================================================================
    TOURNYX ESPORTS — HOME AUTOPLAY FEED, YOUTUBE FULLSCREEN PLAYER & AD ENGINE
-   v11.3.3: Eliminates 64px Android Top Gap + Double Safe-Area Inset + Instant Loader
+   v11.4: Zero Top Gap, Crisp Inline Buffering Spinner & 120Hz Responsive Layout
    ========================================================================= */
 
 /* 1. HERO STAGE MOTION CONTROLS */
@@ -165,13 +165,11 @@
 
 /* =========================================================================
    3. FULLSCREEN YOUTUBE-STYLE WATCH VIEW (#tx-yt-player-overlay)
-   ZERO TOP GAP FIX: topbar handles safe-area once; stage sits flush at top:0
+   FIXED: Removed double safe-area top padding & 64px sticky top offset gap!
    ========================================================================= */
 #tx-yt-player-overlay {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100dvh;
   z-index: 99940;
   background: #050508;
   color: #F8FAFC;
@@ -183,66 +181,63 @@
 
 #tx-yt-player-overlay.is-active {
   display: flex;
-  animation: txYtOpen 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: txYtOpen 0.20s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes txYtOpen {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .tx-yt-topbar {
   flex-shrink: 0;
   position: relative;
-  top: 0;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
-  background: rgba(8, 10, 18, 0.98);
+  background: rgba(8, 10, 18, 0.96);
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .tx-yt-icon-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
   color: #F8FAFC;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   cursor: pointer;
-  flex-shrink: 0;
 }
 
-.tx-yt-icon-btn:active { transform: scale(0.92); }
+.tx-yt-icon-btn:active { transform: scale(0.94); }
 
 .tx-yt-layout {
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  max-width: 1460px;
+  max-width: 1520px;
   margin: 0 auto;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 14px;
+  align-content: start;
   padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
   .tx-yt-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 368px;
+    grid-template-columns: minmax(0, 1fr) 370px;
     padding: 16px 24px 36px;
-    gap: 20px;
     align-items: start;
   }
 }
@@ -253,28 +248,25 @@
   flex-direction: column;
 }
 
-/* Flush 16:9 Video Stage — Strictly top: 0 (Kills the 64px Android Gap!) */
+/* Flush 16:9 Video Stage Directly Beneath Topbar (ZERO 64px Blank Gap!) */
 .tx-yt-video-stage {
-  position: sticky;
-  top: 0 !important;
-  margin-top: 0 !important;
+  position: relative;
+  top: 0;
   z-index: 20;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 54dvh;
+  max-height: 58dvh;
   background: #000000;
   overflow: hidden;
-  flex-shrink: 0;
   user-select: none;
   -webkit-user-select: none;
+  flex-shrink: 0;
 }
 
 @media (min-width: 1024px) {
   .tx-yt-video-stage {
-    position: relative;
-    top: 0 !important;
     max-height: 68dvh;
-    border-radius: 18px;
+    border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78);
   }
@@ -291,54 +283,34 @@
   border: none;
 }
 
-/* Instant Buffering Spinner Overlay (No Staring at Blank Black Frame) */
-.tx-yt-stage-loader {
+/* Inline Buffering Spinner Inside Video Stage */
+.tx-yt-stage-spinner {
   position: absolute;
   inset: 0;
-  z-index: 9;
+  z-index: 5;
   display: none;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  background: rgba(5, 5, 8, 0.56);
   pointer-events: none;
+  background: rgba(5, 5, 8, 0.35);
 }
 
-.tx-yt-stage-loader.is-active {
+.tx-yt-stage-spinner.is-active {
   display: flex;
 }
 
-.tx-yt-spinner-ring {
-  width: 34px;
-  height: 34px;
+.tx-yt-spin-ring {
+  width: 38px;
+  height: 38px;
   border-radius: 9999px;
-  border: 3px solid rgba(255, 255, 255, 0.16);
+  border: 3px solid rgba(255, 255, 255, 0.18);
   border-top-color: #38BDF8;
   border-right-color: #8B5CF6;
-  animation: txYtSpin 0.7s linear infinite;
+  animation: txYtSpin 0.72s linear infinite;
 }
 
 @keyframes txYtSpin {
   to { transform: rotate(360deg); }
-}
-
-.tx-yt-stage-msg {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: rgba(5, 5, 8, 0.88);
-  padding: 16px;
-  text-align: center;
-}
-
-.tx-yt-stage-msg.is-active {
-  display: flex;
 }
 
 /* Double-Tap ±10s Seek Ripple Zones */
@@ -347,7 +319,7 @@
   inset: 0;
   z-index: 6;
   display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
 }
 
 .tx-yt-seek-feedback {
@@ -355,21 +327,21 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: 12;
-  padding: 9px 15px;
+  padding: 10px 16px;
   border-radius: 9999px;
-  background: rgba(5, 5, 8, 0.80);
+  background: rgba(5, 5, 8, 0.78);
   border: 1px solid rgba(56, 189, 248, 0.45);
   color: #FFFFFF;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 800;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
 
-.tx-yt-seek-feedback.is-left { left: 14%; }
-.tx-yt-seek-feedback.is-right { right: 14%; }
+.tx-yt-seek-feedback.is-left { left: 16%; }
+.tx-yt-seek-feedback.is-right { right: 16%; }
 .tx-yt-seek-feedback.is-showing { opacity: 1; }
 
 /* Custom Controls Bar */
@@ -380,10 +352,10 @@
   bottom: 0;
   z-index: 15;
   padding: 24px 12px 10px;
-  background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.92) 100%);
+  background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.90) 100%);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   transition: opacity 0.22s ease;
 }
 
@@ -395,7 +367,7 @@
 .tx-yt-progress-wrap {
   position: relative;
   width: 100%;
-  height: 20px;
+  height: 22px;
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -447,9 +419,9 @@
   padding: 0 9px;
   border-radius: 10px;
   border: none;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.09);
   color: #FFFFFF;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -476,31 +448,31 @@
   display: none;
   flex-direction: column;
   justify-content: space-between;
-  padding: 10px 12px 52px;
+  padding: 12px;
 }
 
 .tx-ad-hud.is-active {
   display: flex;
 }
 
-.tx-ad-top-row,
-.tx-ad-bottom-row {
+.tx-ad-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .tx-ad-timer-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  background: rgba(5, 5, 8, 0.86);
-  border: 1px solid rgba(245, 158, 11, 0.55);
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(5, 5, 8, 0.84);
+  border: 1px solid rgba(245, 158, 11, 0.58);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   color: #F8FAFC;
 }
@@ -511,27 +483,35 @@
   background: #F59E0B;
   color: #050508;
   font-weight: 900;
-  font-size: 9.5px;
+  font-size: 10px;
+}
+
+.tx-ad-bottom-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 42px;
 }
 
 .tx-ad-sponsor-card {
   pointer-events: auto;
   max-width: 62%;
-  padding: 7px 11px;
-  border-radius: 13px;
-  background: rgba(10, 12, 22, 0.90);
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(10, 12, 22, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.18);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 
 .tx-ad-cta-btn {
-  padding: 6px 11px;
+  padding: 7px 12px;
   border-radius: 9999px;
   background: linear-gradient(135deg, #8B5CF6, #38BDF8);
   color: #FFFFFF;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
@@ -539,17 +519,17 @@
 
 .tx-ad-skip-btn {
   pointer-events: auto;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 14px;
-  border-radius: 11px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(5, 5, 8, 0.88);
   color: #FFFFFF;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: pointer;
 }
 
@@ -604,7 +584,7 @@
 }
 
 .tx-yt-stats-row {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #94A3B8;
   display: flex;
   align-items: center;
@@ -617,9 +597,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 13px;
+  padding: 12px 14px;
   border-radius: 16px;
-  background: rgba(14, 16, 30, 0.92);
+  background: rgba(14, 16, 30, 0.90);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -648,7 +628,7 @@
   gap: 7px;
   white-space: nowrap;
   cursor: pointer;
-  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
 .tx-yt-pill-btn:active { transform: scale(0.95); }
@@ -660,12 +640,12 @@
 }
 
 .tx-yt-desc-box {
-  padding: 13px;
+  padding: 14px;
   border-radius: 16px;
-  background: rgba(14, 16, 30, 0.88);
+  background: rgba(14, 16, 30, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.10);
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: #CBD5E1;
   cursor: pointer;
 }
@@ -678,10 +658,10 @@
 }
 
 .tx-yt-upnext-col {
-  padding: 4px 14px 20px;
+  padding: 6px 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 @media (min-width: 1024px) {
@@ -690,11 +670,11 @@
 
 .tx-upnext-card {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
+  grid-template-columns: 142px minmax(0, 1fr);
   gap: 10px;
   padding: 8px;
-  border-radius: 15px;
-  background: rgba(14, 16, 30, 0.90);
+  border-radius: 16px;
+  background: rgba(14, 16, 30, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.10);
   text-align: left;
   color: #F8FAFC;
@@ -709,7 +689,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 10px;
+  border-radius: 11px;
   overflow: hidden;
   background: #080914;
 }
@@ -737,7 +717,7 @@
 @media (prefers-reduced-motion: reduce) {
   #tx-yt-player-overlay.is-active,
   .tx-live-badge::before,
-  .tx-yt-spinner-ring {
+  .tx-yt-spin-ring {
     animation: none !important;
   }
 }
