@@ -4,17 +4,16 @@
   const ADS_CONFIG_URL = "ads-config.json";
   const HERO_CONFIG_URL = "event-banners.json";
   const VIDEO_QUALITY_KEY = "tournyx_video_quality";
-  const AD_STALL_FAILSAFE_MS = 2200;
+  const AD_STALL_FAILSAFE_MS = 3600;
 
   let adsConfig = null;
-  let adsConfigFetchStarted = false;
+  let adsPreloadPromise = null;
   let lastAdPlayedAt = 0;
   let adRoundRobinIdx = 0;
 
   let activeSessionToken = 0;
   let activeHls = null;
   let activeAdTimer = null;
-  let iframeLoaderTimer = null;
   let controlsFadeTimer = null;
   let feedObserver = null;
   let heroAutoTimer = null;
@@ -31,15 +30,17 @@
   let itemDisliked = false;
   let itemSaved = false;
 
-  const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
-  let speedIdx = 1;
-
   let preferredQuality = (() => {
     try {
       const q = String(localStorage.getItem(VIDEO_QUALITY_KEY) || "auto").toLowerCase();
       return ["auto", "1080p", "720p", "480p"].includes(q) ? q : "auto";
-    } catch (e) { return "auto"; }
+    } catch (e) {
+      return "auto";
+    }
   })();
+
+  const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
+  let speedIdx = 1;
 
   function escapeHtml(str) {
     return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
@@ -71,8 +72,7 @@
   }
 
   function isLowDataOrLite() {
-    return preferredQuality === "480p" ||
-      localStorage.getItem("tournyx_low_data") === "1" ||
+    return localStorage.getItem("tournyx_low_data") === "1" ||
       document.documentElement.getAttribute("data-perf-tier") === "lite" ||
       Boolean(navigator.connection?.saveData) ||
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -80,12 +80,8 @@
 
   function notifyShellOverlay(hidden) {
     try {
-      if (window.TournyxNative?.setOverlayHidden) {
-        window.TournyxNative.setOverlayHidden(Boolean(hidden));
-        return;
-      }
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden), force: true }, window.location.origin);
+        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden) }, window.location.origin);
       }
     } catch (e) {}
   }
@@ -94,55 +90,58 @@
     try { window.TournyxNative?.haptic?.(style); } catch (e) {}
   }
 
-  // Passive background pre-fetch (NEVER blocks video start when user taps a video!)
-  function prefetchAdsConfigPassive() {
-    if (adsConfigFetchStarted || adsConfig) return;
-    adsConfigFetchStarted = true;
-    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tid = setTimeout(() => ctrl?.abort?.(), 1500);
-    fetch(ADS_CONFIG_URL, { cache: "no-cache", signal: ctrl?.signal })
+  // Non-blocking background preload so tapping any video starts in 0ms
+  function loadAdsConfig() {
+    if (adsConfig) return Promise.resolve(adsConfig);
+    if (adsPreloadPromise) return adsPreloadPromise;
+
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const t = setTimeout(() => controller?.abort?.(), 950);
+
+    adsPreloadPromise = fetch(ADS_CONFIG_URL, { cache: "no-cache", signal: controller?.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         adsConfig = json && typeof json === "object" ? json : { enabled: false, cooldown_sec: 90, ads: [] };
+        return adsConfig;
       })
       .catch(() => {
         adsConfig = { enabled: false, cooldown_sec: 90, ads: [] };
+        return adsConfig;
       })
-      .finally(() => clearTimeout(tid));
+      .finally(() => clearTimeout(t));
+
+    return adsPreloadPromise;
   }
 
-  function applyPreferredQualityToActiveHls() {
-    if (!activeHls || !Array.isArray(activeHls.levels) || !activeHls.levels.length) return;
-    try {
-      if (preferredQuality === "auto") {
-        activeHls.currentLevel = -1;
-        return;
-      }
-      const targetHeight = preferredQuality === "1080p" ? 1080 : (preferredQuality === "720p" ? 720 : 480);
-      let bestIdx = 0;
-      let bestDiff = Infinity;
-      activeHls.levels.forEach((lvl, idx) => {
-        const diff = Math.abs((Number(lvl.height) || 720) - targetHeight);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestIdx = idx;
-        }
-      });
-      activeHls.currentLevel = bestIdx;
-    } catch (e) {}
+  function applyHlsQualityLevel(hlsInstance, q) {
+    if (!hlsInstance || !Array.isArray(hlsInstance.levels) || hlsInstance.levels.length === 0) return;
+    if (q === "auto") {
+      hlsInstance.currentLevel = -1;
+      return;
+    }
+    const targetH = parseInt(q, 10) || 1080;
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    hlsInstance.levels.forEach((lvl, i) => {
+      const diff = Math.abs((lvl.height || 720) - targetH);
+      if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+    });
+    hlsInstance.currentLevel = bestIdx;
   }
 
   function setPreferredQuality(q) {
-    const next = String(q || "auto").toLowerCase();
-    preferredQuality = ["auto", "1080p", "720p", "480p"].includes(next) ? next : "auto";
-    try { localStorage.setItem(VIDEO_QUALITY_KEY, preferredQuality); } catch (e) {}
-    applyPreferredQualityToActiveHls();
-    const videoEl = document.getElementById("txYtVideoEl");
-    if (videoEl) videoEl.preload = isLowDataOrLite() ? "metadata" : "auto";
+    const clean = ["auto", "1080p", "720p", "480p"].includes(String(q || "").toLowerCase())
+      ? String(q).toLowerCase()
+      : "auto";
+    preferredQuality = clean;
+    try { localStorage.setItem(VIDEO_QUALITY_KEY, clean); } catch (e) {}
+    if (activeHls) applyHlsQualityLevel(activeHls, clean);
+    const qBtn = document.getElementById("txYtQualityBtn");
+    if (qBtn) qBtn.textContent = clean.toUpperCase();
   }
 
   // =========================================================================
-  // 0. SELF-CONTAINED ZERO-GAP THEATER PLAYER CSS (FLUSH TOP ON ANDROID/iOS/PC)
+  // 0. SELF-CONTAINED SCOPED THEATER PLAYER CSS (ZERO TOP GAP + BUFFER RING)
   // =========================================================================
   function injectScopedPlayerStyles() {
     if (document.getElementById("tx-video-engine-self-css")) return;
@@ -154,14 +153,13 @@
         inset: 0 !important;
         width: 100vw !important;
         height: 100dvh !important;
-        padding: 0 !important;
-        margin: 0 !important;
         z-index: 99940 !important;
         background: #050508 !important;
         color: #F8FAFC !important;
         display: none !important;
         flex-direction: column !important;
         overflow: hidden !important;
+        padding: 0 !important;
         font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
       }
       #tx-yt-player-overlay.is-active {
@@ -170,6 +168,7 @@
         visibility: visible !important;
         pointer-events: auto !important;
       }
+
       #tx-yt-player-overlay .tx-yt-topbar {
         flex-shrink: 0;
         position: relative !important;
@@ -179,9 +178,9 @@
         justify-content: space-between;
         gap: 10px;
         padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px !important;
-        background: linear-gradient(180deg, rgba(14, 16, 30, 0.98) 0%, rgba(7, 9, 18, 0.98) 100%);
+        background: linear-gradient(180deg, rgba(14, 16, 30, 0.96) 0%, rgba(7, 9, 18, 0.96) 100%);
         border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-        z-index: 12;
+        z-index: 10;
       }
       #tx-yt-player-overlay .tx-yt-icon-btn {
         width: 40px;
@@ -198,6 +197,7 @@
         flex-shrink: 0;
       }
       #tx-yt-player-overlay .tx-yt-icon-btn:active { transform: scale(0.92); }
+
       #tx-yt-player-overlay .tx-yt-layout {
         flex: 1 1 auto;
         min-height: 0;
@@ -206,37 +206,35 @@
         -webkit-overflow-scrolling: touch;
         display: flex;
         flex-direction: column;
-        padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 28px) !important;
-        margin: 0 auto;
-        width: 100%;
+        gap: 0;
+        padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 28px);
       }
       @media (min-width: 1024px) {
         #tx-yt-player-overlay .tx-yt-layout {
           flex-direction: row;
           gap: 20px;
-          padding: 16px 24px 32px !important;
+          padding: 16px 24px 32px;
           max-width: 1380px;
+          width: 100%;
+          margin: 0 auto;
         }
         #tx-yt-player-overlay .tx-yt-stage-col { flex: 1 1 auto; min-width: 0; }
         #tx-yt-player-overlay .tx-yt-upnext-col { width: 360px; flex-shrink: 0; padding: 0 !important; }
       }
-      /* Strictly flush top: 0 — permanently fixes 64px Android mobile gap */
+
+      /* Flush 16:9 Stage Directly Below Topbar (ZERO 64px Gap!) */
       #tx-yt-player-overlay .tx-yt-video-stage {
-        position: sticky !important;
+        position: relative !important;
         top: 0 !important;
-        margin-top: 0 !important;
         width: 100%;
         aspect-ratio: 16 / 9;
-        max-height: 54dvh;
+        max-height: 58dvh;
         background: #000000;
         overflow: hidden;
         flex-shrink: 0;
-        z-index: 20;
       }
       @media (min-width: 1024px) {
         #tx-yt-player-overlay .tx-yt-video-stage {
-          position: relative !important;
-          top: 0 !important;
           border-radius: 18px;
           border: 1px solid rgba(255, 255, 255, 0.12);
           max-height: 68dvh;
@@ -253,7 +251,34 @@
         object-fit: contain;
         z-index: 1;
       }
-      #tx-yt-player-overlay .tx-yt-stage-loader {
+
+      /* Inline Buffering Spinner (No Silent Black Screen!) */
+      #tx-yt-player-overlay .tx-yt-stage-spinner {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: rgba(5, 5, 8, 0.42);
+        pointer-events: none;
+      }
+      #tx-yt-player-overlay .tx-yt-stage-spinner.is-active { display: flex; }
+      #tx-yt-player-overlay .tx-yt-spin-ring {
+        width: 38px;
+        height: 38px;
+        border-radius: 9999px;
+        border: 3px solid rgba(255, 255, 255, 0.18);
+        border-top-color: #38BDF8;
+        border-right-color: #8B5CF6;
+        animation: txYtEngSpin 0.70s linear infinite;
+      }
+      @keyframes txYtEngSpin { to { transform: rotate(360deg); } }
+
+      /* Codec / Stream Error Recovery State */
+      #tx-yt-player-overlay .tx-yt-stage-msg {
         position: absolute;
         inset: 0;
         z-index: 9;
@@ -261,45 +286,355 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        background: rgba(5, 5, 8, 0.52);
-        pointer-events: none;
-      }
-      #tx-yt-player-overlay .tx-yt-stage-loader.is-active { display: flex; }
-      #tx-yt-player-overlay .tx-yt-spinner-ring {
-        width: 34px;
-        height: 34px;
-        border-radius: 9999px;
-        border: 3px solid rgba(255, 255, 255, 0.16);
-        border-top-color: #38BDF8;
-        border-right-color: #8B5CF6;
-        animation: txYtSpinInline 0.7s linear infinite;
-      }
-      @keyframes txYtSpinInline { to { transform: rotate(360deg); } }
-      #tx-yt-player-overlay .tx-yt-stage-msg {
-        position: absolute;
-        inset: 0;
-        z-index: 10;
-        display: none;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
         gap: 10px;
-        background: rgba(5, 5, 8, 0.88);
+        background: rgba(5, 5, 8, 0.90);
         padding: 16px;
         text-align: center;
       }
       #tx-yt-player-overlay .tx-yt-stage-msg.is-active { display: flex; }
+
+      #tx-yt-player-overlay .tx-yt-seek-zones {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        grid-template-columns: 1fr 1.2fr 1fr;
+      }
+      #tx-yt-player-overlay .tx-yt-seek-feedback {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%) scale(0.85);
+        z-index: 6;
+        padding: 8px 14px;
+        border-radius: 9999px;
+        background: rgba(5, 5, 8, 0.78);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #FFFFFF;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        font-weight: 800;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+      #tx-yt-player-overlay .tx-yt-seek-feedback.is-left { left: 16px; }
+      #tx-yt-player-overlay .tx-yt-seek-feedback.is-right { right: 16px; }
+      #tx-yt-player-overlay .tx-yt-seek-feedback.is-showing {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+      }
+
+      #tx-yt-player-overlay .tx-ad-hud {
+        position: absolute;
+        inset: 0;
+        z-index: 7;
+        display: none;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 10px 12px 52px;
+        background: linear-gradient(180deg, rgba(5,5,8,0.62) 0%, transparent 35%, transparent 65%, rgba(5,5,8,0.82) 100%);
+        pointer-events: none;
+      }
+      #tx-yt-player-overlay .tx-ad-hud.is-active { display: flex; }
+      #tx-yt-player-overlay .tx-ad-top-row,
+      #tx-yt-player-overlay .tx-ad-bottom-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: auto;
+      }
+      #tx-yt-player-overlay .tx-ad-timer-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        background: rgba(5, 5, 8, 0.84);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        color: #F8FAFC;
+      }
+      #tx-yt-player-overlay .tx-ad-tag {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #FBBF24;
+        color: #050508;
+        font-weight: 900;
+        font-size: 9px;
+      }
+      #tx-yt-player-overlay .tx-ad-sponsor-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        max-width: 62%;
+        padding: 6px 10px;
+        border-radius: 12px;
+        background: rgba(10, 12, 24, 0.90);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+      #tx-yt-player-overlay .tx-ad-cta-btn {
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #8B5CF6, #38BDF8);
+        color: #FFFFFF;
+        font-size: 10.5px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-ad-skip-btn {
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(5, 5, 8, 0.86);
+        color: #CBD5E1;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: not-allowed;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-ad-skip-btn.is-ready {
+        background: #FFFFFF;
+        color: #050508;
+        border-color: #FFFFFF;
+        cursor: pointer;
+      }
+
+      #tx-yt-player-overlay .tx-yt-controls {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 8;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 18px 12px 8px;
+        background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.92) 100%);
+        transition: opacity 0.22s ease;
+      }
+      #tx-yt-player-overlay .tx-yt-controls.is-faded {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #tx-yt-player-overlay .tx-yt-progress-wrap {
+        width: 100%;
+        padding: 6px 0;
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-yt-progress-track {
+        position: relative;
+        width: 100%;
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.20);
+        overflow: hidden;
+      }
+      #tx-yt-player-overlay .tx-yt-progress-buf {
+        position: absolute;
+        left: 0; top: 0; bottom: 0; width: 0%;
+        background: rgba(255, 255, 255, 0.32);
+      }
+      #tx-yt-player-overlay .tx-yt-progress-fill {
+        position: absolute;
+        left: 0; top: 0; bottom: 0; width: 0%;
+        background: linear-gradient(90deg, #8B5CF6, #38BDF8);
+      }
+      #tx-yt-player-overlay .tx-yt-progress-fill.is-ad { background: #FBBF24; }
+      #tx-yt-player-overlay .tx-yt-ctrl-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #tx-yt-player-overlay .tx-yt-ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #tx-yt-player-overlay .tx-yt-ctrl-btn {
+        min-width: 34px;
+        height: 34px;
+        padding: 0 8px;
+        border-radius: 10px;
+        border: none;
+        background: rgba(255, 255, 255, 0.10);
+        color: #FFFFFF;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11.5px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-yt-time-readout {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: #E2E8F0;
+        margin-left: 4px;
+      }
+
+      #tx-yt-player-overlay .tx-yt-meta-wrap {
+        padding: 14px 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #tx-yt-player-overlay .tx-yt-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #tx-yt-player-overlay .tx-yt-tag-chip {
+        padding: 3px 9px;
+        border-radius: 9999px;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        color: #38BDF8;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        font-weight: 700;
+      }
+      #tx-yt-player-overlay .tx-yt-title {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.3;
+        color: #FFFFFF;
+      }
+      #tx-yt-player-overlay .tx-yt-stats-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: #94A3B8;
+      }
+      #tx-yt-player-overlay .tx-yt-action-pills {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 2px 0;
+      }
+      #tx-yt-player-overlay .tx-yt-action-pills::-webkit-scrollbar { display: none; }
+      #tx-yt-player-overlay .tx-yt-pill-btn {
+        min-height: 38px;
+        padding: 0 14px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #E2E8F0;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        white-space: nowrap;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-yt-pill-btn.is-active {
+        background: rgba(139, 92, 246, 0.24);
+        border-color: rgba(56, 189, 248, 0.55);
+        color: #FFFFFF;
+      }
+      #tx-yt-player-overlay .tx-yt-creator-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 16px;
+        background: rgba(16, 19, 34, 0.90);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+      }
+      #tx-yt-player-overlay .tx-yt-desc-box {
+        padding: 12px;
+        border-radius: 16px;
+        background: rgba(13, 16, 30, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-yt-desc-text {
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #CBD5E1;
+        word-break: break-word;
+      }
+      #tx-yt-player-overlay .tx-yt-desc-text.is-clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      #tx-yt-player-overlay .tx-yt-upnext-col {
+        padding: 10px 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #tx-yt-player-overlay .tx-upnext-card {
+        width: 100%;
+        padding: 8px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        background: rgba(15, 18, 32, 0.88);
+        color: #FFFFFF;
+        display: flex;
+        gap: 10px;
+        text-align: left;
+        cursor: pointer;
+      }
+      #tx-yt-player-overlay .tx-upnext-thumb {
+        position: relative;
+        width: 126px;
+        height: 72px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #000000;
+        flex-shrink: 0;
+      }
+      #tx-yt-player-overlay .tx-upnext-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      #tx-yt-player-overlay .tx-upnext-dur {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        padding: 2px 5px;
+        border-radius: 5px;
+        background: rgba(5, 5, 8, 0.86);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 9px;
+        font-weight: 800;
+        color: #FFFFFF;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
 
   // =========================================================================
-  // 1. OPTIONAL FALLBACK HERO STAGE (NEVER OVERWRITES EXISTING HOME HERO)
+  // 1. OPTIONAL FALLBACK HERO STAGE
   // =========================================================================
   async function mountGamingHeroStage() {
-    const page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
-    if (page !== "index.html" && page !== "") return;
+    const rawPath = (window.location.pathname || "/").replace(/\/+$/, "");
+    const page = (rawPath.split("/").pop() || "index.html").toLowerCase();
+    if (page !== "index.html" && page !== "index" && page !== "") return;
     if (document.getElementById("tx-gaming-hero-stage")) return;
 
     const mainEl = document.querySelector("main");
@@ -474,6 +809,7 @@
 
     feedObserver = new IntersectionObserver((entries) => {
       if (document.getElementById("tx-yt-player-overlay")?.classList.contains("is-active")) return;
+      if (document.documentElement.classList.contains("tx-tab-frozen")) return;
 
       let bestEntry = null;
       for (const entry of entries) {
@@ -499,8 +835,16 @@
   }
 
   // =========================================================================
-  // 3. FULLSCREEN ZERO-GAP THEATER WATCH PLAYER + INSTANT START + CODEC GUARD
+  // 3. FULLSCREEN YOUTUBE-GRADE THEATER WATCH PLAYER + PRE-ROLL AD SEQUENCER
   // =========================================================================
+  function setStageSpinner(active, label = "") {
+    const sp = document.getElementById("txYtStageSpinner");
+    if (!sp) return;
+    sp.classList.toggle("is-active", Boolean(active));
+    const txt = sp.querySelector("span");
+    if (txt && label) txt.textContent = label;
+  }
+
   function ensurePlayerModalDom() {
     injectScopedPlayerStyles();
     let ov = document.getElementById("tx-yt-player-overlay");
@@ -539,17 +883,17 @@
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowfullscreen title="YouTube Stream"></iframe>
 
-            <!-- Instant Buffering Loader (Prevents Staring at Black Frame) -->
-            <div id="txYtStageLoader" class="tx-yt-stage-loader">
-              <div class="tx-yt-spinner-ring"></div>
-              <div style="font-family:JetBrains Mono,monospace;font-size:10px;font-weight:700;color:#38BDF8;letter-spacing:0.08em;">LOADING HD STREAM...</div>
+            <!-- Inline Buffering Spinner (Prevents Silent Black Gap) -->
+            <div id="txYtStageSpinner" class="tx-yt-stage-spinner">
+              <div class="tx-yt-spin-ring"></div>
+              <span style="font-family:JetBrains Mono,monospace;font-size:10.5px;font-weight:700;color:#CBD5E1;">Loading HD Stream...</span>
             </div>
 
-            <!-- Stream Error / Codec Recovery State -->
+            <!-- Stream / Codec Error Recovery State -->
             <div id="txYtStageMsg" class="tx-yt-stage-msg">
               <i class="fa-solid fa-triangle-exclamation" style="font-size:22px;color:#FBBF24;"></i>
-              <div id="txYtStageMsgText" style="font-size:12.5px;font-weight:700;color:#E2E8F0;max-width:280px;">Could not decode this stream inside the app.</div>
-              <div style="display:flex;gap:8px;">
+              <div id="txYtStageMsgText" style="font-size:12.5px;font-weight:700;color:#E2E8F0;max-width:290px;">Could not decode this video format on this device.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
                 <button id="txYtRetryBtn" type="button" style="min-height:36px;padding:0 14px;border-radius:10px;border:none;background:#38BDF8;color:#050508;font-size:11.5px;font-weight:800;cursor:pointer;">Retry</button>
                 <button id="txYtOpenExtBtn" type="button" style="min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#FFFFFF;font-size:11.5px;font-weight:700;cursor:pointer;">Open Externally</button>
               </div>
@@ -599,6 +943,7 @@
                   <span id="txYtTimeReadout" class="tx-yt-time-readout">0:00 / 0:00</span>
                 </div>
                 <div class="tx-yt-ctrl-group">
+                  <button id="txYtQualityBtn" type="button" class="tx-yt-ctrl-btn" aria-label="Video Quality" style="color:#38BDF8;">${escapeHtml(preferredQuality.toUpperCase())}</button>
                   <button id="txYtSpeedBtn" type="button" class="tx-yt-ctrl-btn" aria-label="Playback Speed">1x</button>
                   <button id="txYtFsBtn" type="button" class="tx-yt-ctrl-btn" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button>
                 </div>
@@ -606,7 +951,6 @@
             </div>
           </div>
 
-          <!-- Metadata, Tags, Engagement Pills & Expandable Description -->
           <div class="tx-yt-meta-wrap">
             <div id="txYtTags" class="tx-yt-tags"></div>
             <h2 id="txYtTitle" class="tx-yt-title">Video Title</h2>
@@ -642,7 +986,6 @@
           </div>
         </div>
 
-        <!-- Similar Videos / Up Next Vertical Rail -->
         <aside class="tx-yt-upnext-col" aria-label="Similar Videos">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div style="font-size:12.5px;font-weight:800;letter-spacing:0.04em;color:#E2E8F0;text-transform:uppercase;">Similar Videos • Up Next</div>
@@ -668,11 +1011,11 @@
   function attachVideoSource(videoEl, url, poster) {
     destroyActiveHls();
     videoEl.poster = poster || "og-banner.png";
-    videoEl.preload = isLowDataOrLite() ? "metadata" : "auto";
+    videoEl.__txCodecWarned = false;
     const cleanUrl = String(url || "").split("#")[0];
     const isHls = /\.m3u8(\?|$)/i.test(cleanUrl);
     if (isHls && window.Hls && window.Hls.isSupported()) {
-      const lowData = isLowDataOrLite();
+      const lowData = isLowDataOrLite() || preferredQuality === "480p";
       activeHls = new window.Hls({
         maxBufferLength: lowData ? 10 : 22,
         maxMaxBufferLength: lowData ? 18 : 40,
@@ -681,7 +1024,9 @@
       });
       activeHls.loadSource(cleanUrl);
       activeHls.attachMedia(videoEl);
-      activeHls.on(window.Hls.Events.MANIFEST_PARSED, applyPreferredQualityToActiveHls);
+      activeHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+        if (preferredQuality !== "auto") applyHlsQualityLevel(activeHls, preferredQuality);
+      });
     } else {
       videoEl.src = cleanUrl;
     }
@@ -697,16 +1042,12 @@
     const timeReadout = ov.querySelector("#txYtTimeReadout");
     const playBtn = ov.querySelector("#txYtPlayBtn");
     const muteBtn = ov.querySelector("#txYtMuteBtn");
+    const qualityBtn = ov.querySelector("#txYtQualityBtn");
     const speedBtn = ov.querySelector("#txYtSpeedBtn");
     const fsBtn = ov.querySelector("#txYtFsBtn");
     const adSkipBtn = ov.querySelector("#txAdSkipBtn");
-    const stageLoader = ov.querySelector("#txYtStageLoader");
     const stageMsg = ov.querySelector("#txYtStageMsg");
     const stageMsgText = ov.querySelector("#txYtStageMsgText");
-
-    let codecRetryCount = 0;
-
-    const showLoader = (on) => stageLoader?.classList.toggle("is-active", Boolean(on));
 
     const pokeControls = () => {
       controlsEl.classList.remove("is-faded");
@@ -758,6 +1099,14 @@
       pokeControls();
     });
 
+    qualityBtn?.addEventListener("click", () => {
+      const order = ["auto", "1080p", "720p", "480p"];
+      const next = order[(order.indexOf(preferredQuality) + 1) % order.length];
+      setPreferredQuality(next);
+      window.showToast?.(`Video quality: ${next.toUpperCase()}`);
+      pokeControls();
+    });
+
     speedBtn.addEventListener("click", () => {
       if (inAdMode) return;
       speedIdx = (speedIdx + 1) % SPEED_STEPS.length;
@@ -789,40 +1138,30 @@
     });
 
     iframeEl.addEventListener("load", () => {
-      clearTimeout(iframeLoaderTimer);
-      showLoader(false);
+      if (iframeEl.style.display !== "none") setStageSpinner(false);
     });
 
-    videoEl.addEventListener("loadstart", () => {
-      codecRetryCount = 0;
-      if (ov.classList.contains("is-active") && videoEl.style.display !== "none") showLoader(true);
-    });
-    videoEl.addEventListener("waiting", () => {
-      if (ov.classList.contains("is-active") && videoEl.style.display !== "none") showLoader(true);
-    });
-    videoEl.addEventListener("canplay", () => showLoader(false));
+    videoEl.addEventListener("waiting", () => setStageSpinner(true, "Buffering HD..."));
+    videoEl.addEventListener("stalled", () => setStageSpinner(true, "Reconnecting stream..."));
+    videoEl.addEventListener("canplay", () => setStageSpinner(false));
     videoEl.addEventListener("playing", () => {
-      showLoader(false);
-      stageMsg.classList.remove("is-active");
-    });
-
-    videoEl.addEventListener("play", () => {
+      setStageSpinner(false);
       stageMsg.classList.remove("is-active");
       playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
       pokeControls();
     });
 
     videoEl.addEventListener("pause", () => {
-      showLoader(false);
+      setStageSpinner(false);
       playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
       controlsEl.classList.remove("is-faded");
     });
 
     videoEl.addEventListener("error", () => {
-      showLoader(false);
+      setStageSpinner(false);
       if (inAdMode) return;
       if (!ov.classList.contains("is-active")) return;
-      if (stageMsgText) stageMsgText.textContent = "Could not play this video stream inside the app.";
+      if (stageMsgText) stageMsgText.textContent = "Could not play this stream inside the app.";
       stageMsg.classList.add("is-active");
     });
 
@@ -840,20 +1179,21 @@
     ov.querySelector("#txYtOpenExtBtn").addEventListener("click", openExternalStream);
     ov.querySelector("#txYtExternalPillBtn").addEventListener("click", openExternalStream);
 
-    ov.querySelector("#txAdCtaLink").addEventListener("click", (e) => {
-      const href = e.currentTarget.getAttribute("href") || "";
-      if (href && window.TournyxNative?.navigate && !/^https?:/i.test(href)) {
-        e.preventDefault();
-        closeYouTubePlayer();
-        window.TournyxNative.navigate(href);
-      }
-    });
-
     videoEl.addEventListener("timeupdate", () => {
       const cur = Number(videoEl.currentTime) || 0;
       const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0
         ? videoEl.duration
         : (inAdMode ? Number(currentAdObj?.duration_sec || 15) : 0);
+
+      // Windows WebView2 HEVC/H.265 Codec Watchdog: catches audio-only / zero-frame black screen
+      if (!inAdMode && !videoEl.paused && !videoEl.__txCodecWarned && cur > 1.8 && videoEl.videoWidth === 0) {
+        videoEl.__txCodecWarned = true;
+        setStageSpinner(false);
+        if (stageMsgText) {
+          stageMsgText.textContent = "This older clip uses an HEVC/H.265 codec not supported by Windows WebView2. Open externally or watch on mobile.";
+        }
+        stageMsg.classList.add("is-active");
+      }
 
       if (dur > 0) {
         progressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
@@ -863,24 +1203,6 @@
       if (videoEl.buffered && videoEl.buffered.length > 0 && dur > 0) {
         const end = videoEl.buffered.end(videoEl.buffered.length - 1);
         progressBuf.style.width = `${Math.min(100, (end / dur) * 100)}%`;
-      }
-
-      // Catch audio-only HEVC video stall on desktop PCs
-      if (!inAdMode && !videoEl.paused && cur > 1.5 && videoEl.videoWidth === 0) {
-        if (codecRetryCount < 1) {
-          codecRetryCount++;
-          const resumeAt = cur;
-          videoEl.load();
-          videoEl.addEventListener("canplay", () => {
-            try { videoEl.currentTime = resumeAt; } catch (e) {}
-            videoEl.play().catch(() => {});
-          }, { once: true });
-        } else {
-          videoEl.pause();
-          showLoader(false);
-          if (stageMsgText) stageMsgText.textContent = "This video uses an HEVC codec unsupported on this device. Tap Open Externally to watch.";
-          stageMsg.classList.add("is-active");
-        }
       }
 
       if (inAdMode && currentAdObj) {
@@ -972,16 +1294,14 @@
     const shareHandler = () => {
       haptic("light");
       const shareUrl = `https://tournyx.in/?watch=${encodeURIComponent(currentItem?.id || "")}`;
-      const shareData = {
-        title: currentItem?.title || "Tournyx Esports",
-        text: `Watch ${currentItem?.title || "this clutch highlight"} on Tournyx Esports!`,
-        url: shareUrl
-      };
+      const title = currentItem?.title || "Tournyx Esports";
+      const text = `Watch ${currentItem?.title || "this clutch highlight"} on Tournyx Esports!`;
       if (window.TournyxNative?.shareUniversal) {
-        window.TournyxNative.shareUniversal(shareData);
-      } else if (navigator.share) {
-        navigator.share(shareData).catch(() => {});
-      } else if (navigator.clipboard?.writeText) {
+        window.TournyxNative.shareUniversal({ title, text, url: shareUrl });
+        return;
+      }
+      if (navigator.share) navigator.share({ title, text, url: shareUrl }).catch(() => {});
+      else if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(shareUrl).then(() => window.showToast?.("Video link copied!")).catch(() => {});
       }
     };
@@ -1027,7 +1347,6 @@
   function finishAdAndStartMainVideo(token) {
     if (token !== activeSessionToken || !currentItem) return;
     clearTimeout(activeAdTimer);
-    clearTimeout(iframeLoaderTimer);
     inAdMode = false;
     currentAdObj = null;
     adCanSkip = false;
@@ -1040,7 +1359,6 @@
     const progressFill = ov.querySelector("#txYtProgressFill");
     const controlsEl = ov.querySelector("#txYtControls");
     const seekZones = ov.querySelector("#txYtSeekZones");
-    const stageLoader = ov.querySelector("#txYtStageLoader");
     const stageMsg = ov.querySelector("#txYtStageMsg");
     const extPill = ov.querySelector("#txYtExternalPillBtn");
 
@@ -1048,6 +1366,7 @@
     stageMsg.classList.remove("is-active");
     progressFill.classList.remove("is-ad");
     progressFill.style.width = "0%";
+    setStageSpinner(true, "Starting HD Stream...");
 
     const ytId = extractYouTubeId(currentItem.videoUrl);
     if (ytId) {
@@ -1058,10 +1377,9 @@
       seekZones.style.display = "none";
       iframeEl.style.display = "block";
       if (extPill) extPill.style.display = "inline-flex";
-      stageLoader?.classList.add("is-active");
-      iframeLoaderTimer = setTimeout(() => stageLoader?.classList.remove("is-active"), 1800);
       const safeOrigin = /^https?:/i.test(window.location.origin) ? `&origin=${encodeURIComponent(window.location.origin)}` : "";
       iframeEl.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1${safeOrigin}`;
+      setTimeout(() => setStageSpinner(false), 2400);
       return;
     }
 
@@ -1076,22 +1394,20 @@
 
     const cleanSrc = safeUrl(currentItem.videoUrl);
     if (!cleanSrc) {
-      stageLoader?.classList.remove("is-active");
+      setStageSpinner(false);
       stageMsg.classList.add("is-active");
       return;
     }
-
-    stageLoader?.classList.add("is-active");
     attachVideoSource(videoEl, cleanSrc, currentItem.posterUrl);
     videoEl.play().catch(() => {
       videoEl.muted = true;
       const muteBtn = ov.querySelector("#txYtMuteBtn");
       if (muteBtn) muteBtn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
-      videoEl.play().catch(() => {});
+      videoEl.play().catch(() => setStageSpinner(false));
     });
   }
 
-  function openYouTubePlayer(item, catalog = []) {
+  async function openYouTubePlayer(item, catalog = []) {
     if (!item) return;
     const token = ++activeSessionToken;
     currentItem = item;
@@ -1107,6 +1423,7 @@
 
     const ov = ensurePlayerModalDom();
     ov.classList.add("is-active");
+    setStageSpinner(true, "Loading HD Stream...");
     const layoutScroll = ov.querySelector(".tx-yt-layout");
     if (layoutScroll) layoutScroll.scrollTop = 0;
 
@@ -1160,14 +1477,15 @@
       });
     });
 
-    // ZERO-BLOCK START: Only play pre-roll if adsConfig is ALREADY loaded in memory!
-    const cfg = adsConfig;
+    // Use already-preloaded adsConfig (zero blocking delay!)
+    const cfg = adsConfig || (await loadAdsConfig());
+    if (token !== activeSessionToken) return;
+
     const cooldownMs = Math.max(0, Number(cfg?.cooldown_sec ?? 90)) * 1000;
     const validAds = Array.isArray(cfg?.ads) ? cfg.ads.filter((a) => safeUrl(a?.media_url)) : [];
     const shouldPlayAd = Boolean(cfg?.enabled) && validAds.length > 0 && (Date.now() - lastAdPlayedAt >= cooldownMs);
 
     if (!shouldPlayAd) {
-      prefetchAdsConfigPassive();
       finishAdAndStartMainVideo(token);
       return;
     }
@@ -1230,8 +1548,8 @@
   function closeYouTubePlayer() {
     activeSessionToken++;
     clearTimeout(activeAdTimer);
-    clearTimeout(iframeLoaderTimer);
     clearTimeout(controlsFadeTimer);
+    setStageSpinner(false);
     inAdMode = false;
     currentAdObj = null;
     destroyActiveHls();
@@ -1240,8 +1558,6 @@
     if (ov) {
       const videoEl = ov.querySelector("#txYtVideoEl");
       const iframeEl = ov.querySelector("#txYtIframeEl");
-      ov.querySelector("#txYtStageLoader")?.classList.remove("is-active");
-      ov.querySelector("#txYtStageMsg")?.classList.remove("is-active");
       try {
         videoEl.pause();
         videoEl.removeAttribute("src");
@@ -1260,7 +1576,6 @@
 
   window.addEventListener("pagehide", () => {
     clearInterval(heroAutoTimer);
-    clearTimeout(iframeLoaderTimer);
     if (heroObserver) { try { heroObserver.disconnect(); } catch (e) {} }
     if (feedObserver) { try { feedObserver.disconnect(); } catch (e) {} }
     closeYouTubePlayer();
@@ -1279,7 +1594,7 @@
 
   function bootVideoEngine() {
     injectScopedPlayerStyles();
-    prefetchAdsConfigPassive();
+    loadAdsConfig(); // Warm ad config silently in background so video open is 0ms!
     mountGamingHeroStage();
     setTimeout(() => initFeedAutoplay(document), 450);
   }
