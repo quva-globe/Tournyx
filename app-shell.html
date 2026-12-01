@@ -8,11 +8,17 @@
   <link rel="stylesheet" href="vendor/fa/css/all.min.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'">
   <link rel="stylesheet" href="vendor/tournyx-theme.css" onerror="this.onerror=null;this.href='styles/tournyx-theme.css'">
   <link rel="stylesheet" href="vendor/native-app-shell.css" onerror="this.onerror=null;this.href='styles/native-app-shell.css'">
-  <script src="vendor/supabase.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'" defer></script>
 
-  <!-- Synchronous Pre-Paint Auth Lock: Guarantees Bottom Dock Never Flashes on Login -->
+  <!-- Pre-Paint Guards: Anti-Nesting + Auth Lock + Unbreakable 4.5s Splash Failsafe -->
   <script>
     (function() {
+      try {
+        if (window.self !== window.top) {
+          window.location.replace("index.html?from_shell_guard=1");
+          return;
+        }
+      } catch (e) {}
+
       try {
         var raw = localStorage.getItem("tournyx_user");
         var u = raw && raw !== "undefined" && raw !== "null" ? JSON.parse(raw) : null;
@@ -23,6 +29,15 @@
           document.documentElement.classList.remove("tx-auth-locked");
         }
       } catch (e) {}
+
+      // Independent hard failsafe: guarantees splash can NEVER hang on Android, iOS, Desktop, or Web
+      setTimeout(function() {
+        try { window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen && window.Capacitor.Plugins.SplashScreen.hide(); } catch (e) {}
+        var sp = document.getElementById("tx-animated-splash");
+        if (sp) sp.remove();
+        var sk = document.getElementById("tx-tab-boot-skeleton");
+        if (sk) sk.classList.remove("is-active");
+      }, 4500);
     })();
   </script>
 
@@ -49,7 +64,6 @@
       contain: strict;
     }
 
-    /* Instant 0ms Layer Swap (Zero 1-Second Blank Flash Between Loaded Tabs) */
     .tx-stage-frame {
       position: absolute;
       inset: 0;
@@ -70,7 +84,6 @@
       z-index: 5;
     }
 
-    /* Reels Mobile Frame Clearance: Keeps Captions, Creator Info & #Tags Above Slim Dock */
     @media (max-width: 1023px) {
       body:not(.tx-overlay-open):not(.tx-auth-locked):not(.tx-subpage-active) #tx-frame-reels {
         bottom: calc(48px + env(safe-area-inset-bottom, 0px));
@@ -78,15 +91,10 @@
       }
     }
 
-    /* =========================================================================
-       PURE-BLACK CENTER-LOCKED METALLIC SPLASH + CLEAN FADE-UP EXIT (NO CIRCLE GLOW)
-       ========================================================================= */
+    /* Pure-Black Center-Locked Metallic Splash */
     #tx-animated-splash {
       position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      right: 0 !important;
-      bottom: 0 !important;
+      inset: 0 !important;
       width: 100vw !important;
       height: 100dvh !important;
       z-index: 99999 !important;
@@ -96,7 +104,7 @@
       justify-content: center !important;
       overflow: hidden !important;
       opacity: 1;
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #tx-animated-splash.is-hiding {
       opacity: 0 !important;
@@ -113,8 +121,8 @@
       justify-content: center;
       opacity: 0;
       transform: translate3d(0, 14px, 0) scale(0.92);
-      animation: txSplashCenterFadeIn 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.06s forwards;
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease;
+      animation: txSplashCenterFadeIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
       will-change: transform, opacity;
     }
     @keyframes txSplashCenterFadeIn {
@@ -137,7 +145,6 @@
       z-index: 2;
     }
 
-    /* Metallic Plate-Shine Sweep Masked Strictly Across Transparent Logo Contours */
     .tx-splash-plate-shine {
       position: absolute;
       inset: 0;
@@ -169,7 +176,7 @@
         rgba(56, 189, 248, 0.42) 68%,
         transparent 100%
       );
-      animation: txPlateSweep 1.25s cubic-bezier(0.25, 0.85, 0.3, 1) 0.75s 2 both;
+      animation: txPlateSweep 1.15s cubic-bezier(0.25, 0.85, 0.3, 1) 0.55s 2 both;
       will-change: transform;
     }
     @keyframes txPlateSweep {
@@ -179,9 +186,7 @@
       100% { transform: translate3d(420%, 0, 0) skewX(-24deg); opacity: 0; }
     }
 
-    /* =========================================================================
-       GLOBAL CROSS-TAB LIVE CLAN VOICE INVITE BANNER (WORKS ON EVERY TAB)
-       ========================================================================= */
+    /* Global Cross-Tab Live Clan Voice Invite Banner */
     #tx-voice-live-alert {
       position: fixed;
       top: calc(12px + env(safe-area-inset-top, 0px));
@@ -208,9 +213,7 @@
       pointer-events: auto;
     }
 
-    /* =========================================================================
-       LIVE APP UPDATE MODAL (APK / DESKTOP / PLAY STORE IN-APP UPDATE)
-       ========================================================================= */
+    /* Live App Update Modal */
     #tx-app-update-modal {
       position: fixed;
       inset: 0;
@@ -235,9 +238,7 @@
       gap: 14px;
     }
 
-    /* =========================================================================
-       BRIGHT-CUTOUT INTERACTIVE SPOTLIGHT GUIDE (MOBILE DOCK + DESKTOP SIDEBAR)
-       ========================================================================= */
+    /* Bright-Cutout Interactive Spotlight Guide */
     #tx-tour-overlay {
       position: fixed;
       inset: 0;
@@ -266,7 +267,6 @@
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72);
     }
 
-    /* Only the exterior box-shadow dims the screen — inside the cutout stays 100% bright! */
     #tx-tour-spotlight {
       position: fixed;
       z-index: 9602;
@@ -299,7 +299,7 @@
       to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
     }
 
-    /* Floating Active Clan Voice Pill Above Bottom Dock */
+    /* Floating Active Clan Voice Pill */
     #tx-floating-voice-pill {
       position: fixed;
       left: 50%;
@@ -393,7 +393,7 @@
       title="Tournyx View"></iframe>
   </div>
 
-  <!-- Page-Matched First-Load Skeleton Overlay (Respects Desktop 252px Sidebar!) -->
+  <!-- Page-Matched First-Load Skeleton Overlay -->
   <div id="tx-tab-boot-skeleton" aria-hidden="true"></div>
 
   <!-- Subtle Mini Data-Sync Indicator Pill -->
@@ -428,7 +428,7 @@
   <!-- Obsidian Connectivity & System Toast Stack -->
   <div id="tx-toast-stack" aria-live="polite"></div>
 
-  <!-- Tournyx Branded Floating Mini-Player (Replaces "tauri.localhost" OS PiP) -->
+  <!-- Tournyx Branded Floating Mini-Player -->
   <div id="tx-floating-mini-player" role="region" aria-label="Tournyx Mini Player">
     <div id="txMiniDragHdr" class="tx-mini-hdr">
       <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
@@ -456,7 +456,7 @@
     </div>
   </div>
 
-  <!-- Live App Binary Update Modal (APK / Desktop / Play Store) -->
+  <!-- Live App Binary Update Modal -->
   <div id="tx-app-update-modal" role="dialog" aria-modal="true" aria-labelledby="txUpdateTitle">
     <div class="tx-update-card">
       <div style="display:flex;align-items:center;gap:12px;">
@@ -482,7 +482,7 @@
     </div>
   </div>
 
-  <!-- First-Time Bright-Cutout Animated Bubble Walkthrough (Mobile Dock + Desktop Sidebar) -->
+  <!-- Bright-Cutout Interactive Spotlight Guide -->
   <div id="tx-tour-overlay" role="dialog" aria-modal="true" aria-label="Tournyx Quick App Guide">
     <button id="tx-tour-skip-btn" type="button">Skip Tour ✕</button>
     <div id="tx-tour-spotlight" aria-hidden="true"></div>
@@ -584,7 +584,7 @@
     </div>
   </div>
 
-  <!-- Theme-Gradient Liquid Glass Bottom Dock (Zero Haptics, Auto-Hides on Sub-Pages & Modals) -->
+  <!-- Bottom Liquid Glass Dock (Zero Haptics) -->
   <nav id="tx-native-dock" aria-label="Tournyx Primary Navigation" style="display:none;">
     <div id="tx-dock-lens" aria-hidden="true"></div>
     <button type="button" class="tx-dock-item is-active" data-dock-idx="0" data-dock-tab="index.html"><i class="fa-solid fa-house"></i><span>Home</span></button>
@@ -602,12 +602,17 @@
       const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
       const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
       const PUBLIC_ORIGIN = "https://tournyx.in";
-      const APP_BUILD_CODE = 1133;
-      const APP_VERSION_LABEL = "11.3.3";
+      const APP_BUILD_CODE = 1134;
+      const APP_VERSION_LABEL = "11.3.4";
 
       const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
       const APP_OPEN_URI = "in.tournyx.app://open";
       const SUPABASE_AUTH_STORAGE_KEY = "sb-zuatrwfrejnwfnldqqgy-auth-token";
+      const SAFE_POST_ORIGIN =
+        window.location.origin && window.location.origin !== "null"
+          ? window.location.origin
+          : "*";
+
       const DOCK_ORDER = ["index.html", "explore.html", "matches.html", "reels.html", "clans.html", "profile.html"];
       const DOCK_SET = new Set(DOCK_ORDER);
       const SECURE_PAYMENT_PAGES = new Set(["tickets.html", "withdraw.html", "redeem.html"]);
@@ -708,9 +713,16 @@
 
       function normalizeHtmlFileName(rawFile) {
         const clean = String(rawFile || "index.html").replace(/^\/+/, "").split("?")[0].split("#")[0].toLowerCase();
-        if (!clean || clean === "/") return "index.html";
+        if (!clean || clean === "/" || clean === "app-shell" || clean === "app-shell.html") return "index.html";
         return clean.includes(".") ? clean : `${clean}.html`;
       }
+
+      function hideNativeSplashSafe() {
+        try { window.Capacitor?.Plugins?.SplashScreen?.hide?.(); } catch (e) {}
+      }
+
+      // Immediately release Capacitor's static splash overlay so it can NEVER freeze over our WebView
+      hideNativeSplashSafe();
 
       // ========================================================================
       // 1. 120Hz / 144Hz HARDWARE ACCELERATOR & ADAPTIVE 3-TIER ENGINE
@@ -824,22 +836,32 @@
       let activeTourStepIdx = 0;
       let activeMiniReelId = "";
       let shellSupabase = null;
+      let shellSupabaseLoader = null;
       let voiceAlertChannel = null;
+      let shellBooted = false;
       let voiceState = { active: false, roomName: "Tournyx Squad Voice", roomId: "", muted: false, speaker: true, sharing: false };
 
       function getActiveFrame() {
         return POOL_FRAMES[activeFrameKey] || POOL_FRAMES["index.html"];
       }
 
+      function safePostToFrame(frame, payload) {
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage(payload, SAFE_POST_ORIGIN);
+        } catch (e) {
+          try { frame.contentWindow.postMessage(payload, "*"); } catch (err) {}
+        }
+      }
+
       function isTrustedMessageOrigin(origin) {
         if (!origin || origin === "null" || origin === window.location.origin) return true;
         try {
           const h = new URL(origin).hostname.toLowerCase();
-          return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
+          return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost" || h === "127.0.0.1";
         } catch (e) { return false; }
       }
 
-      // Sync desktop sidebar width so page-matched skeletons NEVER cover the desktop sidebar
       function syncDesktopSidebarOffset(collapsed) {
         const isCollapsed = collapsed !== undefined ? Boolean(collapsed) : (localStorage.getItem("tournyx_sidebar_collapsed") === "true");
         document.documentElement.style.setProperty("--tx-shell-sidebar-w", isCollapsed ? "78px" : "252px");
@@ -946,7 +968,6 @@
           `;
         }
 
-        // Home & Default Sub-Pages
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
             <div class="tx-boot-skel-bar" style="width:152px;height:34px;border-radius:12px;"></div>
@@ -971,7 +992,7 @@
         bootSkeletonEl.innerHTML = buildPageMatchedSkeletonHtml(fileOnly);
         clearTimeout(bootSkelTimer);
         bootSkeletonEl.classList.add("is-active");
-        bootSkelTimer = setTimeout(hideTabBootSkeleton, 4200);
+        bootSkelTimer = setTimeout(hideTabBootSkeleton, 3800);
       }
 
       function hideTabBootSkeleton() {
@@ -1004,12 +1025,7 @@
             if (docEl) docEl.classList.toggle("tx-tab-frozen", shouldFreeze);
           } catch (e) {}
 
-          try {
-            frame.contentWindow?.postMessage(
-              { type: "TX_TAB_STATE", frozen: shouldFreeze, active: isActive, page: k },
-              window.location.origin
-            );
-          } catch (e) {}
+          safePostToFrame(frame, { type: "TX_TAB_STATE", frozen: shouldFreeze, active: isActive, page: k });
         });
       }
 
@@ -1024,7 +1040,6 @@
         });
       }
 
-      // Keeps all 6 core tabs warm in memory on balanced/ultra devices for 0ms instant switching
       function enforceMemoryBudget(currentKey) {
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
         const maxAlive = tier === "lite" ? 4 : 7;
@@ -1050,7 +1065,6 @@
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
         if (tier === "lite") return;
 
-        // Quietly warm Explore & Profile after Home settles so switching feels native-instant
         const queue = ["explore.html", "profile.html"];
         let idx = 0;
         const warmNext = () => {
@@ -1102,7 +1116,7 @@
         kbHidesDock = false;
         scrollHidesDock = false;
         resetKeepAliveUserFrames();
-        navigate("login.html?switch=1", { force: true, silent: true, fromBack: true });
+        navigate("login.html?switch=1", { force: true, silent: true, fromBack: true, _authRedirectGuard: true });
       }
 
       function syncSecureScreen(forceState = null) {
@@ -1173,7 +1187,7 @@
         const muteBtn = document.getElementById("txMiniMuteBtn");
         if (muteBtn) muteBtn.innerHTML = `<i class="fa-solid ${miniVideoEl.muted ? "fa-volume-xmark" : "fa-volume-high"}"></i>`;
         const playBtn = document.getElementById("txMiniPlayBtn");
-        if (playBtn) playBtn.innerHTML = `<i class="fa-solid fa-pause"></i>`;
+        if (playBtn) playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
         return true;
       }
 
@@ -1211,7 +1225,6 @@
           navigate(rid ? `reels.html?id=${encodeURIComponent(rid)}` : "reels.html");
         });
 
-        // Smooth dragging on desktop/mobile
         const dragHdr = document.getElementById("txMiniDragHdr");
         if (!dragHdr || !miniPlayerEl) return;
         let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
@@ -1306,8 +1319,34 @@
       }
 
       // ========================================================================
-      // 5. GLOBAL CROSS-TAB LIVE CLAN VOICE ALERT BANNER & REALTIME MONITOR
+      // 5. LAZY SUPABASE LOADER & GLOBAL CROSS-TAB LIVE CLAN VOICE MONITOR
       // ========================================================================
+      function ensureShellSupabaseLoaded() {
+        if (window.supabase?.createClient) return Promise.resolve(true);
+        if (shellSupabaseLoader) return shellSupabaseLoader;
+
+        shellSupabaseLoader = new Promise((resolve) => {
+          const loadScript = (src, onFail) => {
+            const s = document.createElement("script");
+            s.src = src;
+            s.async = true;
+            s.onload = () => resolve(Boolean(window.supabase?.createClient));
+            s.onerror = () => {
+              s.remove();
+              if (onFail) onFail();
+              else resolve(false);
+            };
+            document.head.appendChild(s);
+          };
+          loadScript("vendor/supabase.min.js", () => {
+            if (!navigator.onLine) resolve(false);
+            else loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", null);
+          });
+        });
+
+        return shellSupabaseLoader;
+      }
+
       function showCrossTabVoiceAlert(payload) {
         if (!voiceLiveAlertEl || !payload || isAuthMode) return;
         if (localStorage.getItem("tournyx_dnd") === "true") return;
@@ -1336,17 +1375,19 @@
         const q = info.roomId ? `?join_voice=${encodeURIComponent(info.roomId)}` : "?tab=voice";
         navigate(`clans.html${q}`);
         setTimeout(() => {
-          try {
-            POOL_FRAMES["clans.html"]?.contentWindow?.postMessage(
-              { type: "TX_JOIN_VOICE_ROOM", roomId: info.roomId || "", clanId: info.clanId || "" },
-              window.location.origin
-            );
-          } catch (e) {}
+          safePostToFrame(POOL_FRAMES["clans.html"], {
+            type: "TX_JOIN_VOICE_ROOM",
+            roomId: info.roomId || "",
+            clanId: info.clanId || ""
+          });
         }, 320);
       });
 
-      function initGlobalVoiceRealtimeMonitor() {
-        if (!window.supabase || !hasValidUser() || !navigator.onLine) return;
+      async function initGlobalVoiceRealtimeMonitor() {
+        if (!hasValidUser() || !navigator.onLine || isAuthMode) return;
+        const ready = await ensureShellSupabaseLoaded();
+        if (!ready || !window.supabase?.createClient) return;
+
         let user = null;
         try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
         const myEmail = normStr(user?.email);
@@ -1436,12 +1477,11 @@
       });
 
       // ========================================================================
-      // 7. BRIGHT-CUTOUT INTERACTIVE TOUR (WORKS ON BOTH MOBILE DOCK & DESKTOP SIDEBAR!)
+      // 7. BRIGHT-CUTOUT INTERACTIVE TOUR (MOBILE DOCK + DESKTOP SIDEBAR)
       // ========================================================================
       function getTourTargetRect(step) {
         const isDesktopView = window.innerWidth >= 1024;
 
-        // Desktop: Spotlight the real link inside the active iframe's #desktopSidebar!
         if (isDesktopView) {
           try {
             const activeDoc = getActiveFrame()?.contentDocument;
@@ -1455,7 +1495,6 @@
           return { rect: null, isDesktop: true };
         }
 
-        // Mobile: Spotlight the exact button inside #tx-native-dock!
         const targetBtn = dockItems[step.tabIdx];
         if (targetBtn && dockEl && dockEl.style.display !== "none") {
           const r = targetBtn.getBoundingClientRect();
@@ -1493,13 +1532,11 @@
           spot.style.height = `${rect.height + 8}px`;
 
           if (isDesktop) {
-            // Place bubble cleanly to the right of the sidebar item
             bubble.style.left = `${Math.min(window.innerWidth - 396, rect.right + 22)}px`;
             bubble.style.top = `${Math.max(24, Math.min(window.innerHeight - 230, rect.top - 24))}px`;
             bubble.style.bottom = "auto";
             bubble.style.transform = "none";
           } else {
-            // Place bubble cleanly above the mobile dock
             bubble.style.left = "50%";
             bubble.style.bottom = `${Math.max(106, window.innerHeight - rect.top + 16)}px`;
             bubble.style.top = "auto";
@@ -1529,10 +1566,7 @@
         try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tx_app_tour_v2_done", value: "1" }); } catch (e) {}
         tourOverlayEl?.classList.remove("is-active");
         updateDockAndPillVisibility();
-        // Trigger the active page's own first-time feature walkthrough right after the nav tour
-        try {
-          getActiveFrame()?.contentWindow?.postMessage({ type: "TX_TRIGGER_PAGE_TOUR" }, window.location.origin);
-        } catch (e) {}
+        safePostToFrame(getActiveFrame(), { type: "TX_TRIGGER_PAGE_TOUR" });
       }
 
       document.getElementById("tx-tour-skip-btn")?.addEventListener("click", finishFirstTimeTour);
@@ -1704,48 +1738,66 @@
         } catch (e) { return false; }
       }
 
-      async function hydrateNativePreferences() {
-        if (!isCapacitor) return;
+      // Hard 700ms timeout so native Preferences can NEVER stall cold splash
+      function hydrateNativePreferences() {
+        if (!isCapacitor) return Promise.resolve();
         const prefs = window.Capacitor?.Plugins?.Preferences;
-        if (!prefs?.get) return;
-        for (const key of PERSISTED_KEYS) {
-          try {
-            const cur = localStorage.getItem(key);
-            if (!cur || cur === "undefined" || cur === "null") {
-              const res = await prefs.get({ key });
-              if (res?.value && res.value !== "undefined" && res.value !== "null") {
-                localStorage.setItem(key, res.value);
+        if (!prefs?.get) return Promise.resolve();
+
+        const readAll = Promise.all(
+          PERSISTED_KEYS.map(async (key) => {
+            try {
+              const cur = localStorage.getItem(key);
+              if (!cur || cur === "undefined" || cur === "null") {
+                const res = await prefs.get({ key });
+                if (res?.value && res.value !== "undefined" && res.value !== "null") {
+                  localStorage.setItem(key, res.value);
+                }
               }
-            }
-          } catch (e) {}
-        }
+            } catch (e) {}
+          })
+        );
+
+        const timeout = new Promise((resolve) => setTimeout(resolve, 700));
+        return Promise.race([readAll, timeout]).catch(() => {});
       }
 
+      // CRASH-PROOF URL RESOLVER (Handles relative paths directly — never fails on file:// or "null" origin!)
       function resolvePageUrl(raw) {
         const s = String(raw || "index.html").trim();
+        if (!s) return "index.html";
         let candidate = s;
+
         try {
-          if (s.toLowerCase().startsWith(APP_OPEN_URI) || s.toLowerCase().startsWith("tournyx://")) {
+          const low = s.toLowerCase();
+          if (low.startsWith(APP_OPEN_URI) || low.startsWith("tournyx://")) {
             const u = new URL(s);
-            const pParam = u.searchParams.get("page") || (s.toLowerCase().startsWith("tournyx://") ? u.hostname : u.pathname.replace(/^\/+/, "")) || "index.html";
+            const pParam = u.searchParams.get("page") || (low.startsWith("tournyx://") ? u.hostname : u.pathname.replace(/^\/+/, "")) || "index.html";
             u.searchParams.delete("page");
             const extraQ = u.searchParams.toString();
             candidate = pParam + (extraQ ? (pParam.includes("?") ? "&" : "?") + extraQ : "") + (u.hash || "");
-          } else {
-            const u = new URL(s, window.location.origin);
+          } else if (/^https?:\/\//i.test(s)) {
+            const u = new URL(s);
             const h = u.hostname.toLowerCase();
-            if (h === "tournyx.in" || h === "www.tournyx.in" || h === "app.tournyx.in" || h === "localhost" || h === "tauri.localhost") {
+            if (h === "tournyx.in" || h === "www.tournyx.in" || h === "app.tournyx.in" || h === "localhost" || h === "tauri.localhost" || h === "127.0.0.1") {
               candidate = u.pathname + u.search + u.hash;
-            } else if (/^https?:\/\//i.test(s)) {
+            } else {
               return null;
             }
           }
-        } catch (e) { return null; }
+        } catch (e) {
+          return null;
+        }
 
+        candidate = candidate.replace(/^\.\//, "");
         if (candidate === "/" || candidate === "") return "index.html";
         const m = candidate.match(/^\/?([A-Za-z0-9_-]+)(?:\.html)?(\?[^#]*)?(#.*)?$/i);
-        if (m && KNOWN_PAGES.has(m[1].toLowerCase())) {
-          return `${m[1].toLowerCase()}.html${m[2] || ""}${m[3] || ""}`;
+        if (m) {
+          const slug = m[1].toLowerCase();
+          if (slug === "app-shell") return "index.html";
+          if (KNOWN_PAGES.has(slug)) {
+            return `${slug}.html${m[2] || ""}${m[3] || ""}`;
+          }
         }
         return null;
       }
@@ -1936,7 +1988,7 @@
       }
 
       // ========================================================================
-      // 9. 0ms KEEP-ALIVE NAVIGATION + ANTI-HIJACK GUARD + SELF-HEAL WATCHDOG
+      // 9. 0ms KEEP-ALIVE NAVIGATION + ANTI-HIJACK + ZERO-RECURSION GUARD
       // ========================================================================
       function armFrameSelfHealWatchdog(frame, resolvedUrl) {
         clearTimeout(frameWatchdogTimer);
@@ -1951,15 +2003,15 @@
           } catch (e) {}
           hideTabBootSkeleton();
           hideMiniSyncPill();
-        }, 6500);
+        }, 6000);
       }
 
       function navigate(rawHref, options = {}) {
         const resolved = resolvePageUrl(rawHref) || "index.html";
         const fileOnly = normalizeHtmlFileName(resolved);
 
-        if (!AUTH_EXEMPT_PAGES.has(fileOnly) && !hasValidUser()) {
-          return navigate("login.html", { force: true, silent: true });
+        if (!AUTH_EXEMPT_PAGES.has(fileOnly) && !hasValidUser() && !options._authRedirectGuard) {
+          return navigate("login.html", { force: true, silent: true, _authRedirectGuard: true });
         }
 
         const enteringAuth = fileOnly === "login.html";
@@ -2011,7 +2063,6 @@
 
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
           if (!enteringAuth && !options.silent) {
-            // Show page-matched skeleton on first load; show subtle mini pill on fast query refreshes
             if (!loadedFrameKeys.has(targetKey) || targetKey === "__sub__") {
               showTabBootSkeleton(fileOnly);
             } else {
@@ -2025,9 +2076,7 @@
         } else {
           hideTabBootSkeleton();
           hideMiniSyncPill();
-          try {
-            targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, window.location.origin);
-          } catch (e) {}
+          safePostToFrame(targetFrame, { type: "TX_TAB_ACTIVATED", page: resolved });
         }
 
         syncKeepAliveTabFreeze(targetKey);
@@ -2043,7 +2092,6 @@
         navigate(DOCK_ORDER[nextIdx]);
       }
 
-      // ANTI-HIJACK GUARD: Prevents index.html (or any primary tab) from being overwritten by another page via window.location.href!
       ALL_FRAMES.forEach((frame) => {
         frame.addEventListener("load", () => {
           if (!frame.src || frame.src === "about:blank") return;
@@ -2056,7 +2104,6 @@
             const p = rawSeg ? normalizeHtmlFileName(rawSeg) : (poolKey && poolKey !== "__sub__" ? poolKey : normalizeHtmlFileName(currentPage));
             const loaded = `${p}${s}`;
 
-            // If a pooled primary tab iframe navigated to a DIFFERENT page (e.g. Home -> Reels or Home -> Login):
             if (poolKey && poolKey !== "__sub__" && p !== poolKey) {
               frame.setAttribute("data-loaded-url", poolKey);
               frame.src = poolKey;
@@ -2160,12 +2207,11 @@
           setVoiceState({ active: false, muted: false, sharing: false, roomId: "" }, fromNative ? "native" : "shell");
         }
 
-        try {
-          POOL_FRAMES["clans.html"]?.contentWindow?.postMessage(
-            { type: "TX_SHELL_VOICE_ACTION", action, state: Object.assign({}, voiceState) },
-            window.location.origin
-          );
-        } catch (e) {}
+        safePostToFrame(POOL_FRAMES["clans.html"], {
+          type: "TX_SHELL_VOICE_ACTION",
+          action,
+          state: Object.assign({}, voiceState)
+        });
       }
 
       async function openNativeOAuth(url) {
@@ -2354,14 +2400,14 @@
           const refreshToken = h.get("refresh_token") || q.get("refresh_token");
 
           if (code) {
-            navigate(`login.html?code=${encodeURIComponent(code)}&native_oauth=1`, { force: true, silent: true });
+            navigate(`login.html?code=${encodeURIComponent(code)}&native_oauth=1`, { force: true, silent: true, _authRedirectGuard: true });
           } else if (accessToken && refreshToken) {
-            navigate(`login.html?native_oauth=1#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`, { force: true, silent: true });
+            navigate(`login.html?native_oauth=1#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`, { force: true, silent: true, _authRedirectGuard: true });
           } else {
-            navigate("login.html?native_oauth=1", { force: true, silent: true });
+            navigate("login.html?native_oauth=1", { force: true, silent: true, _authRedirectGuard: true });
           }
         } catch (e) {
-          navigate("login.html", { force: true, silent: true });
+          navigate("login.html", { force: true, silent: true, _authRedirectGuard: true });
         }
       }
 
@@ -2460,6 +2506,17 @@
       }
 
       function runColdSplash(onComplete) {
+        let completed = false;
+        const finishOnce = () => {
+          if (completed) return;
+          completed = true;
+          const sp = document.getElementById("tx-animated-splash");
+          if (sp) sp.remove();
+          try { onComplete(); } catch (e) {}
+        };
+
+        hideNativeSplashSafe();
+
         const splash = document.createElement("div");
         splash.id = "tx-animated-splash";
         splash.setAttribute("aria-label", "Tournyx Esports");
@@ -2470,19 +2527,18 @@
           </div>
         `;
         document.body.appendChild(splash);
-        try { window.Capacitor?.Plugins?.SplashScreen?.hide?.(); } catch (e) {}
 
         const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
         const isLite = document.documentElement.getAttribute("data-perf-tier") === "lite";
-        const durationMs = reduce ? 450 : (isLite ? 2400 : 3000);
+        const durationMs = reduce ? 420 : (isLite ? 1850 : 2550);
 
         setTimeout(() => {
           splash.classList.add("is-hiding");
-          setTimeout(() => {
-            splash.remove();
-            onComplete();
-          }, 460);
+          setTimeout(finishOnce, 430);
         }, durationMs);
+
+        // Hard fallback inside runColdSplash itself
+        setTimeout(finishOnce, durationMs + 900);
       }
 
       function initNativeHooks() {
@@ -2524,13 +2580,11 @@
 
             const activeWin = getActiveFrame()?.contentWindow;
             try {
-              // 0. Close any active per-page walkthrough bubble first
               if (activeWin?.document?.getElementById("tx-page-tour-overlay")?.classList.contains("is-active")) {
                 activeWin.TournyxNative?.closePageTour?.();
                 return;
               }
 
-              // 1. Check ALL page-level back handlers (Explore Detail, Modals, Profile, Tickets, Withdraw, Clans, Reels)
               const pageBackHandlers = [
                 activeWin?.__txHandleExploreBack,
                 activeWin?.__txHandleProfileBack,
@@ -2555,7 +2609,6 @@
                 }
               }
 
-              // 2. Direct DOM fallback for Video Player, Drawers, Sheets, Modals & Explore Tournament Detail
               const doc = activeWin?.document;
               const ytPlayer = doc?.getElementById("tx-yt-player-overlay");
               if (ytPlayer?.classList.contains("is-active")) {
@@ -2633,25 +2686,22 @@
         }
       });
 
-      window.addEventListener("DOMContentLoaded", async () => {
-        initNativeHooks();
-        initLiquidDockScrubbing();
-        initMiniPlayerControls();
-        initNetworkTelemetry();
-        await hydrateNativePreferences();
+      async function bootShell() {
+        if (shellBooted) return;
+        shellBooted = true;
 
-        try {
-          if (platform === "android" && window.TournyxAndroidBridge && !voiceState.active) {
-            window.TournyxAndroidBridge.stopVoiceService();
-          }
-        } catch (e) {}
+        hideNativeSplashSafe();
 
-        const params = new URLSearchParams(window.location.search);
-        const requested = resolvePageUrl(params.get("page") || "index.html") || "index.html";
-        const initialTarget = hasValidUser() ? requested : "login.html";
+        try { initNativeHooks(); } catch (e) {}
+        try { initLiquidDockScrubbing(); } catch (e) {}
+        try { initMiniPlayerControls(); } catch (e) {}
+        try { initNetworkTelemetry(); } catch (e) {}
 
-        navigate(initialTarget, { force: true, silent: true, fromBack: true });
-        runColdSplash(() => {
+        // Start splash visually IMMEDIATELY before awaiting native Preferences (zero hang risk!)
+        let splashDone = false;
+        const postSplashTasks = () => {
+          if (splashDone) return;
+          splashDone = true;
           updateDockAndPillVisibility();
           triggerStartupNativePermissions();
           initGlobalVoiceRealtimeMonitor();
@@ -2660,8 +2710,35 @@
           if (hasValidUser() && !welcomeModalEl?.classList.contains("is-active")) {
             setTimeout(() => startFirstTimeTour(false), 1150);
           }
-        });
-      });
+        };
+
+        runColdSplash(postSplashTasks);
+
+        try {
+          await hydrateNativePreferences();
+        } catch (e) {}
+
+        try {
+          if (platform === "android" && window.TournyxAndroidBridge && !voiceState.active) {
+            window.TournyxAndroidBridge.stopVoiceService();
+          }
+        } catch (e) {}
+
+        try {
+          const params = new URLSearchParams(window.location.search || "");
+          const requested = resolvePageUrl(params.get("page") || "index.html") || "index.html";
+          const initialTarget = hasValidUser() ? requested : "login.html";
+          navigate(initialTarget, { force: true, silent: true, fromBack: true, _authRedirectGuard: true });
+        } catch (e) {
+          navigate("login.html", { force: true, silent: true, fromBack: true, _authRedirectGuard: true });
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bootShell, { once: true });
+      } else {
+        bootShell();
+      }
     })();
   </script>
 </body>
