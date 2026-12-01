@@ -1,25 +1,22 @@
-const CACHE_NAME = "tournyx-cache-v2";
+const CACHE_NAME = "tournyx-cache-v12";
 
-const URLS_TO_CACHE = [
-  "/",
-  "/index.html",
+const PRECACHE_ASSETS = [
   "/404.html",
+  "/offline.html",
   "/manifest.json",
-  "/style.css",
-  "/app.js",
-  "/favicon-192x192.png",
-  "/favicon-512x512.png"
+  "/favicon.png",
+  "/logo-transparent.png"
 ];
 
-// 1. Install & Cache Essential Offline Assets
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(URLS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(PRECACHE_ASSETS.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
 });
 
-// 2. Clean Up Outdated Caches on Activation
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -33,27 +30,66 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// 3. Unified Fetch Handler (Fixes Duplicate Event Conflicts)
 self.addEventListener("fetch", (event) => {
-  // Page navigations: Attempt network fetch; fallback to cached 404.html if offline
-  if (event.request.mode === "navigate") {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never intercept video range streams or Supabase/API requests
+  if (req.headers.has("range") || /\.(mp4|webm|m3u8|ts|mov)$/i.test(url.pathname)) {
+    return;
+  }
+
+  // Always Network-First for HTML, JS, CSS, JSON so Android & Web never serve stale UI/banners
+  const isCodeOrDoc =
+    req.mode === "navigate" ||
+    /\.(html|js|mjs|css|json)$/i.test(url.pathname) ||
+    url.pathname === "/";
+
+  if (isCodeOrDoc) {
     event.respondWith(
-      fetch(event.request).catch(async () => {
-        const cache = await caches.open(CACHE_NAME);
-        const cached404 = await cache.match("/404.html");
-        return cached404 || new Response("<h1>Offline</h1>", { 
-          status: 503, 
-          headers: { "Content-Type": "text/html" } 
-        });
-      })
+      fetch(req, { cache: "no-cache" })
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return networkRes;
+        })
+        .catch(async () => {
+          const cached = await caches.match(req);
+          if (cached) return cached;
+          if (req.mode === "navigate") {
+            return (
+              (await caches.match("/offline.html")) ||
+              (await caches.match("/404.html")) ||
+              new Response("<h1>Offline</h1>", {
+                status: 503,
+                headers: { "Content-Type": "text/html" }
+              })
+            );
+          }
+          return new Response("", { status: 504 });
+        })
     );
     return;
   }
 
-  // Static assets (CSS, JS, Images): Cache-first with network fallback
+  // Images / Icons: Stale-While-Revalidate
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
+    caches.match(req).then((cached) => {
+      const fetchPromise = fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return networkRes;
+        })
+        .catch(() => cached);
+      return cached || fetchPromise;
     })
   );
 });
