@@ -53,6 +53,16 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      - name: Cache Gradle Dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package-lock.json', 'scripts/patch-native.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Configure Pre-Installed Android SDK
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -78,7 +88,7 @@ jobs:
           test -f www/app-shell.html
           test -f www/logo-transparent.png
 
-      - name: Initialize, Inject Icons, Patch Android 12+ Splash & Sync Version
+      - name: Initialize, Inject Icons, Patch Android 12+ Splash, Add Maven Mirror & Sync Version
         run: |
           rm -rf android
           npx cap add android
@@ -92,9 +102,23 @@ jobs:
           test -f android/app/src/main/res/drawable/splash_icon.png
           test -f android/app/src/main/res/values-v31/styles.xml
 
-          # Sync versionName & versionCode cleanly from app-version.json
+          # Prepend Google's official Maven Central mirror (prevents GitHub runner HTTP 429 rate limits)
+          # and sync versionName & versionCode cleanly from app-version.json
           node - << 'NODE_EOF'
           const fs = require("fs");
+
+          if (fs.existsSync("android/build.gradle")) {
+            let rootGradle = fs.readFileSync("android/build.gradle", "utf8");
+            if (!rootGradle.includes("maven-central.storage-download.googleapis.com")) {
+              rootGradle = rootGradle.replace(
+                /mavenCentral\(\)/g,
+                'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n        mavenCentral()'
+              );
+              fs.writeFileSync("android/build.gradle", rootGradle, "utf8");
+              console.log("Injected Google Maven Central mirror into android/build.gradle");
+            }
+          }
+
           if (fs.existsSync("app-version.json") && fs.existsSync("android/app/build.gradle")) {
             const ver = JSON.parse(fs.readFileSync("app-version.json", "utf8"));
             let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
@@ -115,7 +139,15 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for attempt in 1 2 3; do
+            echo "Gradle assembleDebug attempt $attempt/3..."
+            if ./gradlew assembleDebug --max-workers=2 --no-daemon; then
+              exit 0
+            fi
+            echo "Attempt $attempt failed (likely transient network/429) — retrying in 15s..."
+            sleep 15
+          done
+          exit 1
 
       - name: Build Signed Play Store Release (When Keystore Secrets Exist)
         working-directory: android
@@ -128,7 +160,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "Keystore secret detected — building signed Play Store release..."
             echo "$KEYSTORE_B64" | base64 --decode > app/release-keystore.jks
-            ./gradlew assembleRelease bundleRelease \
+            ./gradlew assembleRelease bundleRelease --max-workers=2 --no-daemon \
               -Pandroid.injected.signing.store.file="$(pwd)/app/release-keystore.jks" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
