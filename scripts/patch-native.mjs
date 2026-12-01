@@ -149,7 +149,7 @@ function patchAndroid() {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v11.3: Native Game Mode + Verified App Links).");
+  console.log("✅ Patched AndroidManifest.xml (v11.3.2: Native Game Mode + Verified App Links).");
 
   // 1B. Add Google Play In-App Flexible Update dependency cleanly to android/app/build.gradle
   const appGradlePath = path.join(ROOT, "android", "app", "build.gradle");
@@ -168,7 +168,7 @@ function patchAndroid() {
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v11.3: Android 12-16 AudioDeviceInfo Speakerphone Routing)
+  // 2. Write TournyxVoiceService.java (v11.3.2: Android 12–16 AudioDeviceInfo Speakerphone Routing)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -522,9 +522,9 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v11.3: Android 12–16 Speakerphone Fix).");
-
-  // 3. Patch MainActivity.java (v11.3: 720p-1080p HD Screen Share, 120Hz/144Hz Boost, Deep Link Forwarder, Content Access & Play Flexible Update)
+  console.log("✅ Generated TournyxVoiceService.java (v11.3.2: Android 12–16 Speakerphone Fix).");
+// === END PART 1 OF 2 — PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+  // 3. Patch MainActivity.java (v11.3.2: 720p–1080p HD Screen Share, 120Hz/144Hz Toggle, Deep Links & Play Updater)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -539,6 +539,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -656,7 +657,7 @@ public class MainActivity extends BridgeActivity {
     private Handler captureHandler;
     private volatile long lastFrameSentMs = 0L;
 
-    // UPGRADED v11.3: Minimum 720p HD Screen Share defaults (fixes blurry 420p / 6fps cap!)
+    // 720p–1080p HD Screen Share defaults (22–30fps)
     private volatile int shareMaxShortSide = 720;
     private volatile long shareFrameIntervalMs = 45L;
     private volatile int shareJpegQuality = 78;
@@ -693,9 +694,11 @@ public class MainActivity extends BridgeActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         }
 
-        activateNativeGameEngineBoost();
+        activateNativeGameEngineBoost(true);
         ensureRoomAlertChannel();
-        checkGooglePlayFlexibleUpdate();
+        if (isInstalledFromPlayStore()) {
+            checkGooglePlayFlexibleUpdate();
+        }
 
         if (!TournyxVoiceService.isVoiceRunning) {
             try {
@@ -873,6 +876,30 @@ public class MainActivity extends BridgeActivity {
         }, delayMs);
     }
 
+    @SuppressWarnings("deprecation")
+    private boolean isInstalledFromPlayStore() {
+        try {
+            PackageManager pm = getPackageManager();
+            String installer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? pm.getInstallSourceInfo(getPackageName()).getInstallingPackageName()
+                : pm.getInstallerPackageName(getPackageName());
+            return "com.android.vending".equals(installer);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private long getCurrentVersionCodeInternal() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return info.getLongVersionCode();
+            return info.versionCode;
+        } catch (Exception e) {
+            return 1132L;
+        }
+    }
+
     // Reflection-safe Google Play Flexible Update check (zero crashes on sideloaded APKs)
     private void checkGooglePlayFlexibleUpdate() {
         try {
@@ -910,7 +937,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void activateNativeGameEngineBoost() {
+    private void activateNativeGameEngineBoost(boolean preferHighestHz) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && getWindow() != null) {
                 Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -918,21 +945,24 @@ public class MainActivity extends BridgeActivity {
                     : getWindowManager().getDefaultDisplay();
                 if (display != null) {
                     Display.Mode current = display.getMode();
-                    Display.Mode best = current;
+                    Display.Mode targetMode = current;
                     for (Display.Mode m : display.getSupportedModes()) {
                         if (m.getPhysicalWidth() == current.getPhysicalWidth()
-                            && m.getPhysicalHeight() == current.getPhysicalHeight()
-                            && m.getRefreshRate() > best.getRefreshRate()) {
-                            best = m;
+                            && m.getPhysicalHeight() == current.getPhysicalHeight()) {
+                            if (preferHighestHz && m.getRefreshRate() > targetMode.getRefreshRate()) {
+                                targetMode = m;
+                            } else if (!preferHighestHz && m.getRefreshRate() >= 59.0f && m.getRefreshRate() < targetMode.getRefreshRate()) {
+                                targetMode = m;
+                            }
                         }
                     }
                     WindowManager.LayoutParams lp = getWindow().getAttributes();
-                    lp.preferredDisplayModeId = best.getModeId();
+                    lp.preferredDisplayModeId = targetMode.getModeId();
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        lp.preferredRefreshRate = best.getRefreshRate();
+                        lp.preferredRefreshRate = targetMode.getRefreshRate();
                     }
                     getWindow().setAttributes(lp);
-                    activeRefreshRateHz = best.getRefreshRate();
+                    activeRefreshRateHz = targetMode.getRefreshRate();
                 }
             }
         } catch (Exception ignored) {}
@@ -1281,6 +1311,21 @@ public class MainActivity extends BridgeActivity {
         public void exitFullscreenVideo() { mainHandler.post(MainActivity.this::hideCustomVideoInternal); }
 
         @JavascriptInterface
+        public long getVersionCode() { return getCurrentVersionCodeInternal(); }
+
+        @JavascriptInterface
+        public boolean checkPlayStoreUpdate() {
+            if (!isInstalledFromPlayStore()) return false;
+            mainHandler.post(MainActivity.this::checkGooglePlayFlexibleUpdate);
+            return true;
+        }
+
+        @JavascriptInterface
+        public void setHighRefreshRate(boolean enable) {
+            mainHandler.post(() -> activateNativeGameEngineBoost(enable));
+        }
+
+        @JavascriptInterface
         public String getGameEngineBoostInfo() {
             JSONObject obj = new JSONObject();
             try {
@@ -1343,7 +1388,6 @@ public class MainActivity extends BridgeActivity {
             return saveBase64ToDownloads(filename, dataUrlOrBase64, mimeType);
         }
 
-        // UPGRADED v11.3: Unlocks 720p-1080p HD Screen Share (22-30fps, crisp JPEG 70-90)
         @JavascriptInterface
         public void setScreenShareProfile(int maxShortSide, int frameIntervalMs, int jpegQuality) {
             shareMaxShortSide = Math.max(480, Math.min(1080, maxShortSide));
@@ -1638,20 +1682,71 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v11.3: 720p–1080p HD Screen Share, 120Hz/144Hz Boost, Deep Link Forwarder & Play Updater).");
+  console.log("✅ Patched MainActivity.java (v11.3.2: 720p–1080p HD Screen Share, 120Hz/144Hz Toggle, Deep Links & Play Updater).");
 
-  // 4. Patch Pure-Black #000000 Cold Launch Theme in styles.xml
-  const stylesPath = path.join(ROOT, "android", "app", "src", "main", "res", "values", "styles.xml");
-  if (fs.existsSync(stylesPath)) {
-    let stylesXml = fs.readFileSync(stylesPath, "utf8");
-    if (!stylesXml.includes("#000000")) {
-      stylesXml = stylesXml.replace(
-        /<item name="android:background">@null<\/item>/,
-        '<item name="android:windowBackground">#000000</item>\n        <item name="android:background">#000000</item>\n        <item name="android:statusBarColor">#000000</item>\n        <item name="android:navigationBarColor">#000000</item>\n        <item name="android:windowLightStatusBar">false</item>'
-      );
-      fs.writeFileSync(stylesPath, stylesXml, "utf8");
-    }
-  }
+  // 4. Patch Pure-Black #000000 Cold Launch Theme for Android <= 11 AND Android 12+ (API 31+)
+  const resDir = path.join(ROOT, "android", "app", "src", "main", "res");
+  const valuesDir = path.join(resDir, "values");
+  const valuesV31Dir = path.join(resDir, "values-v31");
+  fs.mkdirSync(valuesDir, { recursive: true });
+  fs.mkdirSync(valuesV31Dir, { recursive: true });
+
+  const hasSplashIcon = fs.existsSync(path.join(resDir, "drawable", "splash_icon.png"));
+  const splashIconRef = hasSplashIcon ? "@drawable/splash_icon" : "@mipmap/ic_launcher_foreground";
+
+  const baseStylesXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">#8B5CF6</item>
+        <item name="colorPrimaryDark">#000000</item>
+        <item name="colorAccent">#38BDF8</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:background">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#000000</item>
+        <item name="windowSplashScreenAnimatedIcon">${splashIconRef}</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
+`;
+  fs.writeFileSync(path.join(valuesDir, "styles.xml"), baseStylesXml, "utf8");
+
+  const v31StylesXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#000000</item>
+        <item name="windowSplashScreenAnimatedIcon">${splashIconRef}</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowSplashScreenBackground">#000000</item>
+        <item name="android:windowSplashScreenAnimatedIcon">${splashIconRef}</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
+`;
+  fs.writeFileSync(path.join(valuesV31Dir, "styles.xml"), v31StylesXml, "utf8");
+  console.log("✅ Patched Android pure-black #000000 splash themes (values/styles.xml + values-v31/styles.xml).");
 }
 
 function patchIOS() {
@@ -1760,7 +1855,7 @@ function patchIOS() {
   if (additions.length > 0) {
     plist = plist.replace(/<\/dict>\s*<\/plist>/i, `${additions.join("\n")}\n</dict>\n</plist>`);
     fs.writeFileSync(plistPath, plist, "utf8");
-    console.log("✅ Patched iOS Info.plist (v11.3: 120Hz ProMotion + ATS + UPI).");
+    console.log("✅ Patched iOS Info.plist (v11.3.2: 120Hz ProMotion + ATS + UPI).");
   }
 
   const privacyManifest = `<?xml version="1.0" encoding="UTF-8"?>
