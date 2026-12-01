@@ -61,9 +61,8 @@ async function resolveMasterLogo() {
 
 /**
  * Clean 512x512 frameless crest builder:
- * - If source already has clean alpha transparency (such as your uploaded logo-transparent.png),
- *   preserves 100% of original alpha pixels untouched (zero blocky artifacts!).
- * - Only runs backdrop removal when given an opaque square image.
+ * - Preserves 100% of original alpha pixels untouched when clean transparency exists.
+ * - Only runs backdrop removal on opaque square images.
  */
 async function prepareTransparentMaster(sourcePath, outPath, isManualTransparent = false) {
   const { data, info } = await sharp(sourcePath)
@@ -105,7 +104,6 @@ async function prepareTransparentMaster(sourcePath, outPath, isManualTransparent
     return outPath;
   }
 
-  // Fallback backdrop removal ONLY for opaque images without transparency
   const anchors = [
     [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3],
     [Math.floor(w / 2), 2], [Math.floor(w / 2), h - 3],
@@ -333,6 +331,16 @@ async function writeAndroidIcons(cleanTransparentPath) {
   fs.writeFileSync(path.join(anydpiDir, "ic_launcher.xml"), adaptiveXml, "utf8");
   fs.writeFileSync(path.join(anydpiDir, "ic_launcher_round.xml"), adaptiveXml, "utf8");
 
+  // Android 12+ SplashScreen API icon (transparent with circular safe-zone inset)
+  await renderSquareIcon(
+    cleanTransparentPath,
+    512,
+    0.62,
+    BG_TRANS,
+    path.join(resDir, "drawable", "splash_icon.png")
+  );
+
+  // Legacy Android <=11 pure-black splash drawables
   const splashTargets = [
     path.join(resDir, "drawable", "splash.png"),
     path.join(resDir, "drawable-port-xxhdpi", "splash.png"),
@@ -343,7 +351,7 @@ async function writeAndroidIcons(cleanTransparentPath) {
       await renderSquareIcon(cleanTransparentPath, 1080, 0.30, BG_PURE_BLACK, sp, "#000000");
     }
   }
-  console.log("✅ Android adaptive icons & pure-black splash built cleanly.");
+  console.log("✅ Android adaptive icons, drawable/splash_icon.png & pure-black splash built cleanly.");
 }
 
 async function writeIOSIcons(cleanTransparentPath) {
