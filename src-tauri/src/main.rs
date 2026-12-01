@@ -66,11 +66,12 @@ fn main() {
             .center()
             .visible(false);
 
-            // Windows: Unlock WebView2 Video Autoplay, Hardware Decode & Low-Latency Audio/Capture
+            // Windows: Unlock Hardware HEVC/H.265 + MediaFoundation Video Decode, Autoplay & Low-Latency Audio
+            // Fixes mobile-recorded reels freezing on poster logo while progress bar moves on Windows PCs
             #[cfg(target_os = "windows")]
             {
                 win_builder = win_builder.additional_browser_args(
-                    "--autoplay-policy=no-user-gesture-required --enable-features=MediaFoundationD3D11VideoCapture,HardwareMediaKeyHandling --disable-features=AudioServiceOutOfProcess",
+                    "--autoplay-policy=no-user-gesture-required --enable-accelerated-video-decode --enable-gpu-rasterization --enable-features=PlatformHEVCDecoderSupport,MediaFoundationD3D11VideoCapture,MediaFoundationClearPlayback,HardwareMediaKeyHandling --disable-features=AudioServiceOutOfProcess",
                 );
             }
 
@@ -121,7 +122,7 @@ fn main() {
                 }
             });
 
-            // Optional System Tray (Clicking window X now exits cleanly so Windows NSIS upgrades never lock!)
+            // Optional System Tray (Clicking window X exits cleanly so Windows NSIS upgrades never lock!)
             let open_item = MenuItem::with_id(app, "open", "Open Tournyx Esports", true, None::<&str>)?;
             let hide_item = MenuItem::with_id(app, "hide", "Minimize to Tray (Keep Voice Alive)", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Tournyx", true, None::<&str>)?;
