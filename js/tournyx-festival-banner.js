@@ -1,18 +1,24 @@
 (() => {
   "use strict";
 
-  // Mount strictly on Home (index.html) — verified by DOM anchor so clean paths never break it
+  if (window.__TX_FESTIVAL_BANNER_BOOTED__) return;
+  window.__TX_FESTIVAL_BANNER_BOOTED__ = true;
+
+  // Mount strictly on Home (index.html) — verified by DOM anchor + path so Android/iOS/Desktop never skip it
   function isHomeDocument() {
-    const seg = (window.location.pathname.split("/").pop() || "").toLowerCase();
-    const byPath = seg === "" || seg === "index.html" || seg === "index";
-    const byDom = Boolean(document.getElementById("tx-gaming-hero-stage") || document.getElementById("socialFeedSection"));
-    return byPath && byDom;
+    const seg = (window.location.pathname || "").replace(/\/+$/, "").split("/").pop().toLowerCase();
+    if (seg && seg !== "index.html" && seg !== "index") return false;
+    return Boolean(
+      document.getElementById("tx-gaming-hero-stage") ||
+      document.getElementById("socialFeedSection") ||
+      document.getElementById("openScrimsStripTrack")
+    );
   }
 
   const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
   const SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
-  const REMOTE_CACHE_KEY = "tx_fest_remote_v110";
+  const REMOTE_CACHE_KEY = "tx_fest_remote_v113";
   const REMOTE_TTL_MS = 15 * 60 * 1000;
 
   const ROTATING_HINTS = [
@@ -174,7 +180,6 @@
     }
   ];
 
-  // Blinkit-Style Left Cycling Feature Drops (Auto-Rotates Live Utility Perks)
   const FEATURE_DROPS = [
     { tag: "₹0 PRACTICE", title: "Daily Free Scrims", sub: "Instant Slot + Room Vault", icon: "fa-bolt", color: "#38BDF8", href: "explore.html?tab=scrims&entry=free" },
     { tag: "JACKPOT WHEEL", title: "1 Free Spin Daily", sub: "Win Passes & +120 PTS", icon: "fa-dharmachakra", color: "#FBBF24", action: "spin" },
@@ -182,7 +187,6 @@
     { tag: "0% FEE VAULT", title: "Instant UPI Payout", sub: "Protected Escrow Wallet", icon: "fa-indian-rupee-sign", color: "#10B981", href: "withdraw.html" }
   ];
 
-  // 4 Unique Right-Side Utility Cards (ZERO Duplication of Home/Explore/Matches/Reels/Clans/Profile!)
   const UNIQUE_UTILITIES = [
     { name: "Daily Spin", sub: "1× Free Pass", badge: "FREE", icon: "fa-dharmachakra", color: "#FBBF24", action: "spin" },
     { name: "Giveaways", sub: "Live Drops", badge: "HOT", icon: "fa-gift", color: "#10B981", href: "giveaway.html" },
@@ -288,11 +292,62 @@
     return `8 PM IST DROP IN ${hrs}H ${String(mins).padStart(2, "0")}M`;
   }
 
+  // Self-contained container + kinetic styles (guarantees full rendering on Android, iOS, Desktop & Web)
   function injectKineticBannerStyles() {
-    if (document.getElementById("tx-fest-v11-css")) return;
+    if (document.getElementById("tx-fest-v113-css")) return;
     const st = document.createElement("style");
-    st.id = "tx-fest-v11-css";
+    st.id = "tx-fest-v113-css";
     st.textContent = `
+      #tx-festival-spotlight {
+        position: relative;
+        width: 100%;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        border-radius: 26px;
+        padding: 16px 16px 13px;
+        margin-bottom: 4px;
+        overflow: hidden;
+        background:
+          radial-gradient(360px circle at 88% 12%, var(--tx-fest-glow, rgba(139, 92, 246, 0.38)), transparent 64%),
+          linear-gradient(148deg, var(--tx-fest-bg1, #1A0E38) 0%, var(--tx-fest-bg2, #070812) 100%);
+        border: 1px solid var(--tx-fest-border, rgba(139, 92, 246, 0.48));
+        box-shadow:
+          0 20px 44px -16px rgba(0, 0, 0, 0.88),
+          inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        isolation: isolate;
+      }
+      .tx-fest-beam {
+        position: absolute;
+        top: -35%;
+        bottom: -35%;
+        left: -45%;
+        width: 38%;
+        z-index: 1;
+        pointer-events: none;
+        background: linear-gradient(95deg, transparent 0%, var(--tx-fest-beam, rgba(56, 189, 248, 0.22)) 50%, transparent 100%);
+        transform: skewX(-22deg);
+        animation: txFestBeamSweep 5.2s cubic-bezier(0.25, 0.85, 0.3, 1) infinite;
+        will-change: transform;
+      }
+      @keyframes txFestBeamSweep {
+        0%   { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
+        16%  { opacity: 1; }
+        54%  { transform: translate3d(420%, 0, 0) skewX(-22deg); opacity: 0; }
+        100% { transform: translate3d(420%, 0, 0) skewX(-22deg); opacity: 0; }
+      }
+      .tx-fest-sparkles {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background-image:
+          radial-gradient(2px 2px at 18% 24%, rgba(255, 255, 255, 0.55), transparent 60%),
+          radial-gradient(2px 2px at 66% 18%, rgba(56, 189, 248, 0.70), transparent 60%),
+          radial-gradient(1.5px 1.5px at 84% 48%, rgba(251, 191, 36, 0.65), transparent 60%),
+          radial-gradient(2px 2px at 42% 36%, rgba(167, 139, 250, 0.55), transparent 60%);
+        opacity: 0.72;
+      }
       .tx-fest-stage-row {
         position: relative;
         z-index: 3;
@@ -377,8 +432,6 @@
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
       }
       .tx-fest-cta-btn:active { transform: scale(0.94); }
-
-      /* Floating Kinetic Emblem Prop on Right (BigBasket Drone / Spotlight Prop Feel) */
       .tx-fest-prop-orb {
         position: relative;
         width: 70px;
@@ -411,8 +464,6 @@
       @keyframes txPropOrbitSpin {
         to { transform: rotate(360deg); }
       }
-
-      /* Scene Progress Dots */
       .tx-fest-dots {
         position: relative;
         z-index: 3;
@@ -435,8 +486,6 @@
         width: 24px;
         background: var(--tx-fest-accent, #38BDF8);
       }
-
-      /* Blinkit / Instamart Flipping Search Bar */
       .tx-fest-search-bar {
         position: relative;
         z-index: 3;
@@ -468,8 +517,6 @@
         from { opacity: 0; transform: translate3d(0, 8px, 0); }
         to   { opacity: 1; transform: translate3d(0, 0, 0); }
       }
-
-      /* Blinkit Asymmetric Spotlight Bento: Left Tall Cycling Drop + Right 2x2 Unique Utilities */
       .tx-fest-asym {
         position: relative;
         z-index: 3;
@@ -541,7 +588,6 @@
         font-size: 7.5px;
         font-weight: 900;
       }
-
       .tx-fest-meta-row {
         position: relative;
         z-index: 3;
@@ -566,7 +612,6 @@
         box-shadow: 0 0 8px #10B981;
         margin-right: 5px;
       }
-
       @media (min-width: 768px) {
         .tx-fest-asym { grid-template-columns: 1.15fr 2fr; gap: 10px; }
         .tx-fest-util-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -575,7 +620,7 @@
         .tx-fest-asym { grid-template-columns: 1fr; }
         .tx-fest-prop-orb { width: 58px; height: 58px; font-size: 22px; }
       }
-
+      html[data-perf-tier="lite"] .tx-fest-beam,
       html[data-perf-tier="lite"] .tx-fest-title,
       html[data-perf-tier="lite"] .tx-fest-prop-orb,
       html[data-perf-tier="lite"] .tx-fest-prop-orb::after,
@@ -584,7 +629,7 @@
         animation: none !important;
       }
     `;
-    document.head.appendChild(st);
+    (document.head || document.documentElement).appendChild(st);
   }
 
   async function fetchRemoteBannerOverride() {
@@ -599,7 +644,7 @@
     if (!navigator.onLine) return null;
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = setTimeout(() => controller?.abort?.(), 4000);
+    const timer = setTimeout(() => controller?.abort?.(), 3800);
     try {
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/app_remote_config?config_key=eq.production&select=promo_banners`,
@@ -622,7 +667,6 @@
   }
 
   function runItemAction(item) {
-    try { window.TournyxNative?.haptic?.("light"); } catch (e) {}
     if (!item) return;
 
     if (item.action === "spin") {
@@ -670,7 +714,7 @@
     if (copyCol) {
       copyCol.classList.remove("is-anim");
       copyCol.innerHTML = `
-        <div class="tx-fest-pill"><i class="fa-solid fa-sparkles"></i><span>${escapeHtml(sc.pill)}</span></div>
+        <div class="tx-fest-pill"><i class="fa-solid fa-bolt"></i><span>${escapeHtml(sc.pill)}</span></div>
         <h2 class="tx-fest-title">${escapeHtml(sc.title)}</h2>
         <p class="tx-fest-sub">${escapeHtml(sc.sub)}</p>
         <button id="txFestSceneCta" type="button" class="tx-fest-cta-btn">
@@ -781,7 +825,6 @@
 
     section.querySelectorAll("[data-scene-dot]").forEach((dot) => {
       dot.addEventListener("click", () => {
-        try { window.TournyxNative?.haptic?.("light"); } catch (e) {}
         applySceneToDom(section, Number(dot.dataset.sceneDot));
       });
     });
@@ -799,12 +842,11 @@
     });
 
     section.querySelector("#txFestVaultQuickBtn")?.addEventListener("click", () => {
-      try { window.TournyxNative?.haptic?.("light"); } catch (e) {}
       if (window.TournyxNative?.openOfflineVault) window.TournyxNative.openOfflineVault();
+      else if (window.TournyxNative?.navigate) window.TournyxNative.navigate("matches.html");
       else window.location.href = "matches.html";
     });
 
-    // Swipe Left/Right on Top Scene Header to Switch Kinetic Scenes
     let swipeX = 0;
     const stageRow = section.querySelector(".tx-fest-stage-row");
     stageRow?.addEventListener("touchstart", (e) => { swipeX = e.touches[0]?.clientX || 0; }, { passive: true });
@@ -869,10 +911,15 @@
     clearInterval(countdownTimer);
   });
 
-  window.addEventListener("DOMContentLoaded", async () => {
-    if (!isHomeDocument()) return;
-    injectKineticBannerStyles();
+  async function bootFestivalBanner(attempt = 0) {
+    if (!isHomeDocument()) {
+      if (attempt < 5 && document.readyState !== "complete") {
+        setTimeout(() => bootFestivalBanner(attempt + 1), 120);
+      }
+      return;
+    }
 
+    injectKineticBannerStyles();
     const primary = resolvePrimaryFestivalOrDay();
     scenes = buildLoopingScenes(primary, null);
     const section = mountKineticSpotlight();
@@ -883,5 +930,11 @@
       scenes = buildLoopingScenes(primary, remote);
       applySceneToDom(section, 0);
     }
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => bootFestivalBanner(0), { once: true });
+  } else {
+    bootFestivalBanner(0);
+  }
 })();
