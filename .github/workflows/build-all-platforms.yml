@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   # ==========================================================
-  # 1. ANDROID (Liquid Glass + Voice Service + Screen Share)
+  # 1. ANDROID (Zero-Blur 120Hz + Voice Service + Pure-Black Splash)
   # ==========================================================
   build-android:
     name: Android APK / AAB
@@ -73,17 +73,24 @@ jobs:
           test -f www/vendor/tournyx.min.css
           test -f www/vendor/tournyx-theme.css
           test -f www/vendor/native-app-shell.css
+          test -f www/styles/native-app-shell.css
           test -f www/native-bridge.js
           test -f www/app-shell.html
+          test -f www/logo-transparent.png
 
-      - name: Initialize, Patch, Sync Version & Inject Official Tournyx Icons
+      - name: Initialize, Inject Icons, Patch Android 12+ Splash & Sync Version
         run: |
           rm -rf android
           npx cap add android
-          node scripts/patch-native.mjs android
+
+          # CRITICAL ORDER: build-icons MUST run BEFORE patch-native so drawable/splash_icon.png exists!
           node scripts/build-icons.mjs android
+          node scripts/patch-native.mjs android
+
           test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
           test -f android/app/src/main/res/values/ic_launcher_background.xml
+          test -f android/app/src/main/res/drawable/splash_icon.png
+          test -f android/app/src/main/res/values-v31/styles.xml
 
           # Sync versionName & versionCode cleanly from app-version.json
           node - << 'NODE_EOF'
@@ -165,7 +172,7 @@ jobs:
           retention-days: 30
 
   # ==========================================================
-  # 2. WINDOWS (Obsidian Mica + Persistent Sidebar + Tray)
+  # 2. WINDOWS (Obsidian Mica + Deep Link + Clean-Exit Installer)
   # ==========================================================
   build-windows:
     name: Windows Installer (.exe / .msi)
@@ -204,16 +211,29 @@ jobs:
           npx tauri icon assets/icon-only.png
           npx tauri build
 
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue win-out
           New-Item -ItemType Directory -Force -Path win-out | Out-Null
-          Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
-            Copy-Item $_.FullName "win-out/Tournyx-Esports-Windows-Setup.exe"
+
+          $nsisFiles = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue
+          foreach ($f in $nsisFiles) {
+            Copy-Item $f.FullName "win-out/Tournyx-Esports-Windows-Setup.exe"
           }
-          Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -ErrorAction SilentlyContinue | ForEach-Object {
-            Copy-Item $_.FullName "win-out/Tournyx-Esports-Windows.msi"
+
+          $msiFiles = Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -ErrorAction SilentlyContinue
+          foreach ($f in $msiFiles) {
+            Copy-Item $f.FullName "win-out/Tournyx-Esports-Windows.msi"
           }
-          Get-ChildItem -Path "win-out" -File | ForEach-Object {
-            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
-            "$h  $($_.Name)" | Out-File -FilePath "win-out/Tournyx-Windows-SHA256.txt" -Append -Encoding utf8
+
+          $built = Get-ChildItem -Path "win-out" -File
+          if ($built.Count -eq 0) {
+            throw "Windows Tauri build produced no .exe or .msi installers!"
+          }
+
+          $shaPath = "win-out/Tournyx-Windows-SHA256.txt"
+          Remove-Item -Force -ErrorAction SilentlyContinue $shaPath
+          foreach ($item in $built) {
+            $h = (Get-FileHash $item.FullName -Algorithm SHA256).Hash
+            "$h  $($item.Name)" | Out-File -FilePath $shaPath -Append -Encoding utf8
           }
 
       - name: Upload Windows Installers
@@ -224,7 +244,7 @@ jobs:
           retention-days: 30
 
   # ==========================================================
-  # 3. macOS (Apple Liquid Glass Vibrancy + Persistent Sidebar)
+  # 3. macOS (Apple Liquid Glass Vibrancy + Deep Link)
   # ==========================================================
   build-macos:
     name: macOS Installer (.dmg)
@@ -261,12 +281,11 @@ jobs:
           test -f assets/icon-only.png
           npx tauri icon assets/icon-only.png
           npx tauri build
-          mkdir -p mac-out
+          rm -rf mac-out && mkdir -p mac-out
           DMG_FILE=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1)
-          if [ -n "$DMG_FILE" ]; then
-            cp "$DMG_FILE" mac-out/Tournyx-Esports-macOS.dmg
-            (cd mac-out && shasum -a 256 Tournyx-Esports-macOS.dmg > Tournyx-macOS-SHA256.txt)
-          fi
+          test -n "$DMG_FILE"
+          cp "$DMG_FILE" mac-out/Tournyx-Esports-macOS.dmg
+          (cd mac-out && shasum -a 256 Tournyx-Esports-macOS.dmg > Tournyx-macOS-SHA256.txt)
 
       - name: Upload macOS DMG
         uses: actions/upload-artifact@v4
@@ -303,13 +322,14 @@ jobs:
           test -f www/vendor/tournyx.min.css
           test -f www/vendor/tournyx-theme.css
           test -f www/vendor/native-app-shell.css
+          test -f www/styles/native-app-shell.css
 
-      - name: Initialize, Patch & Inject Official Tournyx iOS Icons
+      - name: Initialize, Inject Icons & Patch iOS Project
         run: |
           rm -rf ios
           npx cap add ios
-          node scripts/patch-native.mjs ios
           node scripts/build-icons.mjs ios
+          node scripts/patch-native.mjs ios
           test -f ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           test -f ios/App/App/PrivacyInfo.xcprivacy
           npx cap sync ios
@@ -340,7 +360,7 @@ jobs:
               build
           fi
 
-          mkdir -p ios-out/Payload
+          rm -rf ios-out && mkdir -p ios-out/Payload
           cp -R ios/build/Build/Products/Release-iphoneos/App.app ios-out/Payload/
           cd ios-out
           zip -r Tournyx-Esports-iOS.ipa Payload
@@ -373,10 +393,11 @@ jobs:
           path: all-release-files
           merge-multiple: true
 
-      - name: Resolve Release Tag & Publish
+      - name: Verify Artifacts & Resolve Release Tag
         id: relmeta
         run: |
-          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "11.3.0")')
+          test "$(ls -A all-release-files 2>/dev/null | wc -l)" -gt 0
+          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "11.3.2")')
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
