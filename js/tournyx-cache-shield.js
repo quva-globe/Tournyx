@@ -6,16 +6,25 @@
 
   const SUPABASE_HOST = "zuatrwfrejnwfnldqqgy.supabase.co";
   const IDB_NAME = "TournyxHighCacheDB";
-  const IDB_STORE = "kv_cache_v106";
-  const STATIC_CACHE = "tournyx-static-v106";
-  const MEDIA_CACHE = "tournyx-media-v106";
-  const SNAPSHOT_PREFIX = "tx_snap_v106:";
-  const SWR_FRESH_MS = 5 * 60 * 1000;          // 5 min hot memory/disk hit
-  const OFFLINE_MAX_MS = 14 * 24 * 60 * 60 * 1000; // 14-day offline vault survival
-  const PAYMENT_PAGES = new Set(["tickets.html", "withdraw.html"]);
+  const IDB_STORE = "kv_cache_v114";
+  const STATIC_CACHE = "tournyx-static-v114";
+  const MEDIA_CACHE = "tournyx-media-v114";
+  const SNAPSHOT_PREFIX = "tx_snap_v114:";
+  const SWR_FRESH_MS = 5 * 60 * 1000;
+  const OFFLINE_MAX_MS = 14 * 24 * 60 * 60 * 1000;
+  const PAYMENT_PAGES = new Set(["tickets.html", "withdraw.html", "redeem.html"]);
+
+  // Tracks in-place soft refresh without ever destroying the DOM (zero 1s blank screen!)
+  let softBypassUntilMs = 0;
+  let softRefreshSawFetch = false;
+  let activeLiveFetches = 0;
+  let miniPillShowTimer = null;
 
   function currentPageFile() {
-    return (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+    const rawPath = (window.location.pathname || "/").replace(/\/+$/, "");
+    const seg = (rawPath.split("/").pop() || "index.html").toLowerCase();
+    if (!seg || seg === "/") return "index.html";
+    return seg.includes(".") ? seg : `${seg}.html`;
   }
 
   function getIstDateKey() {
@@ -57,6 +66,100 @@
   }
 
   // =========================================================================
+  // 0. COMPACT MINI LOADING PILL (SHOWS SUBTLE SYNC STATE — ZERO BLANK SCREEN)
+  // =========================================================================
+  function ensureMiniLoaderPill() {
+    if (!document.body) return null;
+    let pill = document.getElementById("tx-mini-sync-pill");
+    if (pill) return pill;
+
+    if (!document.getElementById("tx-mini-sync-css")) {
+      const st = document.createElement("style");
+      st.id = "tx-mini-sync-css";
+      st.textContent = `
+        #tx-mini-sync-pill {
+          position: fixed;
+          top: calc(env(safe-area-inset-top, 0px) + 12px);
+          left: 50%;
+          transform: translate3d(-50%, -44px, 0);
+          z-index: 9500;
+          padding: 6px 12px;
+          border-radius: 9999px;
+          background: rgba(12, 15, 28, 0.94);
+          border: 1px solid rgba(56, 189, 248, 0.45);
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-family: "JetBrains Mono", ui-monospace, monospace;
+          font-size: 10px;
+          font-weight: 800;
+          color: #E2E8F0;
+          opacity: 0;
+          pointer-events: none;
+          transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+        }
+        #tx-mini-sync-pill.is-active {
+          opacity: 1;
+          transform: translate3d(-50%, 0, 0);
+        }
+        .tx-mini-sync-dot {
+          width: 12px;
+          height: 12px;
+          border-radius: 9999px;
+          border: 2px solid rgba(255, 255, 255, 0.18);
+          border-top-color: #38BDF8;
+          border-right-color: #8B5CF6;
+          animation: txMiniSyncSpin 0.68s linear infinite;
+          flex-shrink: 0;
+        }
+        @keyframes txMiniSyncSpin { to { transform: rotate(360deg); } }
+      `;
+      (document.head || document.documentElement).appendChild(st);
+    }
+
+    pill = document.createElement("div");
+    pill.id = "tx-mini-sync-pill";
+    pill.setAttribute("role", "status");
+    pill.setAttribute("aria-live", "polite");
+    pill.innerHTML = `<span class="tx-mini-sync-dot" aria-hidden="true"></span><span id="txMiniSyncText">Syncing...</span>`;
+    document.body.appendChild(pill);
+    return pill;
+  }
+
+  function showMiniSyncPill(label = "Syncing...") {
+    if (document.documentElement.classList.contains("tx-tab-frozen")) return;
+    const pill = ensureMiniLoaderPill();
+    if (!pill) return;
+    const txt = pill.querySelector("#txMiniSyncText");
+    if (txt) txt.textContent = label;
+    pill.classList.add("is-active");
+  }
+
+  function hideMiniSyncPill() {
+    clearTimeout(miniPillShowTimer);
+    document.getElementById("tx-mini-sync-pill")?.classList.remove("is-active");
+  }
+
+  function trackLiveNetworkStart(label = "Syncing...") {
+    activeLiveFetches++;
+    if (activeLiveFetches === 1) {
+      clearTimeout(miniPillShowTimer);
+      miniPillShowTimer = setTimeout(() => {
+        if (activeLiveFetches > 0) showMiniSyncPill(label);
+      }, 280);
+    }
+  }
+
+  function trackLiveNetworkEnd() {
+    activeLiveFetches = Math.max(0, activeLiveFetches - 1);
+    if (activeLiveFetches === 0) {
+      hideMiniSyncPill();
+      setSkeletonRefreshing(false);
+    }
+  }
+
+  // =========================================================================
   // 1. HIGH-CAPACITY INDEXEDDB ENGINE (ALL DEVICES: ANDROID, iOS, WIN, MAC)
   // =========================================================================
   let idbPromise = null;
@@ -66,7 +169,7 @@
     if (!("indexedDB" in window)) return Promise.resolve(null);
     idbPromise = new Promise((resolve) => {
       try {
-        const req = indexedDB.open(IDB_NAME, 1);
+        const req = indexedDB.open(IDB_NAME, 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -132,8 +235,8 @@
   // =========================================================================
   async function warmLocalDeviceAssetCache() {
     if (!("caches" in window)) return;
-    if (sessionStorage.getItem("tx_assets_warmed_v106") === "1") return;
-    sessionStorage.setItem("tx_assets_warmed_v106", "1");
+    if (sessionStorage.getItem("tx_assets_warmed_v114") === "1") return;
+    sessionStorage.setItem("tx_assets_warmed_v114", "1");
 
     try {
       const res = await fetch("tx-asset-manifest.json", { cache: "no-store" });
@@ -143,7 +246,6 @@
       if (!files.length) return;
 
       const cache = await caches.open(STATIC_CACHE);
-      // Batch warm in small chunks so main thread stays 60-120 FPS
       for (let i = 0; i < files.length; i += 8) {
         const slice = files.slice(i, i + 8);
         await Promise.allSettled(slice.map((url) => cache.add(url)));
@@ -153,7 +255,6 @@
 
   // =========================================================================
   // 3. ZERO-FLASH SNAPSHOT HYDRATION (DAILY STREAK, SPIN, WALLET & MATCHES)
-  //    Eliminates the 1-Second "Claim Today" Flash on Reload / App Reopen!
   // =========================================================================
   function getSnapshotKey(email) {
     return `${SNAPSHOT_PREFIX}${email || getCurrentUserEmail()}`;
@@ -167,7 +268,6 @@
       const snap = JSON.parse(raw);
       if (!snap || typeof snap !== "object") return null;
       const todayIst = getIstDateKey();
-      // Auto-reset daily flags cleanly at 12:00 AM IST
       if (snap.ist_date && snap.ist_date !== todayIst) {
         snap.claimed_streak_today = false;
         snap.spun_today = false;
@@ -207,7 +307,6 @@
 
     const snap = readCachedSnapshot(email);
     if (!snap) {
-      // No cached snapshot yet -> mask Claim button with skeleton shimmer until server responds (zero false "Claim Today" flash!)
       if (btn) {
         btn.disabled = true;
         btn.classList.add("tx-skel-btn");
@@ -242,7 +341,8 @@
   }
 
   // =========================================================================
-  // 4. ELEMENT-LEVEL SKELETON REFRESH ENGINE (ZERO TOP PROGRESS LINE!)
+  // 4. ZERO-BLANK IN-PLACE SOFT REFRESH ENGINE
+  //    Updates data smoothly in place without wiping the screen to blank black!
   // =========================================================================
   let skelTimer = null;
 
@@ -251,20 +351,47 @@
     clearTimeout(skelTimer);
     if (active) {
       document.body.classList.add("tx-refresh-skeleton");
-      skelTimer = setTimeout(() => document.body.classList.remove("tx-refresh-skeleton"), 3200);
+      skelTimer = setTimeout(() => document.body.classList.remove("tx-refresh-skeleton"), 2800);
     } else {
       document.body.classList.remove("tx-refresh-skeleton");
     }
   }
 
-  // On Payment Pages (tickets.html & withdraw.html), ALWAYS bypass stale cache for real-time balance safety
+  function triggerSoftRefreshInPlace() {
+    if (!navigator.onLine) {
+      window.parent?.postMessage?.({
+        type: "TX_TOAST",
+        message: "You are offline — showing saved vault data.",
+        opts: { warn: true, key: "soft_off" }
+      }, window.location.origin);
+      return;
+    }
+
+    softBypassUntilMs = Date.now() + 8000;
+    softRefreshSawFetch = false;
+    showMiniSyncPill("Refreshing...");
+
+    // 1. Trigger in-page live refetch listeners (index.html listens to 'online' -> loadSuperAppHome!)
+    try { window.dispatchEvent(new CustomEvent("tournyx:soft-refresh")); } catch (e) {}
+    try { window.dispatchEvent(new Event("online")); } catch (e) {}
+
+    // 2. If this page has no live online/soft-refresh listener, fall back cleanly with skeleton shimmer
+    setTimeout(() => {
+      if (!softRefreshSawFetch) {
+        setSkeletonRefreshing(true);
+        sessionStorage.setItem("tx_force_fresh", "1");
+        setTimeout(() => window.location.reload(), 120);
+      }
+    }, 520);
+  }
+
   const isPaymentPage = PAYMENT_PAGES.has(currentPageFile());
   if (isPaymentPage) {
     try { sessionStorage.setItem("tx_force_fresh", "1"); } catch (e) {}
   }
 
   // =========================================================================
-  // 5. HIGH-CACHE SUPABASE & SNAPSHOT INTERCEPTOR (INDEXEDDB + LOCALSTORAGE)
+  // 5. HIGH-CACHE SUPABASE & SNAPSHOT INTERCEPTOR (INDEXEDDB + MINI LOADER)
   // =========================================================================
   if (typeof window.fetch === "function") {
     const prevFetch = window.fetch.bind(window);
@@ -273,14 +400,19 @@
       const urlStr = typeof input === "string" ? input : (input?.url || "");
       const method = String(init?.method || (typeof input !== "string" ? input?.method : "GET") || "GET").toUpperCase();
 
-      // Only cache safe Supabase REST read queries & get_* RPCs (NEVER auth tokens or write mutations)
       if (!urlStr.includes(SUPABASE_HOST) || !urlStr.includes("/rest/v1/")) {
         return prevFetch(input, init);
       }
 
+      if (Date.now() < softBypassUntilMs) {
+        softRefreshSawFetch = true;
+      }
+
       // Payment pages must ALWAYS read live server balances & transactions
       if (PAYMENT_PAGES.has(currentPageFile())) {
-        return prevFetch(input, init);
+        trackLiveNetworkStart("Verifying vault...");
+        try { return await prevFetch(input, init); }
+        finally { trackLiveNetworkEnd(); }
       }
 
       const isSnapshotRpc = method === "POST" && urlStr.includes("/rpc/get_home_player_snapshot");
@@ -289,7 +421,6 @@
       const isReadGet = method === "GET";
       const isReadRpc = method === "POST" && /\/rest\/v1\/rpc\/get_[a-z0-9_]+/i.test(urlStr);
 
-      // Update cached daily streak / spin state immediately on successful mutations
       if (isStreakClaim || isSpinClaim) {
         const resp = await prevFetch(input, init);
         if (resp && resp.ok) {
@@ -310,35 +441,39 @@
       const email = getCurrentUserEmail();
       const bodySig = isReadRpc && typeof init?.body === "string" ? init.body : "";
       const cacheKey = `txidb:${email}:${hashKey(`${method}|${urlStr}|${bodySig}`)}`;
-      const forceFresh = sessionStorage.getItem("tx_force_fresh") === "1";
+      const forceFresh = sessionStorage.getItem("tx_force_fresh") === "1" || Date.now() < softBypassUntilMs;
 
-      const fetchLiveAndStore = async () => {
-        const resp = await prevFetch(input, init);
-        if (resp && resp.ok) {
-          const ct = resp.headers.get("content-type") || "application/json; charset=utf-8";
-          resp.clone().text().then((txt) => {
-            if (txt && txt.length < 320000) {
-              idbPut({ k: cacheKey, body: txt, ct, ts: Date.now(), email }).catch(() => {});
-            }
-            if (isSnapshotRpc) {
-              try {
-                const parsed = JSON.parse(txt);
-                if (parsed?.ok) {
-                  saveCachedSnapshot(parsed);
-                  setSkeletonRefreshing(false);
-                }
-              } catch (e) {}
-            }
-          }).catch(() => {});
+      const fetchLiveAndStore = async (showSpinner = false) => {
+        if (showSpinner) trackLiveNetworkStart(Date.now() < softBypassUntilMs ? "Refreshing..." : "Loading...");
+        try {
+          const resp = await prevFetch(input, init);
+          if (resp && resp.ok) {
+            const ct = resp.headers.get("content-type") || "application/json; charset=utf-8";
+            resp.clone().text().then((txt) => {
+              if (txt && txt.length < 360000) {
+                idbPut({ k: cacheKey, body: txt, ct, ts: Date.now(), email }).catch(() => {});
+              }
+              if (isSnapshotRpc) {
+                try {
+                  const parsed = JSON.parse(txt);
+                  if (parsed?.ok) {
+                    saveCachedSnapshot(parsed);
+                    setSkeletonRefreshing(false);
+                  }
+                } catch (e) {}
+              }
+            }).catch(() => {});
+          }
+          return resp;
+        } finally {
+          if (showSpinner) trackLiveNetworkEnd();
         }
-        return resp;
       };
 
-      // Instant 0ms Snapshot Response When Already Cached Today (Zero Claim-Button Flash!)
       if (isSnapshotRpc && !forceFresh) {
         const localSnap = readCachedSnapshot(email);
         if (localSnap && localSnap.ok) {
-          if (navigator.onLine) fetchLiveAndStore().catch(() => {});
+          if (navigator.onLine) fetchLiveAndStore(false).catch(() => {});
           return new Response(JSON.stringify(localSnap), {
             status: 200,
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Tournyx-Cache": "SNAP-0MS" }
@@ -346,14 +481,13 @@
         }
       }
 
-      // Check High-Capacity IndexedDB Cache
       if (!forceFresh) {
         const hit = await idbGet(cacheKey);
         if (hit && typeof hit.body === "string") {
           const age = Date.now() - Number(hit.ts || 0);
           const valid = !navigator.onLine ? age < OFFLINE_MAX_MS : age < SWR_FRESH_MS;
           if (valid) {
-            if (navigator.onLine) fetchLiveAndStore().catch(() => {});
+            if (navigator.onLine) fetchLiveAndStore(false).catch(() => {});
             return new Response(hit.body, {
               status: 200,
               headers: { "Content-Type": hit.ct || "application/json; charset=utf-8", "X-Tournyx-Cache": "IDB-HIT" }
@@ -363,7 +497,7 @@
       }
 
       try {
-        return await fetchLiveAndStore();
+        return await fetchLiveAndStore(true);
       } catch (err) {
         const stale = await idbGet(cacheKey);
         if (stale && typeof stale.body === "string") {
@@ -378,20 +512,17 @@
   }
 
   // =========================================================================
-  // 6. PULL-TO-REFRESH & TAB-ACTIVATION SKELETON HOOKS + PAYMENT OFFLINE GUARD
+  // 6. SOFT-REFRESH MESSAGE HOOKS, LOGOUT PURGE & OFFLINE PAYMENT GUARD
   // =========================================================================
   window.addEventListener("message", (e) => {
     if (e?.data?.type === "TX_TAB_ACTIVATED") {
-      // Tab switched back from keep-alive pool -> zero reload, just ensure Streak/Wallet UI matches latest storage
       applyZeroFlashHomeHydration();
-    } else if (e?.data?.type === "TX_TRIGGER_SKELETON_REFRESH") {
-      setSkeletonRefreshing(true);
-      sessionStorage.setItem("tx_force_fresh", "1");
-      setTimeout(() => window.location.reload(), 140);
+      hideMiniSyncPill();
+    } else if (e?.data?.type === "TX_SOFT_REFRESH" || e?.data?.type === "TX_TRIGGER_SKELETON_REFRESH") {
+      triggerSoftRefreshInPlace();
     }
   });
 
-  // Invalidate cross-user cache safely on logout
   const origRemove = Storage.prototype.removeItem;
   Storage.prototype.removeItem = function(key) {
     origRemove.call(this, key);
@@ -400,7 +531,6 @@
     }
   };
 
-  // Block offline payment clicks on tickets.html & withdraw.html before gateway hangs
   if (isPaymentPage) {
     document.addEventListener("click", (e) => {
       const btn = e.target?.closest?.("button");
@@ -418,25 +548,22 @@
     }, true);
   }
 
-  // Public High-Cache Control API
   window.TournyxCache = {
     setSkeletonRefreshing,
+    showMiniSyncPill,
+    hideMiniSyncPill,
     clearAll: async () => {
       await idbClearAll();
       if ("caches" in window) {
         await Promise.allSettled([caches.delete(STATIC_CACHE), caches.delete(MEDIA_CACHE)]);
       }
     },
-    refreshWithSkeleton: () => {
-      setSkeletonRefreshing(true);
-      sessionStorage.setItem("tx_force_fresh", "1");
-      setTimeout(() => window.location.reload(), 140);
-    },
+    refreshWithSkeleton: triggerSoftRefreshInPlace,
+    softRefresh: triggerSoftRefreshInPlace,
     getSnapshot: () => readCachedSnapshot(getCurrentUserEmail())
   };
 
-  window.addEventListener("DOMContentLoaded", async () => {
-    // Hydrate snapshot from native phone Preferences if localStorage was swept by OS
+  async function bootCacheShield() {
     const email = getCurrentUserEmail();
     if (email !== "guest" && !localStorage.getItem(getSnapshotKey(email))) {
       try {
@@ -445,16 +572,20 @@
       } catch (e) {}
     }
 
-    // Immediate 0ms Zero-Flash Daily Streak + Wallet Hydration
     applyZeroFlashHomeHydration();
 
-    // If explicitly refreshing (Pull-to-Refresh), show element skeleton shimmer until fresh data renders
     if (sessionStorage.getItem("tx_force_fresh") === "1" && !isPaymentPage) {
+      sessionStorage.removeItem("tx_force_fresh");
       setSkeletonRefreshing(true);
       setTimeout(() => setSkeletonRefreshing(false), 1200);
     }
 
-    // Warm all bundled static assets into device Cache Storage asynchronously
     setTimeout(warmLocalDeviceAssetCache, 1800);
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootCacheShield, { once: true });
+  } else {
+    bootCacheShield();
+  }
 })();
