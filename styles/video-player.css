@@ -1,7 +1,6 @@
 /* =========================================================================
    TOURNYX ESPORTS — HOME AUTOPLAY FEED, YOUTUBE FULLSCREEN PLAYER & AD ENGINE
-   3-Color Palette: Obsidian (#050508) + Royal Violet (#8B5CF6) + Chrome/Cyan (#38BDF8)
-   Responsive Contract: 320px Mobile -> Tablet -> 1024px+ 2-Column Theater -> 4K
+   v11.3.3: Eliminates 64px Android Top Gap + Double Safe-Area Inset + Instant Loader
    ========================================================================= */
 
 /* 1. HERO STAGE MOTION CONTROLS */
@@ -166,93 +165,106 @@
 
 /* =========================================================================
    3. FULLSCREEN YOUTUBE-STYLE WATCH VIEW (#tx-yt-player-overlay)
+   ZERO TOP GAP FIX: topbar handles safe-area once; stage sits flush at top:0
    ========================================================================= */
 #tx-yt-player-overlay {
   position: fixed;
   inset: 0;
-  z-index: 99920;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 99940;
   background: #050508;
   color: #F8FAFC;
   display: none;
   flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+  padding: 0;
 }
 
 #tx-yt-player-overlay.is-active {
   display: flex;
-  animation: txYtOpen 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: txYtOpen 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes txYtOpen {
-  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
   to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .tx-yt-topbar {
-  position: sticky;
+  flex-shrink: 0;
+  position: relative;
   top: 0;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  background: rgba(8, 10, 18, 0.94);
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
+  background: rgba(8, 10, 18, 0.98);
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .tx-yt-icon-btn {
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
   color: #F8FAFC;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-.tx-yt-icon-btn:active { transform: scale(0.94); }
+.tx-yt-icon-btn:active { transform: scale(0.92); }
 
 .tx-yt-layout {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  max-width: 1520px;
+  max-width: 1460px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
   .tx-yt-layout {
-    grid-template-columns: minmax(0, 1fr) 370px;
-    padding: 18px 24px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 368px;
+    padding: 16px 24px 36px;
+    gap: 20px;
     align-items: start;
   }
 }
 
-/* Sticky 16:9 Stage on Mobile (YouTube Behavior) */
 .tx-yt-stage-col {
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
+/* Flush 16:9 Video Stage — Strictly top: 0 (Kills the 64px Android Gap!) */
 .tx-yt-video-stage {
   position: sticky;
-  top: 64px;
+  top: 0 !important;
+  margin-top: 0 !important;
   z-index: 20;
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: 54dvh;
   background: #000000;
   overflow: hidden;
+  flex-shrink: 0;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -260,8 +272,9 @@
 @media (min-width: 1024px) {
   .tx-yt-video-stage {
     position: relative;
-    top: 0;
-    border-radius: 20px;
+    top: 0 !important;
+    max-height: 68dvh;
+    border-radius: 18px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78);
   }
@@ -278,13 +291,63 @@
   border: none;
 }
 
+/* Instant Buffering Spinner Overlay (No Staring at Blank Black Frame) */
+.tx-yt-stage-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(5, 5, 8, 0.56);
+  pointer-events: none;
+}
+
+.tx-yt-stage-loader.is-active {
+  display: flex;
+}
+
+.tx-yt-spinner-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: #38BDF8;
+  border-right-color: #8B5CF6;
+  animation: txYtSpin 0.7s linear infinite;
+}
+
+@keyframes txYtSpin {
+  to { transform: rotate(360deg); }
+}
+
+.tx-yt-stage-msg {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(5, 5, 8, 0.88);
+  padding: 16px;
+  text-align: center;
+}
+
+.tx-yt-stage-msg.is-active {
+  display: flex;
+}
+
 /* Double-Tap ±10s Seek Ripple Zones */
 .tx-yt-seek-zones {
   position: absolute;
   inset: 0;
   z-index: 6;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1.2fr 1fr;
 }
 
 .tx-yt-seek-feedback {
@@ -292,21 +355,21 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: 12;
-  padding: 10px 16px;
+  padding: 9px 15px;
   border-radius: 9999px;
-  background: rgba(5, 5, 8, 0.78);
+  background: rgba(5, 5, 8, 0.80);
   border: 1px solid rgba(56, 189, 248, 0.45);
   color: #FFFFFF;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
 
-.tx-yt-seek-feedback.is-left { left: 16%; }
-.tx-yt-seek-feedback.is-right { right: 16%; }
+.tx-yt-seek-feedback.is-left { left: 14%; }
+.tx-yt-seek-feedback.is-right { right: 14%; }
 .tx-yt-seek-feedback.is-showing { opacity: 1; }
 
 /* Custom Controls Bar */
@@ -316,11 +379,11 @@
   right: 0;
   bottom: 0;
   z-index: 15;
-  padding: 28px 12px 10px;
-  background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.90) 100%);
+  padding: 24px 12px 10px;
+  background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.92) 100%);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   transition: opacity 0.22s ease;
 }
 
@@ -332,7 +395,7 @@
 .tx-yt-progress-wrap {
   position: relative;
   width: 100%;
-  height: 22px;
+  height: 20px;
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -379,12 +442,12 @@
 }
 
 .tx-yt-ctrl-btn {
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 36px;
+  min-height: 36px;
   padding: 0 9px;
   border-radius: 10px;
   border: none;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.10);
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 700;
@@ -403,7 +466,7 @@
 }
 
 /* =========================================================================
-   4. PRE-ROLL SPONSOR AD HUD (SKIPPABLE & NON-SKIPPABLE COUNTDOWN)
+   4. PRE-ROLL SPONSOR AD HUD
    ========================================================================= */
 .tx-ad-hud {
   position: absolute;
@@ -413,31 +476,31 @@
   display: none;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px;
+  padding: 10px 12px 52px;
 }
 
 .tx-ad-hud.is-active {
   display: flex;
 }
 
-.tx-ad-top-row {
+.tx-ad-top-row,
+.tx-ad-bottom-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .tx-ad-timer-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 11px;
-  border-radius: 10px;
-  background: rgba(5, 5, 8, 0.84);
-  border: 1px solid rgba(245, 158, 11, 0.58);
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(5, 5, 8, 0.86);
+  border: 1px solid rgba(245, 158, 11, 0.55);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: #F8FAFC;
 }
@@ -448,35 +511,27 @@
   background: #F59E0B;
   color: #050508;
   font-weight: 900;
-  font-size: 10px;
-}
-
-.tx-ad-bottom-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 42px;
+  font-size: 9.5px;
 }
 
 .tx-ad-sponsor-card {
   pointer-events: auto;
   max-width: 62%;
-  padding: 9px 12px;
-  border-radius: 14px;
-  background: rgba(10, 12, 22, 0.88);
+  padding: 7px 11px;
+  border-radius: 13px;
+  background: rgba(10, 12, 22, 0.90);
   border: 1px solid rgba(255, 255, 255, 0.18);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .tx-ad-cta-btn {
-  padding: 7px 12px;
+  padding: 6px 11px;
   border-radius: 9999px;
   background: linear-gradient(135deg, #8B5CF6, #38BDF8);
   color: #FFFFFF;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
@@ -484,17 +539,17 @@
 
 .tx-ad-skip-btn {
   pointer-events: auto;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(5, 5, 8, 0.88);
   color: #FFFFFF;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
 }
 
@@ -513,14 +568,14 @@
    5. VIDEO METADATA, TAGS, ACTIONS, DESCRIPTION & UP-NEXT RAIL
    ========================================================================= */
 .tx-yt-meta-wrap {
-  padding: 16px 14px 8px;
+  padding: 14px 14px 8px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 @media (min-width: 1024px) {
-  .tx-yt-meta-wrap { padding: 16px 2px 8px; }
+  .tx-yt-meta-wrap { padding: 14px 2px 8px; }
 }
 
 .tx-yt-tags {
@@ -542,14 +597,14 @@
 
 .tx-yt-title {
   margin: 0;
-  font-size: clamp(17px, 4.4vw, 22px);
+  font-size: clamp(16px, 4.2vw, 21px);
   font-weight: 800;
   line-height: 1.25;
   color: #FFFFFF;
 }
 
 .tx-yt-stats-row {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #94A3B8;
   display: flex;
   align-items: center;
@@ -562,9 +617,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 11px 13px;
   border-radius: 16px;
-  background: rgba(14, 16, 30, 0.90);
+  background: rgba(14, 16, 30, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -580,20 +635,20 @@
 .tx-yt-action-pills::-webkit-scrollbar { display: none; }
 
 .tx-yt-pill-btn {
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 14px;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   color: #E2E8F0;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  flex-shrink: 0;
 }
 
 .tx-yt-pill-btn:active { transform: scale(0.95); }
@@ -605,12 +660,12 @@
 }
 
 .tx-yt-desc-box {
-  padding: 14px;
+  padding: 13px;
   border-radius: 16px;
-  background: rgba(14, 16, 30, 0.85);
+  background: rgba(14, 16, 30, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.10);
   font-size: 12.5px;
-  line-height: 1.55;
+  line-height: 1.5;
   color: #CBD5E1;
   cursor: pointer;
 }
@@ -622,12 +677,11 @@
   overflow: hidden;
 }
 
-/* Up-Next / Similar Videos Recommendation Rail */
 .tx-yt-upnext-col {
-  padding: 6px 14px 20px;
+  padding: 4px 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 @media (min-width: 1024px) {
@@ -636,11 +690,11 @@
 
 .tx-upnext-card {
   display: grid;
-  grid-template-columns: 146px minmax(0, 1fr);
+  grid-template-columns: 136px minmax(0, 1fr);
   gap: 10px;
   padding: 8px;
-  border-radius: 16px;
-  background: rgba(14, 16, 30, 0.86);
+  border-radius: 15px;
+  background: rgba(14, 16, 30, 0.90);
   border: 1px solid rgba(255, 255, 255, 0.10);
   text-align: left;
   color: #F8FAFC;
@@ -648,19 +702,14 @@
   transition: border-color 0.16s ease, transform 0.14s ease;
 }
 
-.tx-upnext-card:hover {
-  border-color: rgba(139, 92, 246, 0.52);
-}
-
-.tx-upnext-card:active {
-  transform: scale(0.98);
-}
+.tx-upnext-card:hover { border-color: rgba(139, 92, 246, 0.52); }
+.tx-upnext-card:active { transform: scale(0.98); }
 
 .tx-upnext-thumb {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 11px;
+  border-radius: 10px;
   overflow: hidden;
   background: #080914;
 }
@@ -687,7 +736,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   #tx-yt-player-overlay.is-active,
-  .tx-live-badge::before {
+  .tx-live-badge::before,
+  .tx-yt-spinner-ring {
     animation: none !important;
   }
 }
