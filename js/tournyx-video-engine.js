@@ -3,15 +3,18 @@
 
   const ADS_CONFIG_URL = "ads-config.json";
   const HERO_CONFIG_URL = "event-banners.json";
-  const AD_STALL_FAILSAFE_MS = 4200;
+  const VIDEO_QUALITY_KEY = "tournyx_video_quality";
+  const AD_STALL_FAILSAFE_MS = 2200;
 
   let adsConfig = null;
+  let adsConfigFetchStarted = false;
   let lastAdPlayedAt = 0;
   let adRoundRobinIdx = 0;
 
   let activeSessionToken = 0;
   let activeHls = null;
   let activeAdTimer = null;
+  let iframeLoaderTimer = null;
   let controlsFadeTimer = null;
   let feedObserver = null;
   let heroAutoTimer = null;
@@ -24,13 +27,19 @@
   let adCanSkip = false;
   let isFollowing = false;
 
-  // Per-video engagement state (properly reset on every video switch)
   let itemLiked = false;
   let itemDisliked = false;
   let itemSaved = false;
 
   const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
   let speedIdx = 1;
+
+  let preferredQuality = (() => {
+    try {
+      const q = String(localStorage.getItem(VIDEO_QUALITY_KEY) || "auto").toLowerCase();
+      return ["auto", "1080p", "720p", "480p"].includes(q) ? q : "auto";
+    } catch (e) { return "auto"; }
+  })();
 
   function escapeHtml(str) {
     return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
@@ -62,7 +71,8 @@
   }
 
   function isLowDataOrLite() {
-    return localStorage.getItem("tournyx_low_data") === "1" ||
+    return preferredQuality === "480p" ||
+      localStorage.getItem("tournyx_low_data") === "1" ||
       document.documentElement.getAttribute("data-perf-tier") === "lite" ||
       Boolean(navigator.connection?.saveData) ||
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -70,8 +80,12 @@
 
   function notifyShellOverlay(hidden) {
     try {
+      if (window.TournyxNative?.setOverlayHidden) {
+        window.TournyxNative.setOverlayHidden(Boolean(hidden));
+        return;
+      }
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden) }, window.location.origin);
+        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden), force: true }, window.location.origin);
       }
     } catch (e) {}
   }
@@ -80,21 +94,55 @@
     try { window.TournyxNative?.haptic?.(style); } catch (e) {}
   }
 
-  async function loadAdsConfig() {
-    if (adsConfig) return adsConfig;
+  // Passive background pre-fetch (NEVER blocks video start when user taps a video!)
+  function prefetchAdsConfigPassive() {
+    if (adsConfigFetchStarted || adsConfig) return;
+    adsConfigFetchStarted = true;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = setTimeout(() => ctrl?.abort?.(), 1500);
+    fetch(ADS_CONFIG_URL, { cache: "no-cache", signal: ctrl?.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        adsConfig = json && typeof json === "object" ? json : { enabled: false, cooldown_sec: 90, ads: [] };
+      })
+      .catch(() => {
+        adsConfig = { enabled: false, cooldown_sec: 90, ads: [] };
+      })
+      .finally(() => clearTimeout(tid));
+  }
+
+  function applyPreferredQualityToActiveHls() {
+    if (!activeHls || !Array.isArray(activeHls.levels) || !activeHls.levels.length) return;
     try {
-      const res = await fetch(ADS_CONFIG_URL, { cache: "no-cache" });
-      if (res.ok) {
-        adsConfig = await res.json();
-        return adsConfig;
+      if (preferredQuality === "auto") {
+        activeHls.currentLevel = -1;
+        return;
       }
+      const targetHeight = preferredQuality === "1080p" ? 1080 : (preferredQuality === "720p" ? 720 : 480);
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      activeHls.levels.forEach((lvl, idx) => {
+        const diff = Math.abs((Number(lvl.height) || 720) - targetHeight);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = idx;
+        }
+      });
+      activeHls.currentLevel = bestIdx;
     } catch (e) {}
-    adsConfig = { enabled: false, cooldown_sec: 90, ads: [] };
-    return adsConfig;
+  }
+
+  function setPreferredQuality(q) {
+    const next = String(q || "auto").toLowerCase();
+    preferredQuality = ["auto", "1080p", "720p", "480p"].includes(next) ? next : "auto";
+    try { localStorage.setItem(VIDEO_QUALITY_KEY, preferredQuality); } catch (e) {}
+    applyPreferredQualityToActiveHls();
+    const videoEl = document.getElementById("txYtVideoEl");
+    if (videoEl) videoEl.preload = isLowDataOrLite() ? "metadata" : "auto";
   }
 
   // =========================================================================
-  // 0. SELF-CONTAINED SCOPED THEATER PLAYER CSS (ZERO UNSTYLED CONTROL DUMPS)
+  // 0. SELF-CONTAINED ZERO-GAP THEATER PLAYER CSS (FLUSH TOP ON ANDROID/iOS/PC)
   // =========================================================================
   function injectScopedPlayerStyles() {
     if (document.getElementById("tx-video-engine-self-css")) return;
@@ -106,6 +154,8 @@
         inset: 0 !important;
         width: 100vw !important;
         height: 100dvh !important;
+        padding: 0 !important;
+        margin: 0 !important;
         z-index: 99940 !important;
         background: #050508 !important;
         color: #F8FAFC !important;
@@ -120,18 +170,18 @@
         visibility: visible !important;
         pointer-events: auto !important;
       }
-
-      /* Sticky Top Bar Respecting Device Status Bar Safe Area */
       #tx-yt-player-overlay .tx-yt-topbar {
         flex-shrink: 0;
+        position: relative !important;
+        top: 0 !important;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
-        background: linear-gradient(180deg, rgba(14, 16, 30, 0.96) 0%, rgba(7, 9, 18, 0.96) 100%);
+        padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px !important;
+        background: linear-gradient(180deg, rgba(14, 16, 30, 0.98) 0%, rgba(7, 9, 18, 0.98) 100%);
         border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-        z-index: 10;
+        z-index: 12;
       }
       #tx-yt-player-overlay .tx-yt-icon-btn {
         width: 40px;
@@ -148,8 +198,6 @@
         flex-shrink: 0;
       }
       #tx-yt-player-overlay .tx-yt-icon-btn:active { transform: scale(0.92); }
-
-      /* Scrollable Responsive Body (Stacked Mobile / 2-Column Desktop) */
       #tx-yt-player-overlay .tx-yt-layout {
         flex: 1 1 auto;
         min-height: 0;
@@ -158,33 +206,37 @@
         -webkit-overflow-scrolling: touch;
         display: flex;
         flex-direction: column;
-        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+        padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 28px) !important;
+        margin: 0 auto;
+        width: 100%;
       }
       @media (min-width: 1024px) {
         #tx-yt-player-overlay .tx-yt-layout {
           flex-direction: row;
           gap: 20px;
-          padding: 16px 24px 32px;
+          padding: 16px 24px 32px !important;
           max-width: 1380px;
-          width: 100%;
-          margin: 0 auto;
         }
         #tx-yt-player-overlay .tx-yt-stage-col { flex: 1 1 auto; min-width: 0; }
         #tx-yt-player-overlay .tx-yt-upnext-col { width: 360px; flex-shrink: 0; padding: 0 !important; }
       }
-
-      /* Locked 16:9 Media Stage (Never Squishes or Collapses) */
+      /* Strictly flush top: 0 — permanently fixes 64px Android mobile gap */
       #tx-yt-player-overlay .tx-yt-video-stage {
-        position: relative;
+        position: sticky !important;
+        top: 0 !important;
+        margin-top: 0 !important;
         width: 100%;
         aspect-ratio: 16 / 9;
-        max-height: 56dvh;
+        max-height: 54dvh;
         background: #000000;
         overflow: hidden;
         flex-shrink: 0;
+        z-index: 20;
       }
       @media (min-width: 1024px) {
         #tx-yt-player-overlay .tx-yt-video-stage {
+          position: relative !important;
+          top: 0 !important;
           border-radius: 18px;
           border: 1px solid rgba(255, 255, 255, 0.12);
           max-height: 68dvh;
@@ -201,366 +253,49 @@
         object-fit: contain;
         z-index: 1;
       }
-
-      /* Loading / Error Overlay Inside Stage */
+      #tx-yt-player-overlay .tx-yt-stage-loader {
+        position: absolute;
+        inset: 0;
+        z-index: 9;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: rgba(5, 5, 8, 0.52);
+        pointer-events: none;
+      }
+      #tx-yt-player-overlay .tx-yt-stage-loader.is-active { display: flex; }
+      #tx-yt-player-overlay .tx-yt-spinner-ring {
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
+        border: 3px solid rgba(255, 255, 255, 0.16);
+        border-top-color: #38BDF8;
+        border-right-color: #8B5CF6;
+        animation: txYtSpinInline 0.7s linear infinite;
+      }
+      @keyframes txYtSpinInline { to { transform: rotate(360deg); } }
       #tx-yt-player-overlay .tx-yt-stage-msg {
         position: absolute;
         inset: 0;
-        z-index: 6;
+        z-index: 10;
         display: none;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 10px;
-        background: rgba(5, 5, 8, 0.84);
+        background: rgba(5, 5, 8, 0.88);
         padding: 16px;
         text-align: center;
       }
       #tx-yt-player-overlay .tx-yt-stage-msg.is-active { display: flex; }
-
-      /* Invisible Double-Tap Seek Zones */
-      #tx-yt-player-overlay .tx-yt-seek-zones {
-        position: absolute;
-        inset: 0;
-        z-index: 3;
-        display: grid;
-        grid-template-columns: 1fr 1.2fr 1fr;
-      }
-      #tx-yt-player-overlay .tx-yt-seek-feedback {
-        position: absolute;
-        top: 50%;
-        transform: translateY(-50%) scale(0.85);
-        z-index: 5;
-        padding: 8px 14px;
-        border-radius: 9999px;
-        background: rgba(5, 5, 8, 0.78);
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        color: #FFFFFF;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 12px;
-        font-weight: 800;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.18s ease, transform 0.18s ease;
-      }
-      #tx-yt-player-overlay .tx-yt-seek-feedback.is-left { left: 16px; }
-      #tx-yt-player-overlay .tx-yt-seek-feedback.is-right { right: 16px; }
-      #tx-yt-player-overlay .tx-yt-seek-feedback.is-showing {
-        opacity: 1;
-        transform: translateY(-50%) scale(1);
-      }
-
-      /* Scoped Pre-Roll Sponsor Ad HUD (Hidden Unless .is-active!) */
-      #tx-yt-player-overlay .tx-ad-hud {
-        position: absolute;
-        inset: 0;
-        z-index: 7;
-        display: none;
-        flex-direction: column;
-        justify-content: space-between;
-        padding: 10px 12px 52px;
-        background: linear-gradient(180deg, rgba(5,5,8,0.62) 0%, transparent 35%, transparent 65%, rgba(5,5,8,0.82) 100%);
-        pointer-events: none;
-      }
-      #tx-yt-player-overlay .tx-ad-hud.is-active { display: flex; }
-      #tx-yt-player-overlay .tx-ad-top-row,
-      #tx-yt-player-overlay .tx-ad-bottom-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        pointer-events: auto;
-      }
-      #tx-yt-player-overlay .tx-ad-timer-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 10px;
-        border-radius: 9999px;
-        background: rgba(5, 5, 8, 0.84);
-        border: 1px solid rgba(251, 191, 36, 0.45);
-        font-family: "JetBrains Mono", monospace;
-        font-size: 10px;
-        color: #F8FAFC;
-      }
-      #tx-yt-player-overlay .tx-ad-tag {
-        padding: 1px 5px;
-        border-radius: 4px;
-        background: #FBBF24;
-        color: #050508;
-        font-weight: 900;
-        font-size: 9px;
-      }
-      #tx-yt-player-overlay .tx-ad-sponsor-card {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-        max-width: 62%;
-        padding: 6px 10px;
-        border-radius: 12px;
-        background: rgba(10, 12, 24, 0.90);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-      }
-      #tx-yt-player-overlay .tx-ad-cta-btn {
-        padding: 5px 10px;
-        border-radius: 8px;
-        background: linear-gradient(135deg, #8B5CF6, #38BDF8);
-        color: #FFFFFF;
-        font-size: 10.5px;
-        font-weight: 800;
-        text-decoration: none;
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-      #tx-yt-player-overlay .tx-ad-skip-btn {
-        min-height: 34px;
-        padding: 0 12px;
-        border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(5, 5, 8, 0.86);
-        color: #CBD5E1;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 10.5px;
-        font-weight: 800;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        cursor: not-allowed;
-        flex-shrink: 0;
-      }
-      #tx-yt-player-overlay .tx-ad-skip-btn.is-ready {
-        background: #FFFFFF;
-        color: #050508;
-        border-color: #FFFFFF;
-        cursor: pointer;
-      }
-
-      /* Sleek Bottom Video Control Bar */
-      #tx-yt-player-overlay .tx-yt-controls {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 8;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 18px 12px 8px;
-        background: linear-gradient(180deg, transparent 0%, rgba(5, 5, 8, 0.92) 100%);
-        transition: opacity 0.22s ease;
-      }
-      #tx-yt-player-overlay .tx-yt-controls.is-faded {
-        opacity: 0;
-        pointer-events: none;
-      }
-      #tx-yt-player-overlay .tx-yt-progress-wrap {
-        width: 100%;
-        padding: 6px 0;
-        cursor: pointer;
-      }
-      #tx-yt-player-overlay .tx-yt-progress-track {
-        position: relative;
-        width: 100%;
-        height: 4px;
-        border-radius: 9999px;
-        background: rgba(255, 255, 255, 0.20);
-        overflow: hidden;
-      }
-      #tx-yt-player-overlay .tx-yt-progress-buf {
-        position: absolute;
-        left: 0; top: 0; bottom: 0; width: 0%;
-        background: rgba(255, 255, 255, 0.32);
-      }
-      #tx-yt-player-overlay .tx-yt-progress-fill {
-        position: absolute;
-        left: 0; top: 0; bottom: 0; width: 0%;
-        background: linear-gradient(90deg, #8B5CF6, #38BDF8);
-      }
-      #tx-yt-player-overlay .tx-yt-progress-fill.is-ad {
-        background: #FBBF24;
-      }
-      #tx-yt-player-overlay .tx-yt-ctrl-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      #tx-yt-player-overlay .tx-yt-ctrl-group {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      #tx-yt-player-overlay .tx-yt-ctrl-btn {
-        min-width: 34px;
-        height: 34px;
-        padding: 0 8px;
-        border-radius: 10px;
-        border: none;
-        background: rgba(255, 255, 255, 0.10);
-        color: #FFFFFF;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 12px;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-      }
-      #tx-yt-player-overlay .tx-yt-time-readout {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        color: #E2E8F0;
-        margin-left: 4px;
-      }
-
-      /* Metadata, Pills, Creator Bar & Up Next Cards */
-      #tx-yt-player-overlay .tx-yt-meta-wrap {
-        padding: 14px 14px 10px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      #tx-yt-player-overlay .tx-yt-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      #tx-yt-player-overlay .tx-yt-tag-chip {
-        padding: 3px 9px;
-        border-radius: 9999px;
-        background: rgba(56, 189, 248, 0.12);
-        border: 1px solid rgba(56, 189, 248, 0.28);
-        color: #38BDF8;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 10px;
-        font-weight: 700;
-      }
-      #tx-yt-player-overlay .tx-yt-title {
-        margin: 0;
-        font-size: 17px;
-        font-weight: 800;
-        line-height: 1.3;
-        color: #FFFFFF;
-      }
-      #tx-yt-player-overlay .tx-yt-stats-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        color: #94A3B8;
-      }
-      #tx-yt-player-overlay .tx-yt-action-pills {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        overflow-x: auto;
-        scrollbar-width: none;
-        padding: 2px 0;
-      }
-      #tx-yt-player-overlay .tx-yt-action-pills::-webkit-scrollbar { display: none; }
-      #tx-yt-player-overlay .tx-yt-pill-btn {
-        min-height: 38px;
-        padding: 0 14px;
-        border-radius: 9999px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.06);
-        color: #E2E8F0;
-        font-size: 12px;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        white-space: nowrap;
-        cursor: pointer;
-        flex-shrink: 0;
-      }
-      #tx-yt-player-overlay .tx-yt-pill-btn.is-active {
-        background: rgba(139, 92, 246, 0.24);
-        border-color: rgba(56, 189, 248, 0.55);
-        color: #FFFFFF;
-      }
-      #tx-yt-player-overlay .tx-yt-creator-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 12px;
-        border-radius: 16px;
-        background: rgba(16, 19, 34, 0.90);
-        border: 1px solid rgba(255, 255, 255, 0.10);
-      }
-      #tx-yt-player-overlay .tx-yt-desc-box {
-        padding: 12px;
-        border-radius: 16px;
-        background: rgba(13, 16, 30, 0.86);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        cursor: pointer;
-      }
-      #tx-yt-player-overlay .tx-yt-desc-text {
-        font-size: 12.5px;
-        line-height: 1.5;
-        color: #CBD5E1;
-        word-break: break-word;
-      }
-      #tx-yt-player-overlay .tx-yt-desc-text.is-clamped {
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      #tx-yt-player-overlay .tx-yt-upnext-col {
-        padding: 10px 14px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      #tx-yt-player-overlay .tx-upnext-card {
-        width: 100%;
-        padding: 8px;
-        border-radius: 14px;
-        border: 1px solid rgba(255, 255, 255, 0.10);
-        background: rgba(15, 18, 32, 0.88);
-        color: #FFFFFF;
-        display: flex;
-        gap: 10px;
-        text-align: left;
-        cursor: pointer;
-      }
-      #tx-yt-player-overlay .tx-upnext-thumb {
-        position: relative;
-        width: 126px;
-        height: 72px;
-        border-radius: 10px;
-        overflow: hidden;
-        background: #000000;
-        flex-shrink: 0;
-      }
-      #tx-yt-player-overlay .tx-upnext-thumb img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-      }
-      #tx-yt-player-overlay .tx-upnext-dur {
-        position: absolute;
-        right: 4px;
-        bottom: 4px;
-        padding: 2px 5px;
-        border-radius: 5px;
-        background: rgba(5, 5, 8, 0.86);
-        font-family: "JetBrains Mono", monospace;
-        font-size: 9px;
-        font-weight: 800;
-        color: #FFFFFF;
-      }
     `;
-    document.head.appendChild(st);
+    (document.head || document.documentElement).appendChild(st);
   }
 
   // =========================================================================
-  // 1. OPTIONAL FALLBACK HERO STAGE (NEVER OVERWRITES EXISTING HOME HERO OR FESTIVAL BANNER)
+  // 1. OPTIONAL FALLBACK HERO STAGE (NEVER OVERWRITES EXISTING HOME HERO)
   // =========================================================================
   async function mountGamingHeroStage() {
     const page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
@@ -597,11 +332,8 @@
     stage.id = "tx-gaming-hero-stage";
     stage.setAttribute("aria-label", "Featured Gaming Events Stage");
     const fest = document.getElementById("tx-festival-spotlight");
-    if (fest && fest.parentElement === mainEl) {
-      fest.insertAdjacentElement("afterend", stage);
-    } else {
-      mainEl.insertBefore(stage, mainEl.firstChild);
-    }
+    if (fest && fest.parentElement === mainEl) fest.insertAdjacentElement("afterend", stage);
+    else mainEl.insertBefore(stage, mainEl.firstChild);
 
     let slideIdx = 0;
     let heroMuted = true;
@@ -767,7 +499,7 @@
   }
 
   // =========================================================================
-  // 3. FULLSCREEN YOUTUBE-GRADE THEATER WATCH PLAYER + PRE-ROLL AD SEQUENCER
+  // 3. FULLSCREEN ZERO-GAP THEATER WATCH PLAYER + INSTANT START + CODEC GUARD
   // =========================================================================
   function ensurePlayerModalDom() {
     injectScopedPlayerStyles();
@@ -801,16 +533,22 @@
       <div class="tx-yt-layout">
         <div class="tx-yt-stage-col">
           <div id="txYtVideoStage" class="tx-yt-video-stage">
-            <video id="txYtVideoEl" class="tx-yt-video-el" playsinline webkit-playsinline preload="metadata"></video>
+            <video id="txYtVideoEl" class="tx-yt-video-el" playsinline webkit-playsinline preload="auto"></video>
             <iframe id="txYtIframeEl" class="tx-yt-iframe-el" style="display:none;"
               referrerpolicy="strict-origin-when-cross-origin"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowfullscreen title="YouTube Stream"></iframe>
 
-            <!-- Stream Error / Fallback Recovery State -->
+            <!-- Instant Buffering Loader (Prevents Staring at Black Frame) -->
+            <div id="txYtStageLoader" class="tx-yt-stage-loader">
+              <div class="tx-yt-spinner-ring"></div>
+              <div style="font-family:JetBrains Mono,monospace;font-size:10px;font-weight:700;color:#38BDF8;letter-spacing:0.08em;">LOADING HD STREAM...</div>
+            </div>
+
+            <!-- Stream Error / Codec Recovery State -->
             <div id="txYtStageMsg" class="tx-yt-stage-msg">
               <i class="fa-solid fa-triangle-exclamation" style="font-size:22px;color:#FBBF24;"></i>
-              <div id="txYtStageMsgText" style="font-size:12.5px;font-weight:700;color:#E2E8F0;max-width:260px;">Could not play this stream inside the app.</div>
+              <div id="txYtStageMsgText" style="font-size:12.5px;font-weight:700;color:#E2E8F0;max-width:280px;">Could not decode this stream inside the app.</div>
               <div style="display:flex;gap:8px;">
                 <button id="txYtRetryBtn" type="button" style="min-height:36px;padding:0 14px;border-radius:10px;border:none;background:#38BDF8;color:#050508;font-size:11.5px;font-weight:800;cursor:pointer;">Retry</button>
                 <button id="txYtOpenExtBtn" type="button" style="min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#FFFFFF;font-size:11.5px;font-weight:700;cursor:pointer;">Open Externally</button>
@@ -930,7 +668,9 @@
   function attachVideoSource(videoEl, url, poster) {
     destroyActiveHls();
     videoEl.poster = poster || "og-banner.png";
-    const isHls = /\.m3u8(\?|$)/i.test(url);
+    videoEl.preload = isLowDataOrLite() ? "metadata" : "auto";
+    const cleanUrl = String(url || "").split("#")[0];
+    const isHls = /\.m3u8(\?|$)/i.test(cleanUrl);
     if (isHls && window.Hls && window.Hls.isSupported()) {
       const lowData = isLowDataOrLite();
       activeHls = new window.Hls({
@@ -939,15 +679,17 @@
         startLevel: lowData ? 0 : -1,
         enableWorker: true
       });
-      activeHls.loadSource(url);
+      activeHls.loadSource(cleanUrl);
       activeHls.attachMedia(videoEl);
+      activeHls.on(window.Hls.Events.MANIFEST_PARSED, applyPreferredQualityToActiveHls);
     } else {
-      videoEl.src = url;
+      videoEl.src = cleanUrl;
     }
   }
 
   function bindPlayerControls(ov) {
     const videoEl = ov.querySelector("#txYtVideoEl");
+    const iframeEl = ov.querySelector("#txYtIframeEl");
     const controlsEl = ov.querySelector("#txYtControls");
     const progressWrap = ov.querySelector("#txYtProgressWrap");
     const progressFill = ov.querySelector("#txYtProgressFill");
@@ -958,7 +700,13 @@
     const speedBtn = ov.querySelector("#txYtSpeedBtn");
     const fsBtn = ov.querySelector("#txYtFsBtn");
     const adSkipBtn = ov.querySelector("#txAdSkipBtn");
+    const stageLoader = ov.querySelector("#txYtStageLoader");
     const stageMsg = ov.querySelector("#txYtStageMsg");
+    const stageMsgText = ov.querySelector("#txYtStageMsgText");
+
+    let codecRetryCount = 0;
+
+    const showLoader = (on) => stageLoader?.classList.toggle("is-active", Boolean(on));
 
     const pokeControls = () => {
       controlsEl.classList.remove("is-faded");
@@ -1040,6 +788,24 @@
       pokeControls();
     });
 
+    iframeEl.addEventListener("load", () => {
+      clearTimeout(iframeLoaderTimer);
+      showLoader(false);
+    });
+
+    videoEl.addEventListener("loadstart", () => {
+      codecRetryCount = 0;
+      if (ov.classList.contains("is-active") && videoEl.style.display !== "none") showLoader(true);
+    });
+    videoEl.addEventListener("waiting", () => {
+      if (ov.classList.contains("is-active") && videoEl.style.display !== "none") showLoader(true);
+    });
+    videoEl.addEventListener("canplay", () => showLoader(false));
+    videoEl.addEventListener("playing", () => {
+      showLoader(false);
+      stageMsg.classList.remove("is-active");
+    });
+
     videoEl.addEventListener("play", () => {
       stageMsg.classList.remove("is-active");
       playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
@@ -1047,13 +813,16 @@
     });
 
     videoEl.addEventListener("pause", () => {
+      showLoader(false);
       playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
       controlsEl.classList.remove("is-faded");
     });
 
     videoEl.addEventListener("error", () => {
+      showLoader(false);
       if (inAdMode) return;
       if (!ov.classList.contains("is-active")) return;
+      if (stageMsgText) stageMsgText.textContent = "Could not play this video stream inside the app.";
       stageMsg.classList.add("is-active");
     });
 
@@ -1071,6 +840,15 @@
     ov.querySelector("#txYtOpenExtBtn").addEventListener("click", openExternalStream);
     ov.querySelector("#txYtExternalPillBtn").addEventListener("click", openExternalStream);
 
+    ov.querySelector("#txAdCtaLink").addEventListener("click", (e) => {
+      const href = e.currentTarget.getAttribute("href") || "";
+      if (href && window.TournyxNative?.navigate && !/^https?:/i.test(href)) {
+        e.preventDefault();
+        closeYouTubePlayer();
+        window.TournyxNative.navigate(href);
+      }
+    });
+
     videoEl.addEventListener("timeupdate", () => {
       const cur = Number(videoEl.currentTime) || 0;
       const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0
@@ -1085,6 +863,24 @@
       if (videoEl.buffered && videoEl.buffered.length > 0 && dur > 0) {
         const end = videoEl.buffered.end(videoEl.buffered.length - 1);
         progressBuf.style.width = `${Math.min(100, (end / dur) * 100)}%`;
+      }
+
+      // Catch audio-only HEVC video stall on desktop PCs
+      if (!inAdMode && !videoEl.paused && cur > 1.5 && videoEl.videoWidth === 0) {
+        if (codecRetryCount < 1) {
+          codecRetryCount++;
+          const resumeAt = cur;
+          videoEl.load();
+          videoEl.addEventListener("canplay", () => {
+            try { videoEl.currentTime = resumeAt; } catch (e) {}
+            videoEl.play().catch(() => {});
+          }, { once: true });
+        } else {
+          videoEl.pause();
+          showLoader(false);
+          if (stageMsgText) stageMsgText.textContent = "This video uses an HEVC codec unsupported on this device. Tap Open Externally to watch.";
+          stageMsg.classList.add("is-active");
+        }
       }
 
       if (inAdMode && currentAdObj) {
@@ -1176,9 +972,16 @@
     const shareHandler = () => {
       haptic("light");
       const shareUrl = `https://tournyx.in/?watch=${encodeURIComponent(currentItem?.id || "")}`;
-      const shareData = { title: currentItem?.title || "Tournyx Esports", text: `Watch ${currentItem?.title || "this clutch highlight"} on Tournyx Esports!`, url: shareUrl };
-      if (navigator.share) navigator.share(shareData).catch(() => {});
-      else if (navigator.clipboard?.writeText) {
+      const shareData = {
+        title: currentItem?.title || "Tournyx Esports",
+        text: `Watch ${currentItem?.title || "this clutch highlight"} on Tournyx Esports!`,
+        url: shareUrl
+      };
+      if (window.TournyxNative?.shareUniversal) {
+        window.TournyxNative.shareUniversal(shareData);
+      } else if (navigator.share) {
+        navigator.share(shareData).catch(() => {});
+      } else if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(shareUrl).then(() => window.showToast?.("Video link copied!")).catch(() => {});
       }
     };
@@ -1224,6 +1027,7 @@
   function finishAdAndStartMainVideo(token) {
     if (token !== activeSessionToken || !currentItem) return;
     clearTimeout(activeAdTimer);
+    clearTimeout(iframeLoaderTimer);
     inAdMode = false;
     currentAdObj = null;
     adCanSkip = false;
@@ -1236,6 +1040,7 @@
     const progressFill = ov.querySelector("#txYtProgressFill");
     const controlsEl = ov.querySelector("#txYtControls");
     const seekZones = ov.querySelector("#txYtSeekZones");
+    const stageLoader = ov.querySelector("#txYtStageLoader");
     const stageMsg = ov.querySelector("#txYtStageMsg");
     const extPill = ov.querySelector("#txYtExternalPillBtn");
 
@@ -1253,6 +1058,8 @@
       seekZones.style.display = "none";
       iframeEl.style.display = "block";
       if (extPill) extPill.style.display = "inline-flex";
+      stageLoader?.classList.add("is-active");
+      iframeLoaderTimer = setTimeout(() => stageLoader?.classList.remove("is-active"), 1800);
       const safeOrigin = /^https?:/i.test(window.location.origin) ? `&origin=${encodeURIComponent(window.location.origin)}` : "";
       iframeEl.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1${safeOrigin}`;
       return;
@@ -1269,9 +1076,12 @@
 
     const cleanSrc = safeUrl(currentItem.videoUrl);
     if (!cleanSrc) {
+      stageLoader?.classList.remove("is-active");
       stageMsg.classList.add("is-active");
       return;
     }
+
+    stageLoader?.classList.add("is-active");
     attachVideoSource(videoEl, cleanSrc, currentItem.posterUrl);
     videoEl.play().catch(() => {
       videoEl.muted = true;
@@ -1281,13 +1091,14 @@
     });
   }
 
-  async function openYouTubePlayer(item, catalog = []) {
+  function openYouTubePlayer(item, catalog = []) {
     if (!item) return;
     const token = ++activeSessionToken;
     currentItem = item;
     itemLiked = false;
     itemDisliked = false;
     itemSaved = false;
+    if (item.preferredQuality) setPreferredQuality(item.preferredQuality);
     if (Array.isArray(catalog) && catalog.length > 0) registeredCatalog = catalog;
 
     pauseAllFeedAndHeroVideos();
@@ -1299,7 +1110,6 @@
     const layoutScroll = ov.querySelector(".tx-yt-layout");
     if (layoutScroll) layoutScroll.scrollTop = 0;
 
-    // Reset per-video interaction buttons cleanly
     ov.querySelector("#txYtLikeBtn")?.classList.remove("is-active");
     ov.querySelector("#txYtDislikeBtn")?.classList.remove("is-active");
     const saveBtn = ov.querySelector("#txYtSaveBtn");
@@ -1327,7 +1137,6 @@
     descText.classList.add("is-clamped");
     ov.querySelector("#txYtDescToggle").textContent = "Show more";
 
-    // Render Ranked Similar Videos / Up Next
     const similar = rankSimilarVideos(item, registeredCatalog);
     const upNextList = ov.querySelector("#txYtUpNextList");
     upNextList.innerHTML = similar.length > 0 ? similar.map((sim, idx) => `
@@ -1351,15 +1160,14 @@
       });
     });
 
-    // Check Pre-Roll Sponsor Ad Eligibility
-    const cfg = await loadAdsConfig();
-    if (token !== activeSessionToken) return;
-
+    // ZERO-BLOCK START: Only play pre-roll if adsConfig is ALREADY loaded in memory!
+    const cfg = adsConfig;
     const cooldownMs = Math.max(0, Number(cfg?.cooldown_sec ?? 90)) * 1000;
     const validAds = Array.isArray(cfg?.ads) ? cfg.ads.filter((a) => safeUrl(a?.media_url)) : [];
     const shouldPlayAd = Boolean(cfg?.enabled) && validAds.length > 0 && (Date.now() - lastAdPlayedAt >= cooldownMs);
 
     if (!shouldPlayAd) {
+      prefetchAdsConfigPassive();
       finishAdAndStartMainVideo(token);
       return;
     }
@@ -1422,6 +1230,7 @@
   function closeYouTubePlayer() {
     activeSessionToken++;
     clearTimeout(activeAdTimer);
+    clearTimeout(iframeLoaderTimer);
     clearTimeout(controlsFadeTimer);
     inAdMode = false;
     currentAdObj = null;
@@ -1431,6 +1240,8 @@
     if (ov) {
       const videoEl = ov.querySelector("#txYtVideoEl");
       const iframeEl = ov.querySelector("#txYtIframeEl");
+      ov.querySelector("#txYtStageLoader")?.classList.remove("is-active");
+      ov.querySelector("#txYtStageMsg")?.classList.remove("is-active");
       try {
         videoEl.pause();
         videoEl.removeAttribute("src");
@@ -1449,6 +1260,7 @@
 
   window.addEventListener("pagehide", () => {
     clearInterval(heroAutoTimer);
+    clearTimeout(iframeLoaderTimer);
     if (heroObserver) { try { heroObserver.disconnect(); } catch (e) {} }
     if (feedObserver) { try { feedObserver.disconnect(); } catch (e) {} }
     closeYouTubePlayer();
@@ -1457,6 +1269,7 @@
   window.TournyxVideoEngine = {
     mountHero: mountGamingHeroStage,
     initFeedAutoplay,
+    setPreferredQuality,
     registerCatalog(items) {
       if (Array.isArray(items)) registeredCatalog = items;
     },
@@ -1464,9 +1277,16 @@
     close: closeYouTubePlayer
   };
 
-  window.addEventListener("DOMContentLoaded", () => {
+  function bootVideoEngine() {
     injectScopedPlayerStyles();
+    prefetchAdsConfigPassive();
     mountGamingHeroStage();
     setTimeout(() => initFeedAutoplay(document), 450);
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootVideoEngine, { once: true });
+  } else {
+    bootVideoEngine();
+  }
 })();
