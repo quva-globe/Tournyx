@@ -1,24 +1,26 @@
 (() => {
   "use strict";
 
-  if (window.__TX_FESTIVAL_BANNER_BOOTED__) return;
-  window.__TX_FESTIVAL_BANNER_BOOTED__ = true;
+  if (window.__txFestBannerBooted) return;
+  window.__txFestBannerBooted = true;
 
-  // Mount strictly on Home (index.html) — verified by DOM anchor + path so Android/iOS/Desktop never skip it
+  // Resilient Home detection across Android WebView, iOS WKWebView, Tauri & Clean URLs
   function isHomeDocument() {
-    const seg = (window.location.pathname || "").replace(/\/+$/, "").split("/").pop().toLowerCase();
-    if (seg && seg !== "index.html" && seg !== "index") return false;
-    return Boolean(
+    const rawPath = (window.location.pathname || "/").replace(/\/+$/, "");
+    const seg = (rawPath.split("/").pop() || "").toLowerCase();
+    const byPath = seg === "" || seg === "index.html" || seg === "index";
+    const byDom = Boolean(
       document.getElementById("tx-gaming-hero-stage") ||
       document.getElementById("socialFeedSection") ||
-      document.getElementById("openScrimsStripTrack")
+      document.getElementById("dailyCheckinCard")
     );
+    return byDom || byPath;
   }
 
   const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
   const SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
-  const REMOTE_CACHE_KEY = "tx_fest_remote_v113";
+  const REMOTE_CACHE_KEY = "tx_fest_remote_v114";
   const REMOTE_TTL_MS = 15 * 60 * 1000;
 
   const ROTATING_HINTS = [
@@ -292,62 +294,71 @@
     return `8 PM IST DROP IN ${hrs}H ${String(mins).padStart(2, "0")}M`;
   }
 
-  // Self-contained container + kinetic styles (guarantees full rendering on Android, iOS, Desktop & Web)
+  // Self-contained CSS: guarantees animated rendering on Android, iOS, Desktop & Web even without external sheet
   function injectKineticBannerStyles() {
-    if (document.getElementById("tx-fest-v113-css")) return;
+    if (document.getElementById("tx-fest-v114-css")) return;
     const st = document.createElement("style");
-    st.id = "tx-fest-v113-css";
+    st.id = "tx-fest-v114-css";
     st.textContent = `
       #tx-festival-spotlight {
         position: relative;
-        width: 100%;
         display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
+        width: 100%;
         border-radius: 26px;
-        padding: 16px 16px 13px;
-        margin-bottom: 4px;
         overflow: hidden;
+        padding: 15px 13px 13px;
         background:
-          radial-gradient(360px circle at 88% 12%, var(--tx-fest-glow, rgba(139, 92, 246, 0.38)), transparent 64%),
-          linear-gradient(148deg, var(--tx-fest-bg1, #1A0E38) 0%, var(--tx-fest-bg2, #070812) 100%);
-        border: 1px solid var(--tx-fest-border, rgba(139, 92, 246, 0.48));
-        box-shadow:
-          0 20px 44px -16px rgba(0, 0, 0, 0.88),
-          inset 0 1px 0 rgba(255, 255, 255, 0.24);
+          radial-gradient(circle at 50% -12%, var(--tx-fest-glow, rgba(139, 92, 246, 0.42)) 0%, transparent 62%),
+          linear-gradient(168deg, var(--tx-fest-bg1, #140B32) 0%, var(--tx-fest-bg2, #090B1A) 58%, #05060C 100%);
+        border: 1px solid var(--tx-fest-border, rgba(139, 92, 246, 0.45));
+        box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.24);
         isolation: isolate;
+        contain: layout style paint;
       }
       .tx-fest-beam {
         position: absolute;
-        top: -35%;
-        bottom: -35%;
-        left: -45%;
-        width: 38%;
-        z-index: 1;
+        top: -26%;
+        left: 50%;
+        width: 190%;
+        height: 120%;
         pointer-events: none;
-        background: linear-gradient(95deg, transparent 0%, var(--tx-fest-beam, rgba(56, 189, 248, 0.22)) 50%, transparent 100%);
-        transform: skewX(-22deg);
-        animation: txFestBeamSweep 5.2s cubic-bezier(0.25, 0.85, 0.3, 1) infinite;
-        will-change: transform;
+        z-index: 0;
+        transform-origin: top center;
+        background: conic-gradient(
+          from 164deg at 50% 0%,
+          transparent 0deg,
+          var(--tx-fest-beam, rgba(56, 189, 248, 0.18)) 14deg,
+          rgba(255, 255, 255, 0.13) 20deg,
+          var(--tx-fest-beam, rgba(139, 92, 246, 0.16)) 26deg,
+          transparent 42deg
+        );
+        animation: txSpotlightSweep 5.2s ease-in-out infinite alternate;
       }
-      @keyframes txFestBeamSweep {
-        0%   { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
-        16%  { opacity: 1; }
-        54%  { transform: translate3d(420%, 0, 0) skewX(-22deg); opacity: 0; }
-        100% { transform: translate3d(420%, 0, 0) skewX(-22deg); opacity: 0; }
+      @keyframes txSpotlightSweep {
+        0%   { transform: translateX(-50%) rotate(-15deg); opacity: 0.62; }
+        50%  { transform: translateX(-50%) rotate(0deg);   opacity: 1; }
+        100% { transform: translateX(-50%) rotate(15deg);  opacity: 0.72; }
       }
       .tx-fest-sparkles {
         position: absolute;
         inset: 0;
-        z-index: 1;
         pointer-events: none;
+        z-index: 1;
         background-image:
-          radial-gradient(2px 2px at 18% 24%, rgba(255, 255, 255, 0.55), transparent 60%),
-          radial-gradient(2px 2px at 66% 18%, rgba(56, 189, 248, 0.70), transparent 60%),
-          radial-gradient(1.5px 1.5px at 84% 48%, rgba(251, 191, 36, 0.65), transparent 60%),
-          radial-gradient(2px 2px at 42% 36%, rgba(167, 139, 250, 0.55), transparent 60%);
-        opacity: 0.72;
+          radial-gradient(2px 2px at 10% 18%, var(--tx-fest-accent, #FBBF24), transparent),
+          radial-gradient(1.5px 1.5px at 26% 10%, #FFFFFF, transparent),
+          radial-gradient(2px 2px at 74% 12%, #38BDF8, transparent),
+          radial-gradient(1.5px 1.5px at 90% 22%, var(--tx-fest-accent, #FBBF24), transparent),
+          radial-gradient(1.5px 1.5px at 48% 24%, rgba(255, 255, 255, 0.85), transparent),
+          radial-gradient(2px 2px at 16% 42%, rgba(56, 189, 248, 0.85), transparent),
+          radial-gradient(1.5px 1.5px at 84% 40%, rgba(167, 139, 250, 0.90), transparent);
+        animation: txFestSparkleTwinkle 2.4s ease-in-out infinite alternate;
       }
+      @keyframes txFestSparkleTwinkle {
+        0%   { opacity: 0.28; transform: translateY(0px); }
+        100% { opacity: 1;    transform: translateY(-3px); }
+      }
+
       .tx-fest-stage-row {
         position: relative;
         z-index: 3;
@@ -364,10 +375,10 @@
         text-align: left;
       }
       .tx-fest-copy-col.is-anim {
-        animation: txKineticSlideIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: txKineticSlideIn 0.40s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       @keyframes txKineticSlideIn {
-        from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); }
+        from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.98); }
         to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
       }
       .tx-fest-pill {
@@ -432,6 +443,7 @@
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
       }
       .tx-fest-cta-btn:active { transform: scale(0.94); }
+
       .tx-fest-prop-orb {
         position: relative;
         width: 70px;
@@ -464,6 +476,7 @@
       @keyframes txPropOrbitSpin {
         to { transform: rotate(360deg); }
       }
+
       .tx-fest-dots {
         position: relative;
         z-index: 3;
@@ -486,6 +499,7 @@
         width: 24px;
         background: var(--tx-fest-accent, #38BDF8);
       }
+
       .tx-fest-search-bar {
         position: relative;
         z-index: 3;
@@ -517,6 +531,7 @@
         from { opacity: 0; transform: translate3d(0, 8px, 0); }
         to   { opacity: 1; transform: translate3d(0, 0, 0); }
       }
+
       .tx-fest-asym {
         position: relative;
         z-index: 3;
@@ -588,6 +603,7 @@
         font-size: 7.5px;
         font-weight: 900;
       }
+
       .tx-fest-meta-row {
         position: relative;
         z-index: 3;
@@ -612,6 +628,7 @@
         box-shadow: 0 0 8px #10B981;
         margin-right: 5px;
       }
+
       @media (min-width: 768px) {
         .tx-fest-asym { grid-template-columns: 1.15fr 2fr; gap: 10px; }
         .tx-fest-util-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -620,7 +637,9 @@
         .tx-fest-asym { grid-template-columns: 1fr; }
         .tx-fest-prop-orb { width: 58px; height: 58px; font-size: 22px; }
       }
+
       html[data-perf-tier="lite"] .tx-fest-beam,
+      html[data-perf-tier="lite"] .tx-fest-sparkles,
       html[data-perf-tier="lite"] .tx-fest-title,
       html[data-perf-tier="lite"] .tx-fest-prop-orb,
       html[data-perf-tier="lite"] .tx-fest-prop-orb::after,
@@ -644,7 +663,7 @@
     if (!navigator.onLine) return null;
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = setTimeout(() => controller?.abort?.(), 3800);
+    const timer = setTimeout(() => controller?.abort?.(), 3500);
     try {
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/app_remote_config?config_key=eq.production&select=promo_banners`,
@@ -714,7 +733,7 @@
     if (copyCol) {
       copyCol.classList.remove("is-anim");
       copyCol.innerHTML = `
-        <div class="tx-fest-pill"><i class="fa-solid fa-bolt"></i><span>${escapeHtml(sc.pill)}</span></div>
+        <div class="tx-fest-pill"><i class="fa-solid fa-sparkles"></i><span>${escapeHtml(sc.pill)}</span></div>
         <h2 class="tx-fest-title">${escapeHtml(sc.title)}</h2>
         <p class="tx-fest-sub">${escapeHtml(sc.sub)}</p>
         <button id="txFestSceneCta" type="button" class="tx-fest-cta-btn">
@@ -824,9 +843,7 @@
     applyFeatureDropToDom(section, 0);
 
     section.querySelectorAll("[data-scene-dot]").forEach((dot) => {
-      dot.addEventListener("click", () => {
-        applySceneToDom(section, Number(dot.dataset.sceneDot));
-      });
+      dot.addEventListener("click", () => applySceneToDom(section, Number(dot.dataset.sceneDot)));
     });
 
     section.querySelector("#txFestDropCard")?.addEventListener("click", () => {
@@ -843,7 +860,6 @@
 
     section.querySelector("#txFestVaultQuickBtn")?.addEventListener("click", () => {
       if (window.TournyxNative?.openOfflineVault) window.TournyxNative.openOfflineVault();
-      else if (window.TournyxNative?.navigate) window.TournyxNative.navigate("matches.html");
       else window.location.href = "matches.html";
     });
 
@@ -860,6 +876,12 @@
     return section;
   }
 
+  function isTabPaused() {
+    return document.hidden ||
+      document.body?.classList.contains("modal-open") ||
+      document.documentElement.classList.contains("tx-tab-frozen");
+  }
+
   function startKineticLoops(section) {
     clearInterval(sceneTimer);
     clearInterval(dropTimer);
@@ -872,20 +894,16 @@
 
     if (!isLite) {
       sceneTimer = setInterval(() => {
-        if (!document.hidden && !document.body.classList.contains("modal-open")) {
-          applySceneToDom(section, activeSceneIdx + 1);
-        }
+        if (!isTabPaused()) applySceneToDom(section, activeSceneIdx + 1);
       }, 4400);
 
       dropTimer = setInterval(() => {
-        if (!document.hidden && !document.body.classList.contains("modal-open")) {
-          applyFeatureDropToDom(section, activeDropIdx + 1);
-        }
+        if (!isTabPaused()) applyFeatureDropToDom(section, activeDropIdx + 1);
       }, 5200);
 
       let hintIdx = 0;
       hintTimer = setInterval(() => {
-        if (document.hidden) return;
+        if (isTabPaused()) return;
         const el = section.querySelector("#txFestSearchHint");
         if (!el) return;
         hintIdx = (hintIdx + 1) % ROTATING_HINTS.length;
@@ -897,25 +915,17 @@
     }
 
     countdownTimer = setInterval(() => {
-      if (document.hidden) return;
+      if (isTabPaused()) return;
       const cd = section.querySelector("#txFestCountdown");
       const boostHz = Number(document.documentElement.dataset.txRefreshHz || 0);
       if (cd) cd.textContent = getPrimeScrimCountdownLabel() + (boostHz >= 90 ? ` • ${boostHz}HZ` : "");
     }, 30000);
   }
 
-  window.addEventListener("pagehide", () => {
-    clearInterval(sceneTimer);
-    clearInterval(dropTimer);
-    clearInterval(hintTimer);
-    clearInterval(countdownTimer);
-  });
-
-  async function bootFestivalBanner(attempt = 0) {
-    if (!isHomeDocument()) {
-      if (attempt < 5 && document.readyState !== "complete") {
-        setTimeout(() => bootFestivalBanner(attempt + 1), 120);
-      }
+  async function bootFestivalBanner() {
+    if (!isHomeDocument()) return;
+    if (!document.querySelector("main")) {
+      setTimeout(bootFestivalBanner, 120);
       return;
     }
 
@@ -932,9 +942,16 @@
     }
   }
 
+  window.addEventListener("pagehide", () => {
+    clearInterval(sceneTimer);
+    clearInterval(dropTimer);
+    clearInterval(hintTimer);
+    clearInterval(countdownTimer);
+  });
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => bootFestivalBanner(0), { once: true });
+    document.addEventListener("DOMContentLoaded", bootFestivalBanner, { once: true });
   } else {
-    bootFestivalBanner(0);
+    bootFestivalBanner();
   }
 })();
