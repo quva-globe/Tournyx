@@ -3,8 +3,9 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    Manager, WebviewUrl, WebviewWindowBuilder,
 };
+use tauri_plugin_deep_link::DeepLinkExt;
 
 fn restore_main_window(app: &tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
@@ -14,11 +15,46 @@ fn restore_main_window(app: &tauri::AppHandle) {
     }
 }
 
+fn dispatch_deep_link(app: &tauri::AppHandle, raw_url: &str) {
+    let trimmed = raw_url.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    restore_main_window(app);
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(quoted) = serde_json::to_string(trimmed) {
+            let js = format!(
+                "(function txRetry(n){{if(window.TournyxShell&&window.TournyxShell.handleDeepLink){{window.TournyxShell.handleDeepLink({0});}}else if(n>0){{setTimeout(function(){{txRetry(n-1);}},150);}}}})(35);",
+                quoted
+            );
+            let _ = win.eval(&js);
+        }
+    }
+}
+
 fn main() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    // Must be registered first: focuses existing window & prevents duplicate locked processes
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            restore_main_window(app);
+            for arg in argv.iter().skip(1) {
+                let lower = arg.to_ascii_lowercase();
+                if lower.starts_with("tournyx://") || lower.starts_with("in.tournyx.app://") {
+                    dispatch_deep_link(app, arg);
+                    break;
+                }
+            }
+        }));
+    }
+
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let mut builder = WebviewWindowBuilder::new(
+            let mut win_builder = WebviewWindowBuilder::new(
                 app,
                 "main",
                 WebviewUrl::App("app-shell.html".into()),
@@ -33,7 +69,7 @@ fn main() {
             // Windows: Unlock WebView2 Video Autoplay, Hardware Decode & Low-Latency Audio/Capture
             #[cfg(target_os = "windows")]
             {
-                builder = builder.additional_browser_args(
+                win_builder = win_builder.additional_browser_args(
                     "--autoplay-policy=no-user-gesture-required --enable-features=MediaFoundationD3D11VideoCapture,HardwareMediaKeyHandling --disable-features=AudioServiceOutOfProcess",
                 );
             }
@@ -41,7 +77,7 @@ fn main() {
             // macOS: Native Apple Liquid Glass (Transparent Vibrancy + Overlay Traffic Lights)
             #[cfg(target_os = "macos")]
             {
-                builder = builder
+                win_builder = win_builder
                     .transparent(true)
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true);
@@ -50,10 +86,10 @@ fn main() {
             // Windows & Linux: Pure Black #000000 Zero-Flash Surface Matching Metallic Splash
             #[cfg(not(target_os = "macos"))]
             {
-                builder = builder.background_color(tauri::window::Color(0, 0, 0, 255));
+                win_builder = win_builder.background_color(tauri::window::Color(0, 0, 0, 255));
             }
 
-            let window = builder.build()?;
+            let window = win_builder.build()?;
 
             #[cfg(target_os = "macos")]
             {
@@ -70,10 +106,26 @@ fn main() {
             // Show window only after OS dark/vibrancy styling is locked (zero white boot flash)
             let _ = window.show();
 
-            // Low-Memory System Tray (Keep Room ID Alerts Alive While Gaming)
+            // Forward cold-start deep links (e.g. OAuth callback or tournament invite link)
+            if let Ok(Some(start_urls)) = app.deep_link().get_current() {
+                if let Some(first) = start_urls.first() {
+                    dispatch_deep_link(app.handle(), first.as_str());
+                }
+            }
+
+            // Forward warm deep links while app is already running
+            let dl_handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                if let Some(first) = event.urls().first() {
+                    dispatch_deep_link(&dl_handle, first.as_str());
+                }
+            });
+
+            // Optional System Tray (Clicking window X now exits cleanly so Windows NSIS upgrades never lock!)
             let open_item = MenuItem::with_id(app, "open", "Open Tournyx Esports", true, None::<&str>)?;
+            let hide_item = MenuItem::with_id(app, "hide", "Minimize to Tray (Keep Voice Alive)", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Tournyx", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+            let tray_menu = Menu::with_items(app, &[&open_item, &hide_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
@@ -81,6 +133,11 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app_handle, event| match event.id.as_ref() {
                     "open" => restore_main_window(app_handle),
+                    "hide" => {
+                        if let Some(win) = app_handle.get_webview_window("main") {
+                            let _ = win.hide();
+                        }
+                    }
                     "quit" => app_handle.exit(0),
                     _ => {}
                 })
@@ -99,15 +156,6 @@ fn main() {
                 tray_builder = tray_builder.icon(icon);
             }
             let _ = tray_builder.build(app);
-
-            // Minimize to tray on close instead of killing active squad voice / alerts
-            let win_clone = window.clone();
-            window.on_window_event(move |event| {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = win_clone.hide();
-                }
-            });
 
             Ok(())
         })
