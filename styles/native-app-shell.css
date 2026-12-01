@@ -1,12 +1,13 @@
 /* =========================================================================
-   TOURNYX ESPORTS — NATIVE APP SHELL v11.4 (CAPACITOR 6 + TAURI 2)
-   - Pure #000000 Clean Frameless Logo Splash (Zero Jagged Glow Blocks)
-   - Locked Desktop Shell Sidebar (Never Hides During Tab Loads)
+   TOURNYX ESPORTS — NATIVE APP SHELL v12.0 (CAPACITOR 6 + TAURI 2)
+   - Pure #000000 Clean Frameless Logo Splash + Metallic Plate-Shine + Fade-Up
+   - Locked Desktop Shell Sidebar (Zero Double Sidebars on Withdraw/Settings/All)
+   - Proportional Crisp Scaling + Mobile Header & Wallet Pill Anti-Overflow
+   - Reels Desktop Tag Bar Fix + Settings Text-Squish Fix + Clans Tab Fit
    - 6 Page-Matched Skeleton Layouts + Compact Mini Loading Pill
-   - Hard Auth, Sub-Page & Modal Bottom-Dock Lock (Zero Button Overlap)
-   - 100% Bright Spotlight Cutout Guide (Fixes Dimmed Button Bug)
-   - In-App Floating Mini-Reel Player (Replaces tauri.localhost OS PiP)
-   - Zero-Blur Android 120Hz/144Hz GPU Mode + 3-Tier Lite Degradation
+   - Hard Auth, Sub-Page & Overlay Bottom-Dock Locks (Zero Button Overlap)
+   - 100% Bright Spotlight Cutout Guide + Non-Overflowing Back/Next Footer
+   - In-App Floating Mini-Reel Player + Smooth 60 FPS Power-Efficient Mode
    ========================================================================= */
 
 :root {
@@ -17,7 +18,22 @@ body.tx-shell-sidebar-collapsed {
   --tx-shell-sb-w: 76px;
 }
 
+/* Proportional Crisp Scaling on Native App Pages (Fixes Slightly Oversized UI) */
+html.is-native-app:not(.tx-shell-root),
+html[data-tx-native="true"]:not(.tx-shell-root) {
+  font-size: 13.75px !important;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (min-width: 768px) {
+  html.is-native-app:not(.tx-shell-root),
+  html[data-tx-native="true"]:not(.tx-shell-root) {
+    font-size: 14.5px !important;
+  }
+}
+
 html[data-tx-native="true"],
+html.is-native-app,
 body.is-native-app {
   background-color: #050508 !important;
   color: #F8FAFC;
@@ -40,7 +56,7 @@ body.is-native-app img {
 }
 
 /* =========================================================================
-   0. HARD AUTH, SUB-PAGE & OVERLAY DOCK LOCKS (ZERO OVERLAPPING BUTTONS!)
+0. HARD AUTH, SUB-PAGE & OVERLAY DOCK LOCKS (ZERO OVERLAPPING BUTTONS!)
    ========================================================================= */
 html.tx-auth-locked #tx-native-dock,
 body.tx-auth-locked #tx-native-dock,
@@ -62,9 +78,18 @@ body.tx-subpage-locked #tx-native-dock {
 #tx-common-loader,
 #tx-loader-rail,
 #tx-loader-rail-fill,
+html.is-native-app #txPageSwitchLine,
+html.is-native-app #txPageSwitchPill,
+html.is-native-app main > footer,
+html.is-native-app footer,
+html.is-native-app .meniscus-nav-wrap,
+html.is-native-app .mobile-bottom-nav,
+html.is-native-app .tx-aurora-web-nav,
+html.is-native-app #auroraWebNav,
 body.is-native-app #txPageSwitchLine,
 body.is-native-app #txPageSwitchPill,
 body.is-native-app main > footer,
+body.is-native-app footer,
 body.is-native-app .meniscus-nav-wrap,
 body.is-native-app .mobile-bottom-nav,
 body.is-native-app .tx-aurora-web-nav {
@@ -79,7 +104,11 @@ html[data-tx-native="true"] #splashScreen,
 html[data-tx-native="true"] #introSplash,
 html[data-tx-native="true"] #bootSplash,
 html[data-tx-native="true"] #preloader,
-html[data-tx-native="true"] .tx-login-intro-hidden {
+html[data-tx-native="true"] .tx-login-intro-hidden,
+html.is-native-app #splashScreen,
+html.is-native-app #introSplash,
+html.is-native-app #bootSplash,
+html.is-native-app #preloader {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -87,28 +116,53 @@ html[data-tx-native="true"] .tx-login-intro-hidden {
 }
 
 /* Inside Desktop App Shell (>= 1024px): Shell owns the Locked Left Sidebar!
-   Hide duplicate in-page sidebars & remove duplicate left padding inside iframes */
+   Hides duplicate in-page sidebars across withdraw.html, settings.html,
+   profile.html, explore.html, clans.html, reels.html, etc. */
 @media (min-width: 1024px) {
   html.tx-in-desktop-shell #desktopSidebar,
   html.tx-in-desktop-shell .desktop-sidebar,
-  html.tx-in-desktop-shell #tx-desktop-sidebar {
+  html.tx-in-desktop-shell #tx-desktop-sidebar,
+  html.is-native-app:not(.tx-shell-root) #desktopSidebar,
+  html.is-native-app:not(.tx-shell-root) .desktop-sidebar,
+  html.is-native-app:not(.tx-shell-root) #tx-desktop-sidebar,
+  html.is-native-app:not(.tx-shell-root) aside[aria-label*="Sidebar"] {
     display: none !important;
+    width: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
+
   html.tx-in-desktop-shell body,
   html.tx-in-desktop-shell body.tx-has-desktop-sidebar,
-  html.tx-in-desktop-shell .app-workspace-shell {
+  html.tx-in-desktop-shell .app-workspace-shell,
+  html.tx-in-desktop-shell .reels-workspace,
+  html.is-native-app:not(.tx-shell-root) body,
+  html.is-native-app:not(.tx-shell-root) body.tx-has-desktop-sidebar,
+  html.is-native-app:not(.tx-shell-root) .app-workspace-shell,
+  html.is-native-app:not(.tx-shell-root) .reels-workspace,
+  html.is-native-app:not(.tx-shell-root) body.sidebar-collapsed .app-workspace-shell,
+  html.is-native-app:not(.tx-shell-root) body.sidebar-collapsed .reels-workspace {
     padding-left: 0 !important;
     margin-left: 0 !important;
   }
-  html.tx-in-desktop-shell header {
+
+  html.tx-in-desktop-shell header,
+  html.is-native-app:not(.tx-shell-root) header {
     left: 0 !important;
     width: 100% !important;
   }
 }
 
 /* Bottom Safe-Area Clearance Above Floating Liquid Glass Dock (Mobile Only) */
-body.is-native-app.tx-has-dock:not(.tx-page-reels):not(.tx-page-login):not(.tx-subpage-locked) main {
-  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+body.is-native-app.tx-has-dock:not(.tx-page-reels):not(.tx-page-login):not(.tx-subpage-locked) main,
+html.is-native-app:not(.tx-shell-root):not(.tx-subpage-locked) main {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+@media (min-width: 1024px) {
+  html.is-native-app:not(.tx-shell-root) main {
+    padding-bottom: 42px !important;
+  }
 }
 
 body.is-native-app #commandDrawer,
@@ -116,8 +170,11 @@ body.is-native-app .command-drawer {
   padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
+/* Disable Heavy Canvas Particles Inside Native App for Battery-Friendly 60 FPS */
 html[data-tx-platform="android"] #ambientParticlesCanvas,
-html[data-tx-platform="ios"] #ambientParticlesCanvas {
+html[data-tx-platform="ios"] #ambientParticlesCanvas,
+html.is-native-app #gamerParticlesCanvas,
+html.is-native-app #ambientParticlesCanvas {
   display: none !important;
 }
 
@@ -137,12 +194,18 @@ body.is-native-app.tx-page-entering main {
 }
 
 @keyframes txPageFadeIn {
-  from { opacity: 0.90; }
+  from { opacity: 0.92; }
   to   { opacity: 1; }
 }
 
+/* Pause background animations cleanly while scrolling or tab is frozen */
+html.tx-scrolling *,
+html.tx-tab-frozen * {
+  animation-play-state: paused !important;
+}
+
 /* =========================================================================
-   1. LOCKED DESKTOP SHELL SIDEBAR (STAYS VISIBLE 100% OF THE TIME ON DESKTOP)
+1. LOCKED DESKTOP SHELL SIDEBAR (STAYS VISIBLE 100% OF THE TIME ON DESKTOP)
    ========================================================================= */
 #tx-shell-sidebar {
   display: none;
@@ -310,7 +373,7 @@ body.is-native-app.tx-page-entering main {
 }
 
 @media (min-width: 1024px) {
-  html:not(.tx-in-desktop-shell) #tx-desktop-sidebar {
+  html:not(.tx-in-desktop-shell):not(.is-native-app) #tx-desktop-sidebar {
     display: flex !important;
     flex-direction: column;
     position: fixed;
@@ -325,7 +388,7 @@ body.is-native-app.tx-page-entering main {
     gap: 14px;
   }
 
-  html:not(.tx-in-desktop-shell) body.tx-has-desktop-sidebar { padding-left: 248px; }
+  html:not(.tx-in-desktop-shell):not(.is-native-app) body.tx-has-desktop-sidebar { padding-left: 248px; }
   .tx-sb-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; text-decoration: none; }
   .tx-sb-brand img { width: 34px; height: 34px; object-fit: contain; }
   .tx-sb-brand-name { font-family: "Orbitron", sans-serif; font-size: 14px; font-weight: 900; color: #FFFFFF; letter-spacing: 0.12em; }
@@ -383,55 +446,89 @@ body.is-native-app.tx-page-entering main {
 .tx-drawer-gfx-btn:active { transform: scale(0.94); }
 
 /* =========================================================================
-   2. MOBILE HEADER ANTI-OVERFLOW LOCK & REELS SAFE-AREA RESTORATION
+2. MOBILE HEADER ANTI-OVERFLOW LOCK, REELS DESKTOP TAGS, SETTINGS & CLANS
    ========================================================================= */
 @media (max-width: 639px) {
+  html.is-native-app:not(.tx-shell-root) header > div,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header > div {
     padding-left: 10px !important;
     padding-right: 10px !important;
     gap: 6px !important;
-    height: 60px !important;
+    height: 58px !important;
+    overflow: hidden !important;
   }
+
+  html.is-native-app:not(.tx-shell-root) header > div > a:first-child,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header > div > a:first-child {
-    flex-shrink: 0 !important;
-    gap: 7px !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
+    gap: 6px !important;
   }
+
+  html.is-native-app:not(.tx-shell-root) header .tx-brand-crest,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header .tx-brand-crest {
-    width: 30px !important;
-    height: 30px !important;
+    width: 28px !important;
+    height: 28px !important;
     border-radius: 9px !important;
   }
+
+  html.is-native-app:not(.tx-shell-root) header .font-orbitron,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header .font-orbitron {
-    font-size: 12.5px !important;
-    letter-spacing: 0.04em !important;
+    font-size: 12px !important;
+    letter-spacing: 0.03em !important;
     white-space: nowrap !important;
   }
+
+  html.is-native-app:not(.tx-shell-root) header > div > div:last-child,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header > div > div:last-child {
     gap: 5px !important;
+    flex-shrink: 0 !important;
   }
-  body.is-native-app #hdrWalletPill {
+
+  html.is-native-app #hdrWalletPill,
+  html.is-native-app #headerWalletLink,
+  body.is-native-app #hdrWalletPill,
+  body.is-native-app #headerWalletLink {
     min-height: 32px !important;
     height: 32px !important;
     padding: 0 8px !important;
     gap: 5px !important;
+    max-width: 146px !important;
+    overflow: hidden !important;
   }
-  body.is-native-app #hdrWalletPill span { font-size: 10.5px !important; }
-  body.is-native-app #hdrWalletPill i { font-size: 9.5px !important; }
+
+  html.is-native-app #hdrWalletPill span,
+  html.is-native-app #headerWalletLink span,
+  body.is-native-app #hdrWalletPill span {
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+  }
+
+  html.is-native-app #hdrWalletPill i,
+  body.is-native-app #hdrWalletPill i {
+    font-size: 9.5px !important;
+  }
+
+  html.is-native-app:not(.tx-shell-root) header button.liquid-btn,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header button.liquid-btn {
-    width: 34px !important;
-    height: 34px !important;
+    width: 33px !important;
+    height: 33px !important;
+    min-width: 33px !important;
   }
+
+  html.is-native-app:not(.tx-shell-root) header button.liquid-btn i,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header button.liquid-btn i {
-    font-size: 12.5px !important;
+    font-size: 12px !important;
   }
 }
 
 @media (max-width: 374px) {
-  body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header .font-orbitron { font-size: 11.5px !important; }
-  body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header button.liquid-btn { width: 31px !important; height: 31px !important; }
-  body.is-native-app #hdrWalletPill { padding: 0 6px !important; gap: 4px !important; }
+  html.is-native-app:not(.tx-shell-root) header .font-orbitron { font-size: 11px !important; }
+  html.is-native-app:not(.tx-shell-root) header button.liquid-btn { width: 30px !important; height: 30px !important; min-width: 30px !important; }
+  html.is-native-app #hdrWalletPill { padding: 0 6px !important; gap: 4px !important; max-width: 126px !important; }
 }
 
+/* Reels Mobile Top Safe-Area */
 body.is-native-app.tx-page-reels header,
 body.is-native-app.tx-page-reels .reels-top-bar,
 body.is-native-app.tx-page-reels .reels-header,
@@ -447,8 +544,101 @@ body.is-native-app.tx-page-reels #reelsHeader {
   box-shadow: none !important;
 }
 
+/* Reels Desktop Top Bar: Wrap Tags & Keep Every Button Fully Visible (Fixes CODM & Edit/Upload Clipping) */
+@media (min-width: 1024px) {
+  html.is-native-app .reels-workspace > header {
+    height: auto !important;
+    min-height: 64px !important;
+    padding: 10px 18px !important;
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+    column-gap: 10px !important;
+    overflow: visible !important;
+  }
+  html.is-native-app .reels-workspace > header > div:first-child {
+    flex: 1 1 500px !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  html.is-native-app .reels-workspace > header > div:first-child > button {
+    flex: 0 1 220px !important;
+    min-width: 165px !important;
+    height: 36px !important;
+  }
+  html.is-native-app .reels-workspace > header > div:first-child > div {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    gap: 6px !important;
+  }
+  html.is-native-app .reels-workspace > header .rf-pill {
+    height: 34px !important;
+    padding: 0 11px !important;
+    font-size: 11.5px !important;
+  }
+  html.is-native-app .reels-workspace > header > div:last-child {
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+    gap: 6px !important;
+  }
+  html.is-native-app .reels-viewport-frame {
+    height: calc(100dvh - 134px) !important;
+    width: min(412px, calc((100dvh - 134px) * 9 / 16)) !important;
+  }
+}
+
+/* Settings.html (App Engine) — Fix Squished 1-Word-Per-Line Glitch */
+html.is-native-app .setting-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+html.is-native-app .setting-row > div:first-child {
+  flex: 1 1 0% !important;
+  min-width: 150px !important;
+  max-width: 100% !important;
+}
+html.is-native-app .setting-row .font-display,
+html.is-native-app .setting-row .font-body {
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+html.is-native-app .setting-row.flex-col {
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+@media (max-width: 440px) {
+  html.is-native-app .setting-row {
+    flex-wrap: wrap !important;
+  }
+  html.is-native-app .setting-row > select.tx-input {
+    width: 100% !important;
+    margin-top: 6px !important;
+  }
+}
+
+/* Clans.html Mobile 4-Tab Bar Clean Fit */
+@media (max-width: 430px) {
+  html.is-native-app .clan-main-tab {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+    min-height: 40px !important;
+  }
+  html.is-native-app .clan-main-tab i {
+    font-size: 11px !important;
+  }
+}
+
 /* =========================================================================
-   3. UNIVERSAL LIQUID GLASS ENGINE + ANDROID 120Hz/144Hz ZERO-BLUR SPEED LOCK
+3. UNIVERSAL LIQUID GLASS ENGINE + ANDROID 60FPS ZERO-BLUR SPEED LOCK
    ========================================================================= */
 body.is-native-app:not(.tx-page-reels) header {
   background: linear-gradient(180deg, rgba(14, 16, 30, 0.95) 0%, rgba(7, 9, 18, 0.98) 100%) !important;
@@ -529,7 +719,7 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   4. FAST PURE #000000 CLEAN FRAMELESS LOGO SPLASH (ZERO FREEZE / ARTIFACTS)
+4. PURE #000000 CLEAN LOGO SPLASH — METALLIC PLATE SHINE + SMOOTH FADE-UP
    ========================================================================= */
 #tx-animated-splash {
   position: fixed;
@@ -541,13 +731,15 @@ html[data-tx-platform="macos"] body {
   justify-content: center;
   overflow: hidden;
   opacity: 1;
-  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
 
+/* Smooth Fade-Up Exit When Opening the App */
 #tx-animated-splash.is-hiding {
   opacity: 0;
-  transform: scale(1.05);
+  transform: translate3d(0, -32px, 0) scale(1.03);
   pointer-events: none;
 }
 
@@ -556,20 +748,21 @@ html[data-tx-platform="macos"] body {
   width: min(64vw, 260px);
   height: min(64vw, 260px);
   border-radius: 9999px;
-  background: radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.28) 0%, rgba(56, 189, 248, 0.12) 44%, transparent 70%);
-  filter: blur(38px);
+  background: radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.24) 0%, rgba(56, 189, 248, 0.11) 46%, transparent 72%);
+  filter: blur(36px);
   pointer-events: none;
+  animation: txSplashAuraBreath 1.4s ease-out both;
 }
 
 .tx-splash-emblem-stage {
   position: relative;
-  width: clamp(168px, 48vw, 220px);
-  height: clamp(168px, 48vw, 220px);
+  width: clamp(168px, 48vw, 224px);
+  height: clamp(168px, 48vw, 224px);
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent !important;
-  animation: txSplashFadeReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: txSplashFadeReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .tx-splash-emblem-img {
@@ -580,14 +773,61 @@ html[data-tx-platform="macos"] body {
   display: block;
 }
 
+/* True Silhouette-Masked Metallic Plate-Shine Sweep (Zero Square Artifacts!) */
+.tx-splash-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: url("../logo-transparent.png");
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-image: url("../logo-transparent.png");
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+
+.tx-splash-shine::before {
+  content: "";
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: -95%;
+  width: 65%;
+  background: linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(226, 232, 240, 0.16) 28%,
+    rgba(255, 255, 255, 0.92) 48%,
+    rgba(186, 230, 253, 0.55) 56%,
+    rgba(255, 255, 255, 0) 78%
+  );
+  transform: translate3d(0, 0, 0) skewX(-22deg);
+  animation: txPlateShineSweep 1.05s cubic-bezier(0.25, 0.85, 0.35, 1) 0.28s forwards;
+  will-change: transform;
+}
+
 @keyframes txSplashFadeReveal {
-  0%   { opacity: 0; transform: scale(0.84) translate3d(0, 8px, 0); }
+  0%   { opacity: 0; transform: scale(0.86) translate3d(0, 12px, 0); }
   100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
 }
 
+@keyframes txPlateShineSweep {
+  0%   { transform: translate3d(-10%, 0, 0) skewX(-22deg); }
+  100% { transform: translate3d(380%, 0, 0) skewX(-22deg); }
+}
+
+@keyframes txSplashAuraBreath {
+  0%   { opacity: 0; transform: scale(0.8); }
+  60%  { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0.85; transform: scale(1); }
+}
+
 /* =========================================================================
-   5. 6 PAGE-MATCHED SKELETON OVERLAYS + COMPACT MINI LOADER PILL
-      Never hides the locked Desktop Sidebar on >= 1024px!
+5. 6 PAGE-MATCHED SKELETON OVERLAYS + COMPACT MINI LOADER PILL
+   Never hides the locked Desktop Sidebar on >= 1024px!
    ========================================================================= */
 #tx-tab-boot-skeleton {
   position: fixed;
@@ -604,7 +844,7 @@ html[data-tx-platform="macos"] body {
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.16s ease;
+  transition: opacity 0.14s ease;
 }
 
 @media (min-width: 1024px) {
@@ -642,7 +882,7 @@ html[data-tx-platform="macos"] body {
   flex-shrink: 0;
 }
 
-/* Compact Floating Mini Loader Pill (Shown Whenever a Page/Feed is Syncing) */
+/* Compact Floating Mini Loader Pill */
 #tx-shell-mini-loader {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
@@ -690,7 +930,7 @@ html[data-tx-platform="macos"] body {
 @keyframes txMiniSpin { to { transform: rotate(360deg); } }
 
 /* =========================================================================
-   6. BRIGHT NON-DIMMED SPOTLIGHT WALKTHROUGH OVERLAY (ZERO BUTTON DIMMING!)
+6. BRIGHT NON-DIMMED SPOTLIGHT WALKTHROUGH OVERLAY (ZERO OVERFLOW!)
    ========================================================================= */
 #tx-tour-overlay {
   position: fixed;
@@ -720,7 +960,6 @@ html[data-tx-platform="macos"] body {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78);
 }
 
-/* Cutout Ring: Only darkens OUTSIDE the box — inside stays 100% full brightness! */
 #tx-tour-spotlight {
   position: fixed;
   z-index: 9602;
@@ -732,19 +971,39 @@ html[data-tx-platform="macos"] body {
     0 0 26px rgba(56, 189, 248, 0.90),
     inset 0 0 14px rgba(56, 189, 248, 0.22);
   pointer-events: none;
-  transition: left 0.26s cubic-bezier(0.22, 1, 0.36, 1), top 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s ease, height 0.26s ease;
+  transition: left 0.24s cubic-bezier(0.22, 1, 0.36, 1), top 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s ease, height 0.24s ease;
 }
 
 #tx-tour-bubble {
   position: fixed;
   z-index: 9604;
-  width: min(calc(100vw - 28px), 368px);
-  padding: 18px;
+  width: min(calc(100vw - 24px), 356px);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 16px 17px;
   border-radius: 22px;
   background: linear-gradient(155deg, #171B34 0%, #0A0C18 100%);
   border: 1px solid rgba(56, 189, 248, 0.58);
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  animation: txBubblePop 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
+  overflow: hidden;
+  animation: txBubblePop 0.20s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+/* Guarantee Shell Tour Back / Next Buttons NEVER Overflow */
+#tx-tour-bubble .tx-tour-footer,
+#tx-tour-bubble > div:last-child {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+#tx-tour-bubble button {
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }
 
 @keyframes txBubblePop {
@@ -753,7 +1012,7 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   7. IN-APP FLOATING MINI-REEL PLAYER (REPLACES tauri.localhost OS PiP!)
+7. IN-APP FLOATING MINI-REEL PLAYER (REPLACES tauri.localhost OS PiP!)
    ========================================================================= */
 #tx-mini-reel-pip {
   position: fixed;
@@ -834,7 +1093,7 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   8. THEME-GRADIENT LIQUID GLASS MOBILE BOTTOM DOCK
+8. THEME-GRADIENT LIQUID GLASS MOBILE BOTTOM DOCK (60FPS SMOOTH TRANSITION)
    ========================================================================= */
 #tx-native-dock {
   position: fixed;
@@ -846,10 +1105,10 @@ html[data-tx-platform="macos"] body {
   padding: 5px;
   border-radius: 26px;
   background:
-    linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(13, 16, 34, 0.90) 45%, rgba(14, 165, 233, 0.22) 100%),
-    rgba(8, 10, 20, 0.94);
-  backdrop-filter: saturate(200%) blur(22px);
-  -webkit-backdrop-filter: saturate(200%) blur(22px);
+    linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(13, 16, 34, 0.92) 45%, rgba(14, 165, 233, 0.22) 100%),
+    rgba(8, 10, 20, 0.95);
+  backdrop-filter: saturate(200%) blur(20px);
+  -webkit-backdrop-filter: saturate(200%) blur(20px);
   border: 1px solid rgba(167, 139, 250, 0.34);
   box-shadow:
     0 18px 42px rgba(0, 0, 0, 0.88),
@@ -860,15 +1119,16 @@ html[data-tx-platform="macos"] body {
   grid-template-columns: repeat(6, 1fr);
   align-items: center;
   touch-action: pan-x;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, padding 0.16s ease, width 0.16s ease;
+  will-change: transform, opacity;
+  transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
 }
 
 html[data-tx-platform="ios"] #tx-native-dock {
   border-radius: 9999px;
   width: min(calc(100vw - 20px), 440px);
   background: linear-gradient(135deg, rgba(139, 92, 246, 0.26) 0%, rgba(20, 24, 44, 0.74) 50%, rgba(56, 189, 248, 0.22) 100%);
-  backdrop-filter: saturate(230%) blur(32px);
-  -webkit-backdrop-filter: saturate(230%) blur(32px);
+  backdrop-filter: saturate(220%) blur(28px);
+  -webkit-backdrop-filter: saturate(220%) blur(28px);
   border: 1px solid rgba(255, 255, 255, 0.34);
 }
 
@@ -904,7 +1164,7 @@ html[data-tx-platform="ios"] #tx-native-dock {
 
 #tx-native-dock.is-scroll-hidden,
 #tx-native-dock.is-hidden-for-overlay {
-  transform: translate3d(-50%, 132px, 0) scale(0.92) !important;
+  transform: translate3d(-50%, 140px, 0) scale(0.92) !important;
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -923,7 +1183,7 @@ html[data-tx-platform="ios"] #tx-native-dock {
     0 0 14px rgba(56, 189, 248, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.46);
   transform: translate3d(calc(var(--tx-tab-idx, 0) * 100%), 0, 0);
-  transition: transform 0.20s cubic-bezier(0.22, 1.12, 0.36, 1), box-shadow 0.2s ease;
+  transition: transform 0.20s cubic-bezier(0.22, 1.12, 0.36, 1);
   pointer-events: none;
   z-index: 1;
 }
@@ -961,7 +1221,7 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
 .tx-dock-item.is-active i { color: #FFFFFF; transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.85)); }
 
 /* =========================================================================
-   9. SECURE PAYMENT SHIELD BAR, OBSIDIAN TOASTS, MODALS & SKELETON REFRESH
+9. SECURE PAYMENT SHIELD BAR, OBSIDIAN TOASTS, MODALS & SKELETON REFRESH
    ========================================================================= */
 #tx-secure-pay-bar {
   position: sticky;
@@ -1144,7 +1404,7 @@ body.tx-refresh-skeleton main #dailyCheckinCard::after {
 }
 
 /* =========================================================================
-   10. 3-TIER ADAPTIVE PERFORMANCE DEGRADATION (LITE / REDUCED MOTION)
+10. 3-TIER ADAPTIVE PERFORMANCE DEGRADATION (LITE / REDUCED MOTION)
    ========================================================================= */
 html[data-perf-tier="lite"] .glass-surface,
 html[data-perf-tier="lite"] #tx-native-dock,
@@ -1165,6 +1425,7 @@ html[data-perf-tier="lite"] body.tx-refresh-skeleton main .glass-surface::after 
 
 @media (prefers-reduced-motion: reduce) {
   .tx-splash-emblem-stage,
+  .tx-splash-shine::before,
   .tx-boot-skel-bar,
   .tx-mini-loader-ring,
   body.is-native-app.tx-page-entering main {
