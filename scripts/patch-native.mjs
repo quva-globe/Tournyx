@@ -168,7 +168,7 @@ function patchAndroid() {
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v12.0: Android 12–16 AudioDeviceInfo Speakerphone Routing)
+  // 2. Write TournyxVoiceService.java (v12.0: Android 12–16 AudioDeviceInfo + Notification Game Audio Toggle)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -200,11 +200,14 @@ public class TournyxVoiceService extends Service {
     public static final String ACTION_DISABLE_PROJECTION = "in.tournyx.app.VOICE_DISABLE_PROJECTION";
     public static final String ACTION_TOGGLE_MUTE = "in.tournyx.app.VOICE_TOGGLE_MUTE";
     public static final String ACTION_TOGGLE_SPEAKER = "in.tournyx.app.VOICE_TOGGLE_SPEAKER";
+    public static final String ACTION_TOGGLE_DEVICE_AUDIO = "in.tournyx.app.VOICE_TOGGLE_DEVICE_AUDIO";
+    public static final String ACTION_SET_DEVICE_AUDIO = "in.tournyx.app.VOICE_SET_DEVICE_AUDIO";
     public static final String ACTION_HANGUP = "in.tournyx.app.VOICE_HANGUP";
     public static final String ACTION_STOP = "in.tournyx.app.VOICE_STOP";
     public static final String BROADCAST_VOICE_EVENT = "in.tournyx.app.VOICE_EVENT";
 
     public static volatile boolean isVoiceRunning = false;
+    public static volatile boolean isDeviceAudioEnabled = true;
     public static volatile long hangupCooldownUntilMs = 0L;
 
     private String roomName = "Tournyx Squad Voice";
@@ -244,7 +247,7 @@ public class TournyxVoiceService extends Service {
         if (ACTION_HANGUP.equals(action)) {
             hangupCooldownUntilMs = System.currentTimeMillis() + 5000L;
             isVoiceRunning = false;
-            sendEventToApp("leave", isMuted, isSpeaker);
+            sendEventToApp("leave", isMuted, isSpeaker, isDeviceAudioEnabled);
             teardownAndStop();
             return START_NOT_STICKY;
         }
@@ -256,8 +259,28 @@ public class TournyxVoiceService extends Service {
             }
             isMuted = intent.getBooleanExtra("muted", isMuted);
             isSpeaker = intent.getBooleanExtra("speaker", isSpeaker);
+            if (intent.hasExtra("deviceAudio")) {
+                isDeviceAudioEnabled = intent.getBooleanExtra("deviceAudio", isDeviceAudioEnabled);
+            }
             applyAudioRouting(isSpeaker);
             updateNotification();
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_SET_DEVICE_AUDIO.equals(action)) {
+            isDeviceAudioEnabled = intent.getBooleanExtra("deviceAudio", isDeviceAudioEnabled);
+            if (isVoiceRunning) updateNotification();
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_TOGGLE_DEVICE_AUDIO.equals(action)) {
+            if (!isVoiceRunning) {
+                teardownAndStop();
+                return START_NOT_STICKY;
+            }
+            isDeviceAudioEnabled = !isDeviceAudioEnabled;
+            updateNotification();
+            sendEventToApp("device_audio", isMuted, isSpeaker, isDeviceAudioEnabled);
             return START_NOT_STICKY;
         }
 
@@ -268,7 +291,7 @@ public class TournyxVoiceService extends Service {
             }
             isMuted = !isMuted;
             updateNotification();
-            sendEventToApp("mute", isMuted, isSpeaker);
+            sendEventToApp("mute", isMuted, isSpeaker, isDeviceAudioEnabled);
             return START_NOT_STICKY;
         }
 
@@ -280,7 +303,7 @@ public class TournyxVoiceService extends Service {
             isSpeaker = !isSpeaker;
             applyAudioRouting(isSpeaker);
             updateNotification();
-            sendEventToApp("speaker", isMuted, isSpeaker);
+            sendEventToApp("speaker", isMuted, isSpeaker, isDeviceAudioEnabled);
             return START_NOT_STICKY;
         }
 
@@ -424,11 +447,14 @@ public class TournyxVoiceService extends Service {
         Intent hangupIntent = new Intent(this, TournyxVoiceService.class).setAction(ACTION_HANGUP);
         PendingIntent hangupPi = PendingIntent.getService(this, 103, hangupIntent, piFlags);
 
-        String statusText = (isProjectionActive ? "720p+ HD Screen Share • " : "Low-Latency Voice • ")
-            + (isMuted ? "Mic Muted" : "Mic Live")
-            + (isSpeaker ? " • Speaker" : " • Earpiece");
+        Intent devAudioIntent = new Intent(this, TournyxVoiceService.class).setAction(ACTION_TOGGLE_DEVICE_AUDIO);
+        PendingIntent devAudioPi = PendingIntent.getService(this, 104, devAudioIntent, piFlags);
 
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
+        String statusText = isProjectionActive
+            ? ("Screen Share (" + (isDeviceAudioEnabled ? "Game Audio ON" : "Game Audio OFF") + ") • " + (isMuted ? "Mic Muted" : "Mic Live"))
+            : ("Low-Latency Voice • " + (isMuted ? "Mic Muted" : "Mic Live") + (isSpeaker ? " • Speaker" : " • Earpiece"));
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(roomName)
             .setContentText(statusText)
@@ -438,18 +464,25 @@ public class TournyxVoiceService extends Service {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openPi)
-            .addAction(0, isMuted ? "Unmute" : "Mute", mutePi)
-            .addAction(0, isSpeaker ? "Earpiece" : "Speaker", spkPi)
-            .addAction(0, "Hang Up", hangupPi)
-            .build();
+            .addAction(0, isMuted ? "Unmute" : "Mute", mutePi);
+
+        if (isProjectionActive) {
+            builder.addAction(0, isDeviceAudioEnabled ? "Game Audio: ON" : "Game Audio: OFF", devAudioPi);
+        } else {
+            builder.addAction(0, isSpeaker ? "Earpiece" : "Speaker", spkPi);
+        }
+
+        builder.addAction(0, "Hang Up", hangupPi);
+        return builder.build();
     }
 
-    private void sendEventToApp(String actionName, boolean muted, boolean speaker) {
+    private void sendEventToApp(String actionName, boolean muted, boolean speaker, boolean deviceAudio) {
         Intent evt = new Intent(BROADCAST_VOICE_EVENT);
         evt.setPackage(getPackageName());
         evt.putExtra("action", actionName);
         evt.putExtra("muted", muted);
         evt.putExtra("speaker", speaker);
+        evt.putExtra("deviceAudio", deviceAudio);
         sendBroadcast(evt);
     }
 
@@ -490,7 +523,7 @@ public class TournyxVoiceService extends Service {
             NotificationChannel ch = new NotificationChannel(
                 CHANNEL_ID, "Tournyx Squad Voice", NotificationManager.IMPORTANCE_LOW
             );
-            ch.setDescription("Keeps Clan Voice and 720p+ HD Screen Sharing live with Low-Latency Wi-Fi Lock while gaming");
+            ch.setDescription("Keeps Clan Voice, Game Audio Capture & Screen Sharing live with Low-Latency Wi-Fi Lock");
             ch.setSound(null, null);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
@@ -522,9 +555,9 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v12.0: Android 12–16 Speakerphone Fix).");
-
-  // 3. Patch MainActivity.java (v12.0: 60 FPS Smooth Default + One-Time Update Cache Refresh + Autoplay Reels)
+  console.log("✅ Generated TournyxVoiceService.java (v12.0: AudioDeviceInfo + Notification Game Audio Toggle).");
+// === END PATCH-NATIVE PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+// 3. Patch MainActivity.java (v12.0: 60 FPS Smooth Default + Internal Game Audio Capture + Version-Bump Cache Clear + Autoplay Reels)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -550,8 +583,12 @@ import android.hardware.display.VirtualDisplay;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
+import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioPlaybackCaptureConfiguration;
+import android.media.AudioRecord;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.projection.MediaProjection;
@@ -563,6 +600,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.Process;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
@@ -658,6 +696,13 @@ public class MainActivity extends BridgeActivity {
     private Handler captureHandler;
     private volatile long lastFrameSentMs = 0L;
 
+    // Android 10+ Internal Game / Device Audio Capture (48kHz PCM16 Mono)
+    private volatile boolean streamDeviceAudioEnabled = true;
+    private volatile boolean audioCaptureRunning = false;
+    private AudioRecord internalAudioRecord;
+    private Thread internalAudioThread;
+    private final Object audioCaptureLock = new Object();
+
     // 720p–1080p HD Screen Share defaults (22–30fps)
     private volatile int shareMaxShortSide = 720;
     private volatile long shareFrameIntervalMs = 45L;
@@ -673,12 +718,26 @@ public class MainActivity extends BridgeActivity {
             String action = intent.getStringExtra("action");
             boolean muted = intent.getBooleanExtra("muted", false);
             boolean speaker = intent.getBooleanExtra("speaker", true);
-            if ("leave".equals(action)) stopScreenShareInternal();
+            boolean deviceAudio = intent.getBooleanExtra("deviceAudio", TournyxVoiceService.isDeviceAudioEnabled);
+
+            if ("leave".equals(action)) {
+                stopScreenShareInternal();
+            } else if ("device_audio".equals(action)) {
+                streamDeviceAudioEnabled = deviceAudio;
+                TournyxVoiceService.isDeviceAudioEnabled = deviceAudio;
+                if (deviceAudio && mediaProjection != null) {
+                    startInternalAudioCapture();
+                } else {
+                    stopInternalAudioCapture();
+                }
+            }
+
             JSONObject payload = new JSONObject();
             try {
                 payload.put("action", action != null ? action : "");
                 payload.put("muted", muted);
                 payload.put("speaker", speaker);
+                payload.put("deviceAudio", deviceAudio);
             } catch (Exception ignored) {}
             dispatchJsEvent("tournyx:native-voice-action", payload.toString());
         }
@@ -1360,6 +1419,8 @@ public class MainActivity extends BridgeActivity {
                 obj.put("gameMode", activeGameModeLabel);
                 obj.put("hardwareAccelerated", true);
                 obj.put("shareShortSide", shareMaxShortSide);
+                obj.put("internalAudioSupported", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
+                obj.put("deviceAudioEnabled", streamDeviceAudioEnabled);
             } catch (Exception ignored) {}
             return obj.toString();
         }
@@ -1423,6 +1484,31 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void setStreamDeviceAudio(boolean enabled) {
+            streamDeviceAudioEnabled = enabled;
+            TournyxVoiceService.isDeviceAudioEnabled = enabled;
+            mainHandler.post(() -> {
+                if (TournyxVoiceService.isVoiceRunning) {
+                    try {
+                        Intent svc = new Intent(MainActivity.this, TournyxVoiceService.class);
+                        svc.setAction(TournyxVoiceService.ACTION_SET_DEVICE_AUDIO);
+                        svc.putExtra("deviceAudio", enabled);
+                        startService(svc);
+                    } catch (Exception ignored) {}
+                }
+                if (mediaProjection != null) {
+                    if (enabled) startInternalAudioCapture();
+                    else stopInternalAudioCapture();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isStreamDeviceAudioEnabled() {
+            return streamDeviceAudioEnabled;
+        }
+
+        @JavascriptInterface
         public void startVoiceService(String roomName) {
             if (System.currentTimeMillis() < TournyxVoiceService.hangupCooldownUntilMs) return;
             Intent svc = new Intent(MainActivity.this, TournyxVoiceService.class);
@@ -1439,6 +1525,7 @@ public class MainActivity extends BridgeActivity {
             svc.putExtra("roomName", roomName != null ? roomName : "Tournyx Squad Voice");
             svc.putExtra("muted", muted);
             svc.putExtra("speaker", speaker);
+            svc.putExtra("deviceAudio", streamDeviceAudioEnabled);
             startService(svc);
         }
 
@@ -1521,6 +1608,119 @@ public class MainActivity extends BridgeActivity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
+    // Android 10+ (API 29+) Internal Game / Media Audio Capture Loop
+    @SuppressLint("MissingPermission")
+    private void startInternalAudioCapture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        if (!streamDeviceAudioEnabled || mediaProjection == null) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        synchronized (audioCaptureLock) {
+            if (audioCaptureRunning && internalAudioRecord != null) return;
+            stopInternalAudioCaptureLocked();
+
+            try {
+                AudioPlaybackCaptureConfiguration config =
+                    new AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
+                        .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                        .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                        .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                        .build();
+
+                final int sampleRate = 48000;
+                final int channelMask = AudioFormat.CHANNEL_IN_MONO;
+                final int encoding = AudioFormat.ENCODING_PCM_16BIT;
+                int minBuf = AudioRecord.getMinBufferSize(sampleRate, channelMask, encoding);
+                final int chunkBytes = 3840; // ~40ms of 48kHz mono PCM16
+                int bufBytes = Math.max(minBuf * 2, chunkBytes * 2);
+
+                AudioFormat audioFormat = new AudioFormat.Builder()
+                    .setEncoding(encoding)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(channelMask)
+                    .build();
+
+                AudioRecord recorder = new AudioRecord.Builder()
+                    .setAudioFormat(audioFormat)
+                    .setBufferSizeInBytes(bufBytes)
+                    .setAudioPlaybackCaptureConfig(config)
+                    .build();
+
+                if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                    try { recorder.release(); } catch (Exception ignored) {}
+                    return;
+                }
+
+                internalAudioRecord = recorder;
+                audioCaptureRunning = true;
+                recorder.startRecording();
+
+                internalAudioThread = new Thread(() -> {
+                    try { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO); } catch (Exception ignored) {}
+                    byte[] pcmBuf = new byte[chunkBytes];
+
+                    while (audioCaptureRunning && streamDeviceAudioEnabled) {
+                        AudioRecord activeRec;
+                        synchronized (audioCaptureLock) {
+                            activeRec = internalAudioRecord;
+                        }
+                        if (activeRec == null) break;
+
+                        int read = 0;
+                        try {
+                            read = activeRec.read(pcmBuf, 0, pcmBuf.length);
+                        } catch (Exception e) {
+                            break;
+                        }
+                        if (read <= 0) continue;
+
+                        // Fast silence gate so quiet screens don't flood the JS bridge
+                        int maxAmp = 0;
+                        for (int i = 0; i + 1 < read; i += 2) {
+                            int sample = (pcmBuf[i] & 0xFF) | (pcmBuf[i + 1] << 8);
+                            int abs = Math.abs((short) sample);
+                            if (abs > maxAmp) maxAmp = abs;
+                        }
+                        if (maxAmp < 140) continue;
+
+                        try {
+                            String b64 = Base64.encodeToString(pcmBuf, 0, read, Base64.NO_WRAP);
+                            JSONObject audioPayload = new JSONObject();
+                            audioPayload.put("pcm", b64);
+                            audioPayload.put("sampleRate", sampleRate);
+                            audioPayload.put("channels", 1);
+                            dispatchJsEvent("tournyx:screen-audio", audioPayload.toString());
+                        } catch (Exception ignored) {}
+                    }
+                }, "TournyxInternalAudioCapture");
+                internalAudioThread.start();
+            } catch (Throwable ignored) {
+                stopInternalAudioCaptureLocked();
+            }
+        }
+    }
+
+    private void stopInternalAudioCapture() {
+        synchronized (audioCaptureLock) {
+            stopInternalAudioCaptureLocked();
+        }
+    }
+
+    private void stopInternalAudioCaptureLocked() {
+        audioCaptureRunning = false;
+        if (internalAudioRecord != null) {
+            try { internalAudioRecord.stop(); } catch (Exception ignored) {}
+            try { internalAudioRecord.release(); } catch (Exception ignored) {}
+            internalAudioRecord = null;
+        }
+        if (internalAudioThread != null) {
+            try { internalAudioThread.interrupt(); } catch (Exception ignored) {}
+            internalAudioThread = null;
+        }
+    }
+
     private void startMediaProjectionCapture(int resultCode, Intent data) {
         try {
             stopScreenShareInternal();
@@ -1591,9 +1791,15 @@ public class MainActivity extends BridgeActivity {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader.getSurface(), null, captureHandler
             );
 
+            // Launch Android 10+ internal game/device audio capture if enabled
+            if (streamDeviceAudioEnabled) {
+                startInternalAudioCapture();
+            }
+
             JSONObject readyPayload = new JSONObject();
             readyPayload.put("width", captureWidth);
             readyPayload.put("height", captureHeight);
+            readyPayload.put("deviceAudio", streamDeviceAudioEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
             dispatchJsEvent("tournyx:screen-share-ready", readyPayload.toString());
         } catch (Exception e) {
             stopScreenShareInternal();
@@ -1603,6 +1809,7 @@ public class MainActivity extends BridgeActivity {
 
     private void stopScreenShareInternal() {
         shareFrameBusy = false;
+        stopInternalAudioCapture();
         try { if (virtualDisplay != null) virtualDisplay.release(); } catch (Exception ignored) {}
         virtualDisplay = null;
         try { if (imageReader != null) imageReader.close(); } catch (Exception ignored) {}
@@ -1709,7 +1916,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v12.0: 60 FPS Smooth Default + Version-Bump Cache Clear + Autoplay Reels).");
+  console.log("✅ Patched MainActivity.java (v12.0: 60 FPS Smooth Default + Internal Game Audio Capture + Version-Bump Cache Clear + Autoplay Reels).");
 
   // 4. Patch Pure-Black #000000 Cold Launch Theme for Android <= 11 AND Android 12+ (API 31+)
   const resDir = path.join(ROOT, "android", "app", "src", "main", "res");
