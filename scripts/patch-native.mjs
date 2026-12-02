@@ -21,7 +21,7 @@ function patchAndroid() {
     return;
   }
 
-  // 0. Write Official Android Game Mode Config (Activates Device Game Engine / Game Turbo / Ultra Game Mode)
+  // 0. Write Official Android Game Mode Config (Supports Battery 60fps & Performance Mode)
   const xmlDir = path.join(ROOT, "android", "app", "src", "main", "res", "xml");
   fs.mkdirSync(xmlDir, { recursive: true });
   const gameModeXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -149,7 +149,7 @@ function patchAndroid() {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v11.3.2: Native Game Mode + Verified App Links).");
+  console.log("✅ Patched AndroidManifest.xml (v12.0: Native Game Mode + Verified App Links).");
 
   // 1B. Add Google Play In-App Flexible Update dependency cleanly to android/app/build.gradle
   const appGradlePath = path.join(ROOT, "android", "app", "build.gradle");
@@ -168,7 +168,7 @@ function patchAndroid() {
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v11.3.2: Android 12–16 AudioDeviceInfo Speakerphone Routing)
+  // 2. Write TournyxVoiceService.java (v12.0: Android 12–16 AudioDeviceInfo Speakerphone Routing)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -522,9 +522,9 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v11.3.2: Android 12–16 Speakerphone Fix).");
-// === END PART 1 OF 2 — PASTE PART 2 DIRECTLY BELOW THIS LINE ===
-  // 3. Patch MainActivity.java (v11.3.2: 720p–1080p HD Screen Share, 120Hz/144Hz Toggle, Deep Links & Play Updater)
+  console.log("✅ Generated TournyxVoiceService.java (v12.0: Android 12–16 Speakerphone Fix).");
+
+  // 3. Patch MainActivity.java (v12.0: 60 FPS Smooth Default + One-Time Update Cache Refresh + Autoplay Reels)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -539,6 +539,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -643,7 +644,7 @@ public class MainActivity extends BridgeActivity {
     private FrameLayout customVideoContainer;
 
     private float activeRefreshRateHz = 60.0f;
-    private String activeGameModeLabel = "STANDARD";
+    private String activeGameModeLabel = "60FPS_SMOOTH";
 
     private boolean permissionDialogShowing = false;
     private boolean pendingAllPermsAfterCurrent = false;
@@ -694,7 +695,8 @@ public class MainActivity extends BridgeActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         }
 
-        activateNativeGameEngineBoost(true);
+        // Default to smooth, power-efficient 60 FPS; high-refresh activates only if user opts in via Settings
+        activateNativeGameEngineBoost(false);
         ensureRoomAlertChannel();
         if (isInstalledFromPlayStore()) {
             checkGooglePlayFlexibleUpdate();
@@ -720,6 +722,18 @@ public class MainActivity extends BridgeActivity {
                     webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
                 } catch (Exception ignored) {}
             }
+
+            // One-time WebView HTTP cache clear whenever APK version upgrades (guarantees fresh banners & UI)
+            try {
+                SharedPreferences prefs = getSharedPreferences("tournyx_native_prefs", Context.MODE_PRIVATE);
+                long curVer = getCurrentVersionCodeInternal();
+                long lastVer = prefs.getLong("last_cleared_version_code", -1L);
+                if (lastVer != curVer) {
+                    webView.clearCache(true);
+                    prefs.edit().putLong("last_cleared_version_code", curVer).apply();
+                }
+            } catch (Exception ignored) {}
+
             webView.addJavascriptInterface(new TournyxNativeJsBridge(), "TournyxAndroidBridge");
 
             WebSettings settings = webView.getSettings();
@@ -730,6 +744,10 @@ public class MainActivity extends BridgeActivity {
             settings.setAllowFileAccess(false);
             settings.setCacheMode(WebSettings.LOAD_DEFAULT);
             settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setJavaScriptCanOpenWindowsAutomatically(true);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            }
 
             webView.setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
                 @Override
@@ -896,11 +914,10 @@ public class MainActivity extends BridgeActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return info.getLongVersionCode();
             return info.versionCode;
         } catch (Exception e) {
-            return 1132L;
+            return 1200L;
         }
     }
 
-    // Reflection-safe Google Play Flexible Update check (zero crashes on sideloaded APKs)
     private void checkGooglePlayFlexibleUpdate() {
         try {
             Class<?> factoryCls = Class.forName("com.google.android.play.core.appupdate.AppUpdateManagerFactory");
@@ -946,23 +963,33 @@ public class MainActivity extends BridgeActivity {
                 if (display != null) {
                     Display.Mode current = display.getMode();
                     Display.Mode targetMode = current;
+                    float bestDiff60 = Math.abs(current.getRefreshRate() - 60.0f);
+
                     for (Display.Mode m : display.getSupportedModes()) {
                         if (m.getPhysicalWidth() == current.getPhysicalWidth()
                             && m.getPhysicalHeight() == current.getPhysicalHeight()) {
-                            if (preferHighestHz && m.getRefreshRate() > targetMode.getRefreshRate()) {
-                                targetMode = m;
-                            } else if (!preferHighestHz && m.getRefreshRate() >= 59.0f && m.getRefreshRate() < targetMode.getRefreshRate()) {
-                                targetMode = m;
+                            if (preferHighestHz) {
+                                if (m.getRefreshRate() > targetMode.getRefreshRate()) {
+                                    targetMode = m;
+                                }
+                            } else {
+                                float diff = Math.abs(m.getRefreshRate() - 60.0f);
+                                if (diff < bestDiff60) {
+                                    bestDiff60 = diff;
+                                    targetMode = m;
+                                }
                             }
                         }
                     }
+
                     WindowManager.LayoutParams lp = getWindow().getAttributes();
                     lp.preferredDisplayModeId = targetMode.getModeId();
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        lp.preferredRefreshRate = targetMode.getRefreshRate();
+                        lp.preferredRefreshRate = preferHighestHz ? targetMode.getRefreshRate() : 60.0f;
                     }
                     getWindow().setAttributes(lp);
-                    activeRefreshRateHz = targetMode.getRefreshRate();
+                    activeRefreshRateHz = preferHighestHz ? targetMode.getRefreshRate() : 60.0f;
+                    activeGameModeLabel = preferHighestHz ? "HIGH_REFRESH" : "60FPS_SMOOTH";
                 }
             }
         } catch (Exception ignored) {}
@@ -970,7 +997,7 @@ public class MainActivity extends BridgeActivity {
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 Object gm = getSystemService("game");
-                if (gm != null) {
+                if (gm != null && preferHighestHz) {
                     Method getMode = gm.getClass().getMethod("getGameMode");
                     Object modeVal = getMode.invoke(gm);
                     int modeInt = modeVal instanceof Integer ? (Integer) modeVal : 1;
@@ -1682,7 +1709,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v11.3.2: 720p–1080p HD Screen Share, 120Hz/144Hz Toggle, Deep Links & Play Updater).");
+  console.log("✅ Patched MainActivity.java (v12.0: 60 FPS Smooth Default + Version-Bump Cache Clear + Autoplay Reels).");
 
   // 4. Patch Pure-Black #000000 Cold Launch Theme for Android <= 11 AND Android 12+ (API 31+)
   const resDir = path.join(ROOT, "android", "app", "src", "main", "res");
@@ -1855,7 +1882,7 @@ function patchIOS() {
   if (additions.length > 0) {
     plist = plist.replace(/<\/dict>\s*<\/plist>/i, `${additions.join("\n")}\n</dict>\n</plist>`);
     fs.writeFileSync(plistPath, plist, "utf8");
-    console.log("✅ Patched iOS Info.plist (v11.3.2: 120Hz ProMotion + ATS + UPI).");
+    console.log("✅ Patched iOS Info.plist (v12.0: ATS + UPI + Deep Links).");
   }
 
   const privacyManifest = `<?xml version="1.0" encoding="UTF-8"?>
