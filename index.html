@@ -48,7 +48,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" as="image" href="logo-full.png">
 
-  <!-- PRE-PAINT NATIVE APP SHELL & 3-TIER 120Hz/144Hz GRAPHICS DETECTOR -->
+  <!-- PRE-PAINT NATIVE APP SHELL & SMOOTH 60 FPS GRAPHICS DETECTOR -->
   <script>
     (function() {
       try {
@@ -79,6 +79,8 @@
           (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
         ) {
           document.documentElement.setAttribute("data-perf-tier", "lite");
+        } else {
+          document.documentElement.setAttribute("data-perf-tier", "balanced");
         }
       } catch (e) {}
     })();
@@ -162,10 +164,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Video Player Engine CSS, Native Bridge & App Redirect -->
+  <!-- Shared Theme, Native Shell CSS, Video Player CSS, Bridge, Guide, i18n & App Redirect -->
   <link rel="stylesheet" href="styles/tournyx-theme.css">
+  <link rel="stylesheet" href="styles/native-app-shell.css">
   <link rel="stylesheet" href="styles/video-player.css">
   <script src="native-bridge.js" defer></script>
+  <script src="js/tournyx-guide.js" defer></script>
   <script src="js/tournyx-i18n.js" defer></script>
   <script src="app-redirect.js" defer></script>
 
@@ -242,7 +246,7 @@
       padding: 0;
       background-color: var(--bg-canvas);
       scroll-behavior: smooth;
-      font-size: clamp(15px, 0.25vw + 14px, 16px);
+      font-size: clamp(14.5px, 0.25vw + 13.5px, 15.5px);
     }
 
     body {
@@ -283,22 +287,134 @@
         radial-gradient(500px circle at 50% 106%, rgba(245, 158, 11, 0.06), transparent 60%);
     }
 
+    /* =========================================================================
+       FIX SIDEBAR & DRAWER GRAPHICS / LOW-DATA CARD (NEVER CRASHES ON WEB/APP)
+       ========================================================================= */
+    #desktopSidebar .tx-drawer-meta-card,
+    #commandDrawer .tx-drawer-meta-card {
+      margin: 12px 2px 4px !important;
+      padding: 11px !important;
+      border-radius: 15px !important;
+      background: linear-gradient(155deg, rgba(139, 92, 246, 0.16) 0%, rgba(12, 15, 28, 0.96) 55%, rgba(8, 10, 20, 0.99) 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.28) !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 8px !important;
+      width: calc(100% - 4px) !important;
+      box-sizing: border-box !important;
+    }
+    #desktopSidebar .tx-drawer-meta-row,
+    #commandDrawer .tx-drawer-meta-row {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+      width: 100% !important;
+    }
+    #desktopSidebar .tx-drawer-gfx-btn,
+    #commandDrawer .tx-drawer-gfx-btn {
+      padding: 4px 9px !important;
+      border-radius: 9999px !important;
+      border: 1px solid rgba(56, 189, 248, 0.48) !important;
+      background: rgba(56, 189, 248, 0.15) !important;
+      color: #38BDF8 !important;
+      font-family: "JetBrains Mono", monospace !important;
+      font-size: 9.5px !important;
+      font-weight: 800 !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      cursor: pointer !important;
+    }
+    body.sidebar-collapsed #desktopSidebar .tx-drawer-meta-card {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       MOBILE HEADER WALLET PILL ANTI-OVERFLOW LOCK
+       ========================================================================= */
+    @media (max-width: 520px) {
+      header > div {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+        gap: 6px !important;
+        height: 58px !important;
+      }
+      header .tx-brand-crest {
+        width: 28px !important;
+        height: 28px !important;
+        border-radius: 9px !important;
+      }
+      header .font-orbitron {
+        font-size: 12px !important;
+        letter-spacing: 0.03em !important;
+      }
+      #hdrWalletPill {
+        min-height: 32px !important;
+        height: 32px !important;
+        padding: 0 8px !important;
+        gap: 5px !important;
+        max-width: 142px !important;
+        overflow: hidden !important;
+      }
+      #hdrWalletPill span {
+        font-size: 10.5px !important;
+        white-space: nowrap !important;
+      }
+      header button.w-10.h-10 {
+        width: 34px !important;
+        height: 34px !important;
+        min-width: 34px !important;
+      }
+    }
+
+    /* =========================================================================
+       ANIMATED FESTIVAL SPOTLIGHT BANNER (VISIBLE ON MOBILE APP, DESKTOP & WEB!)
+       ========================================================================= */
+    .tx-fest-banner-shell {
+      position: relative;
+      padding: 1.5px;
+      border-radius: 24px;
+      background: linear-gradient(120deg, #F59E0B 0%, #EC4899 35%, #8B5CF6 68%, #38BDF8 100%);
+      box-shadow: 0 18px 42px -16px rgba(245, 158, 11, 0.45);
+      overflow: hidden;
+    }
+    .tx-fest-banner-inner {
+      position: relative;
+      border-radius: 22.5px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #160B28 0%, #0D1022 50%, #07131D 100%);
+      padding: 15px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tx-fest-shimmer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(108deg, transparent 25%, rgba(251, 191, 36, 0.14) 50%, transparent 75%);
+      transform: translate3d(-100%, 0, 0);
+      animation: txFestShimmer 4.2s ease-in-out infinite;
+    }
+    @keyframes txFestShimmer {
+      0%   { transform: translate3d(-100%, 0, 0); }
+      60%  { transform: translate3d(130%, 0, 0); }
+      100% { transform: translate3d(130%, 0, 0); }
+    }
+    html[data-perf-tier="lite"] .tx-fest-shimmer { animation: none !important; }
+
     /* SUBTLE PAGE-SWITCHING PROGRESS LINE & CORNER SPINNER */
     #txPageSwitchLine {
       position: fixed;
       top: env(safe-area-inset-top, 0px);
-      left: 0;
-      right: 0;
-      height: 3px;
-      z-index: 9800;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.18s ease;
+      left: 0; right: 0; height: 3px;
+      z-index: 9800; pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
     }
     #txPageSwitchLine.is-active { opacity: 1; }
     #txPageSwitchFill {
-      height: 100%;
-      width: 0%;
+      height: 100%; width: 0%;
       background: linear-gradient(90deg, #8B5CF6 0%, #38BDF8 55%, #F59E0B 100%);
       box-shadow: 0 0 12px rgba(56, 189, 248, 0.72);
       transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -307,48 +423,36 @@
     #txPageSwitchPill {
       position: fixed;
       top: calc(env(safe-area-inset-top, 0px) + 74px);
-      right: 16px;
-      z-index: 9790;
-      padding: 7px 12px;
-      border-radius: 9999px;
+      right: 16px; z-index: 9790;
+      padding: 7px 12px; border-radius: 9999px;
       background: rgba(14, 17, 30, 0.92);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.18);
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: center;
-      gap: 8px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #E2E8F0;
+      display: none; align-items: center; gap: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; color: #E2E8F0;
       pointer-events: none;
     }
     #txPageSwitchPill.is-active { display: inline-flex; }
     .tx-mini-ring {
-      width: 14px;
-      height: 14px;
-      border-radius: 9999px;
+      width: 14px; height: 14px; border-radius: 9999px;
       border: 2px solid rgba(255, 255, 255, 0.16);
-      border-top-color: #38BDF8;
-      border-right-color: #8B5CF6;
+      border-top-color: #38BDF8; border-right-color: #8B5CF6;
       animation: txSpin 0.65s linear infinite;
     }
     @keyframes txSpin { to { transform: rotate(360deg); } }
 
-    /* LIQUID GLASS SURFACES + 120Hz/144Hz ZERO-OVERDRAW SCROLLING CARDS */
+    /* LIQUID GLASS SURFACES + 60FPS SMOOTH ZERO-OVERDRAW SCROLLING CARDS */
     .glass-surface {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(16, 19, 32, 0.90) 38%, rgba(9, 11, 20, 0.97) 100%);
-      backdrop-filter: blur(14px) saturate(145%);
-      -webkit-backdrop-filter: blur(14px) saturate(145%);
+      backdrop-filter: blur(12px) saturate(145%);
+      -webkit-backdrop-filter: blur(12px) saturate(145%);
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.16);
       transition: border-color 0.2s ease, transform 0.16s ease;
     }
     .glass-surface-hover:hover { border-color: rgba(139, 92, 246, 0.45); }
 
-    /* Zero-Overdraw Pre-Composited Specular Glass for 120Hz/144Hz Scrolling Feed & Lobbies */
     .tx-fast-card {
       background: linear-gradient(155deg, rgba(24, 28, 50, 0.94) 0%, rgba(12, 14, 24, 0.97) 48%, rgba(8, 10, 18, 0.99) 100%);
       border: 1px solid rgba(255, 255, 255, 0.11);
@@ -376,8 +480,8 @@
 
     .liquid-btn {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(22, 25, 44, 0.72) 50%, rgba(11, 13, 24, 0.88) 100%);
-      backdrop-filter: saturate(190%) blur(18px);
-      -webkit-backdrop-filter: saturate(190%) blur(18px);
+      backdrop-filter: saturate(170%) blur(14px);
+      -webkit-backdrop-filter: saturate(170%) blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(139, 92, 246, 0.16);
       color: #F8FAFC;
@@ -388,8 +492,7 @@
 
     .btn-primary {
       background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 48%, #38BDF8 100%);
-      color: #FFFFFF;
-      font-weight: 800;
+      color: #FFFFFF; font-weight: 800;
       border: 1px solid rgba(255, 255, 255, 0.26);
       box-shadow: 0 10px 26px -8px rgba(139, 92, 246, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       transition: transform 0.14s ease, filter 0.18s ease;
@@ -400,8 +503,7 @@
 
     .btn-gold {
       background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 55%, #EA580C 100%);
-      color: #090600;
-      font-weight: 800;
+      color: #090600; font-weight: 800;
       border: 1px solid rgba(255, 255, 255, 0.32);
       box-shadow: 0 10px 24px -8px rgba(245, 158, 11, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.45);
       transition: transform 0.14s ease, filter 0.18s ease;
@@ -412,8 +514,7 @@
 
     .btn-emerald {
       background: linear-gradient(135deg, #10B981 0%, #059669 55%, #0EA5E9 100%);
-      color: #FFFFFF;
-      font-weight: 800;
+      color: #FFFFFF; font-weight: 800;
       border: 1px solid rgba(255, 255, 255, 0.25);
       box-shadow: 0 10px 24px -8px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       transition: transform 0.14s ease, filter 0.18s ease;
@@ -423,162 +524,101 @@
     .btn-ghost {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #E2E8F0;
-      font-weight: 600;
+      color: #E2E8F0; font-weight: 600;
       transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
     }
     .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.26); color: #FFFFFF; }
     .btn-ghost:active:not(:disabled) { transform: scale(0.96); }
 
-    /* =========================================================================
-       UPGRADED ANIMATED DESKTOP & MOBILE LIQUID-GLASS HERO SHOWCASE
-       Fixes Empty Right Column & Missing Animated Inner Components on Desktop!
-       ========================================================================= */
+    /* ANIMATED LIQUID-GLASS HERO SHOWCASE */
     .tx-glass-hero-frame {
-      position: relative;
-      padding: 1.5px;
-      border-radius: 28px;
+      position: relative; padding: 1.5px; border-radius: 28px;
       background: linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0%, rgba(139, 92, 246, 0.62) 34%, rgba(56, 189, 248, 0.56) 68%, rgba(245, 158, 11, 0.34) 100%);
       box-shadow: 0 24px 58px -18px rgba(0, 0, 0, 0.90), 0 0 42px -14px rgba(139, 92, 246, 0.38);
     }
     .tx-glass-hero-inner {
-      position: relative;
-      border-radius: 26.5px;
-      overflow: hidden;
-      background: #080A14;
-      min-height: clamp(232px, 34vh, 326px);
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
+      position: relative; border-radius: 26.5px; overflow: hidden; background: #080A14;
+      min-height: clamp(220px, 32vh, 318px);
+      display: flex; flex-direction: column; justify-content: flex-end;
       padding: 20px 18px 18px;
     }
     @media (min-width: 1024px) {
-      .tx-glass-hero-inner {
-        padding: 28px 32px 26px;
-        min-height: 318px;
-        justify-content: center;
-      }
+      .tx-glass-hero-inner { padding: 28px 32px 26px; min-height: 310px; justify-content: center; }
     }
     .tx-glass-hero-inner::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 26.5px;
+      content: ""; position: absolute; inset: 0; border-radius: 26.5px;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1px 0 rgba(255, 255, 255, 0.10);
-      pointer-events: none;
-      z-index: 6;
+      pointer-events: none; z-index: 6;
     }
 
-    /* Animated Cyber Perspective Grid + Sweeping Specular Light Beam */
     .tx-hero-cyber-grid {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      pointer-events: none;
+      position: absolute; inset: 0; z-index: 2; pointer-events: none;
       background-image:
         linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
         linear-gradient(90deg, rgba(139, 92, 246, 0.08) 1px, transparent 1px);
       background-size: 38px 38px;
       mask-image: radial-gradient(ellipse 80% 75% at 75% 45%, #000 18%, transparent 78%);
       -webkit-mask-image: radial-gradient(ellipse 80% 75% at 75% 45%, #000 18%, transparent 78%);
-      animation: txHeroGridFloat 14s linear infinite;
-      will-change: transform;
+      animation: txHeroGridFloat 14s linear infinite; will-change: transform;
     }
-    @keyframes txHeroGridFloat {
-      0%   { transform: translate3d(0, 0, 0); }
-      100% { transform: translate3d(-38px, 38px, 0); }
-    }
+    @keyframes txHeroGridFloat { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-38px, 38px, 0); } }
 
     .tx-hero-light-sweep {
-      position: absolute;
-      top: -30%;
-      bottom: -30%;
-      left: -40%;
-      width: 34%;
-      z-index: 3;
-      pointer-events: none;
+      position: absolute; top: -30%; bottom: -30%; left: -40%; width: 34%; z-index: 3; pointer-events: none;
       background: linear-gradient(95deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
-      transform: skewX(-22deg);
-      animation: txHeroSweep 5.8s cubic-bezier(0.25, 0.85, 0.3, 1) infinite;
-      will-change: transform;
+      transform: skewX(-22deg); animation: txHeroSweep 5.8s cubic-bezier(0.25, 0.85, 0.3, 1) infinite; will-change: transform;
     }
     @keyframes txHeroSweep {
-      0%   { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
-      18%  { opacity: 1; }
-      52%  { transform: translate3d(440%, 0, 0) skewX(-22deg); opacity: 0; }
+      0% { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
+      18% { opacity: 1; }
+      52% { transform: translate3d(440%, 0, 0) skewX(-22deg); opacity: 0; }
       100% { transform: translate3d(440%, 0, 0) skewX(-22deg); opacity: 0; }
     }
 
-    /* Desktop Right-Side Animated Floating Command Card + Orbital Emblem */
     .tx-hero-float-card {
       background: linear-gradient(150deg, rgba(22, 26, 52, 0.86) 0%, rgba(10, 12, 24, 0.94) 100%);
       border: 1px solid rgba(56, 189, 248, 0.38);
       box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      animation: txHeroCardHover 4.8s ease-in-out infinite;
-      will-change: transform;
+      animation: txHeroCardHover 4.8s ease-in-out infinite; will-change: transform;
     }
-    @keyframes txHeroCardHover {
-      0%, 100% { transform: translate3d(0, 0, 0); }
-      50%      { transform: translate3d(0, -6px, 0); }
-    }
+    @keyframes txHeroCardHover { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -6px, 0); } }
 
     .tx-hero-orbit-ring {
-      position: absolute;
-      inset: -7px;
-      border-radius: 22px;
+      position: absolute; inset: -7px; border-radius: 22px;
       border: 1.5px dashed rgba(56, 189, 248, 0.65);
-      animation: txHeroOrbit 16s linear infinite;
-      pointer-events: none;
+      animation: txHeroOrbit 16s linear infinite; pointer-events: none;
     }
-    @keyframes txHeroOrbit {
-      from { transform: rotate(0deg); }
-      to   { transform: rotate(360deg); }
-    }
+    @keyframes txHeroOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-    .tx-eq-bar {
-      width: 3px;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, #38BDF8, #10B981);
-      animation: txEqPulse 1.1s ease-in-out infinite alternate;
-    }
+    .tx-eq-bar { width: 3px; border-radius: 9999px; background: linear-gradient(180deg, #38BDF8, #10B981); animation: txEqPulse 1.1s ease-in-out infinite alternate; }
     .tx-eq-bar:nth-child(2) { animation-delay: 0.18s; }
     .tx-eq-bar:nth-child(3) { animation-delay: 0.36s; }
     .tx-eq-bar:nth-child(4) { animation-delay: 0.54s; }
-    @keyframes txEqPulse {
-      from { transform: scaleY(0.32); }
-      to   { transform: scaleY(1); }
-    }
+    @keyframes txEqPulse { from { transform: scaleY(0.32); } to { transform: scaleY(1); } }
 
     .tx-brand-crest {
-      border-radius: 12px;
-      overflow: hidden;
-      background: #100822;
+      border-radius: 12px; overflow: hidden; background: #100822;
       border: 1px solid rgba(255, 255, 255, 0.24);
       box-shadow: 0 6px 18px rgba(139, 92, 246, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.30);
       flex-shrink: 0;
     }
 
-    /* DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px) */
+    /* DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px) */
     .desktop-sidebar { display: none; }
     @media (min-width: 1024px) {
       #tx-desktop-sidebar { display: none !important; }
       body.tx-has-desktop-sidebar { padding-left: 0 !important; }
       body.tx-has-desktop-sidebar header { left: 0 !important; width: 100% !important; }
 
-      .desktop-sidebar {
-        display: flex;
-        flex-direction: column;
-        position: fixed;
-        top: 0; left: 0; bottom: 0;
-        width: var(--sidebar-w);
-        z-index: 45;
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .desktop-sidebar {
+        display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0;
+        width: var(--sidebar-w); z-index: 45;
         background: linear-gradient(180deg, rgba(13, 15, 28, 0.95) 0%, rgba(7, 8, 15, 0.99) 100%);
-        backdrop-filter: blur(22px) saturate(160%);
-        -webkit-backdrop-filter: blur(22px) saturate(160%);
+        backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
         border-right: 1px solid rgba(255, 255, 255, 0.09);
         transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .app-workspace-shell {
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .app-workspace-shell {
         padding-left: var(--sidebar-w);
         transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -604,169 +644,57 @@
 
     /* COMPACT PORTRAIT REELS & MINIMAL FEED VIDEO BOXES */
     .tx-reel-card-compact {
-      position: relative;
-      width: 152px;
-      min-width: 152px;
-      max-width: 152px;
-      height: 256px;
-      border-radius: 20px;
-      overflow: hidden;
-      background: #090B14;
+      position: relative; width: 152px; min-width: 152px; max-width: 152px; height: 256px;
+      border-radius: 20px; overflow: hidden; background: #090B14;
       border: 1px solid rgba(255, 255, 255, 0.15);
       box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.80);
-      flex-shrink: 0;
-      scroll-snap-align: start;
-      contain: layout style paint;
+      flex-shrink: 0; scroll-snap-align: start; contain: layout style paint;
       transition: border-color 0.18s ease, transform 0.16s ease;
     }
     @media (min-width: 640px) {
-      .tx-reel-card-compact {
-        width: 170px;
-        min-width: 170px;
-        max-width: 170px;
-        height: 282px;
-      }
+      .tx-reel-card-compact { width: 170px; min-width: 170px; max-width: 170px; height: 282px; }
     }
-    .tx-reel-card-compact.is-previewing {
-      border-color: rgba(56, 189, 248, 0.78);
-      box-shadow: 0 14px 32px -10px rgba(56, 189, 248, 0.34);
-    }
-    .tx-reel-media {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      background: #070812;
-      z-index: 1;
-      cursor: pointer;
-    }
-    .tx-reel-media > video,
-    .tx-reel-media > img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transform: translateZ(0);
-    }
-    .tx-reel-av {
-      width: 22px !important;
-      height: 22px !important;
-      min-width: 22px;
-      border-radius: 9999px;
-      object-fit: cover;
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
-      flex-shrink: 0;
-    }
-    .tx-sreel-bar {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 3px;
-      background: rgba(255, 255, 255, 0.14);
-      z-index: 12;
-      pointer-events: none;
-    }
-    .tx-sreel-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #F59E0B 0%, #38BDF8 55%, #8B5CF6 100%);
-      transition: width 0.12s linear;
-    }
+    .tx-reel-card-compact.is-previewing { border-color: rgba(56, 189, 248, 0.78); box-shadow: 0 14px 32px -10px rgba(56, 189, 248, 0.34); }
+    .tx-reel-media { position: absolute; inset: 0; width: 100%; height: 100%; background: #070812; z-index: 1; cursor: pointer; }
+    .tx-reel-media > video, .tx-reel-media > img { width: 100%; height: 100%; object-fit: cover; display: block; transform: translateZ(0); }
+    .tx-reel-av { width: 22px !important; height: 22px !important; min-width: 22px; border-radius: 9999px; object-fit: cover; border: 1.5px solid rgba(255, 255, 255, 0.45); flex-shrink: 0; }
+    .tx-sreel-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.14); z-index: 12; pointer-events: none; }
+    .tx-sreel-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #F59E0B 0%, #38BDF8 55%, #8B5CF6 100%); transition: width 0.12s linear; }
     .tx-sreel-gate {
-      position: absolute;
-      inset: 0;
-      z-index: 16;
+      position: absolute; inset: 0; z-index: 16;
       background: linear-gradient(180deg, rgba(5, 5, 8, 0.42) 0%, rgba(5, 5, 8, 0.92) 100%);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 12px;
-      gap: 8px;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px; gap: 8px;
     }
     .tx-sreel-gate.is-visible { display: flex; }
 
     .tx-feed-portrait-box {
-      position: relative;
-      width: 100%;
-      max-width: 246px;
-      aspect-ratio: 4 / 5;
-      max-height: 316px;
-      border-radius: 18px;
-      overflow: hidden;
-      background: #070912;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      margin: 0 auto;
-      cursor: pointer;
+      position: relative; width: 100%; max-width: 246px; aspect-ratio: 4 / 5; max-height: 316px;
+      border-radius: 18px; overflow: hidden; background: #070912; border: 1px solid rgba(255, 255, 255, 0.14);
+      margin: 0 auto; cursor: pointer;
     }
-    .tx-feed-portrait-box video,
-    .tx-feed-portrait-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transform: translateZ(0);
-    }
+    .tx-feed-portrait-box video, .tx-feed-portrait-box img { width: 100%; height: 100%; object-fit: cover; display: block; transform: translateZ(0); }
 
     .tx-feed-landscape-box {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      max-height: 236px;
-      border-radius: 16px;
-      overflow: hidden;
-      background: #070912;
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      cursor: pointer;
+      position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 236px;
+      border-radius: 16px; overflow: hidden; background: #070912; border: 1px solid rgba(255, 255, 255, 0.10); cursor: pointer;
     }
-    @media (min-width: 768px) {
-      .tx-feed-landscape-box { max-height: 266px; }
-    }
-    .tx-feed-landscape-box video,
-    .tx-feed-landscape-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transform: translateZ(0);
-    }
+    @media (min-width: 768px) { .tx-feed-landscape-box { max-height: 266px; } }
+    .tx-feed-landscape-box video, .tx-feed-landscape-box img { width: 100%; height: 100%; object-fit: cover; display: block; transform: translateZ(0); }
 
     .tx-reel-continue-gate {
-      position: absolute;
-      inset: 0;
-      z-index: 15;
+      position: absolute; inset: 0; z-index: 15;
       background: linear-gradient(180deg, rgba(5, 5, 8, 0.45) 0%, rgba(5, 5, 8, 0.92) 100%);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 14px;
-      gap: 8px;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14px; gap: 8px;
     }
     .tx-reel-continue-gate.is-visible { display: flex; }
 
-    /* YouTube-Style Quality Selector Chip on Home Videos */
     .tx-vid-qual-chip {
-      min-height: 26px;
-      padding: 0 8px;
-      border-radius: 9999px;
-      background: rgba(5, 7, 14, 0.84);
-      border: 1px solid rgba(56, 189, 248, 0.48);
-      color: #38BDF8;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9.5px;
-      font-weight: 800;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
+      min-height: 26px; padding: 0 8px; border-radius: 9999px;
+      background: rgba(5, 7, 14, 0.84); border: 1px solid rgba(56, 189, 248, 0.48);
+      color: #38BDF8; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
     }
 
     .streak-gold-badge {
@@ -799,6 +727,16 @@
     @keyframes softPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.42; transform: scale(0.84); } }
     .pulse-dot { animation: softPulse 1.5s infinite ease-in-out; }
 
+    /* Smooth notification card removal transition */
+    .tx-notif-card {
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .tx-notif-card.is-removing {
+      opacity: 0;
+      transform: translate3d(24px, 0, 0) scale(0.96);
+      pointer-events: none;
+    }
+
     #toast {
       background-color: #161828 !important;
       border: 1px solid rgba(139, 92, 246, 0.48) !important;
@@ -826,7 +764,7 @@
     @keyframes sheetSlideUp { from { transform: translateY(20px) scale(0.98); opacity: 0.4; } to { transform: translateY(0) scale(1); opacity: 1; } }
     .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
-    /* MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (AUTO-HIDDEN IN NATIVE APPS!) */
+    /* MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (AUTO-HIDDEN IN NATIVE APPS) */
     .tx-aurora-web-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
       padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
@@ -838,8 +776,7 @@
       transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
     @media (min-width: 1024px) { .tx-aurora-web-nav { display: none !important; } }
-    html.is-native-app .tx-aurora-web-nav,
-    body.is-native-app .tx-aurora-web-nav { display: none !important; }
+    html.is-native-app .tx-aurora-web-nav, body.is-native-app .tx-aurora-web-nav { display: none !important; }
     .tx-aurora-web-nav.is-hidden { transform: translate3d(0, 110%, 0); opacity: 0; pointer-events: none; }
     .tx-aurora-tab {
       position: relative; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -870,22 +807,16 @@
     html[data-perf-tier="lite"] .sheet-overlay,
     body.power-save .glass-surface,
     body.power-save .liquid-btn {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      background: #101322 !important;
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: #101322 !important;
     }
     html[data-perf-tier="lite"] .tx-hero-cyber-grid,
     html[data-perf-tier="lite"] .tx-hero-light-sweep,
     html[data-perf-tier="lite"] .tx-hero-float-card,
     html[data-perf-tier="lite"] .tx-hero-orbit-ring,
     html[data-perf-tier="lite"] .tx-eq-bar,
-    html[data-perf-tier="lite"] .skel {
-      animation: none !important;
-    }
+    html[data-perf-tier="lite"] .skel { animation: none !important; }
     @media (prefers-reduced-motion: reduce) {
-      .tx-hero-cyber-grid, .tx-hero-light-sweep, .tx-hero-float-card, .tx-hero-orbit-ring, .tx-eq-bar, .skel, .pulse-dot {
-        animation: none !important;
-      }
+      .tx-hero-cyber-grid, .tx-hero-light-sweep, .tx-hero-float-card, .tx-hero-orbit-ring, .tx-eq-bar, .skel, .pulse-dot { animation: none !important; }
     }
 
     .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
@@ -909,7 +840,7 @@
   </div>
 
   <!-- =========================================================
-       1. DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px)
+       1. DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px)
        ========================================================= -->
   <aside id="desktopSidebar" class="desktop-sidebar" aria-label="Primary Sidebar Navigation">
     <div class="h-[72px] px-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
@@ -1066,16 +997,16 @@
   <div class="app-workspace-shell relative z-10 min-h-screen flex flex-col">
 
     <header class="sticky top-0 left-0 right-0 z-40 pt-safe bg-[#050508]/86 backdrop-blur-xl border-b border-white/[0.08]">
-      <div class="max-w-[1280px] mx-auto h-[66px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-3">
-        <a href="index.html" class="flex lg:hidden items-center gap-2.5 min-w-0">
+      <div class="max-w-[1280px] mx-auto h-[66px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-2.5">
+        <a href="index.html" class="flex lg:hidden items-center gap-2 min-w-0">
           <div class="tx-brand-crest w-9 h-9">
             <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports" class="w-full h-full object-cover">
           </div>
           <div class="flex flex-col min-w-0">
-            <span class="font-orbitron text-[14px] font-black tracking-wider text-white leading-none">
+            <span class="font-orbitron text-[13.5px] font-black tracking-wider text-white leading-none truncate">
               TOURNYX<span class="text-[#38BDF8]">.</span>
             </span>
-            <span class="font-mono text-[9.5px] text-[#10B981] uppercase tracking-wider mt-1 inline-flex items-center gap-1">
+            <span class="font-mono text-[9px] text-[#10B981] uppercase tracking-wider mt-0.5 inline-flex items-center gap-1">
               <span id="hdrPingDot" class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
               <span id="hdrPingVal">LIVE</span>
             </span>
@@ -1088,21 +1019,21 @@
             class="w-full h-10 pl-10 pr-4 rounded-xl bg-[#0D0F1C] border border-white/[0.11] focus:border-[#8B5CF6] text-sm text-white placeholder-[#64748B] outline-none transition-colors">
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
           <button onclick="openUploadComposerModal()" type="button" title="Upload HD Video or Reel"
             class="hidden md:inline-flex btn-primary min-h-[40px] px-4 rounded-xl font-display text-xs items-center gap-1.5">
             <i class="fa-solid fa-plus text-xs"></i><span>Upload</span>
           </button>
 
           <a id="hdrWalletPill" href="tickets.html" onclick="return requireAuthOrOpen(event)" title="TX Points &amp; Tickets"
-            class="liquid-btn min-h-[40px] px-3 rounded-full flex items-center gap-2">
+            class="liquid-btn min-h-[38px] px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 sm:gap-2">
             <span class="font-mono text-xs font-bold text-[#FBBF24] inline-flex items-center gap-1">
-              <i class="fa-solid fa-coins text-[11px]"></i>
+              <i class="fa-solid fa-coins text-[10px]"></i>
               <span id="hdrWalletPts">0</span>
             </span>
             <span class="text-white/20 text-[10px]">|</span>
             <span id="hdrWalletSecondaryWrap" class="font-mono text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1">
-              <i id="hdrWalletSecondaryIcon" class="fa-solid fa-ticket text-[11px]"></i>
+              <i id="hdrWalletSecondaryIcon" class="fa-solid fa-ticket text-[10px]"></i>
               <span id="hdrWalletPasses">0</span>
             </span>
           </a>
@@ -1119,10 +1050,10 @@
             <span id="hdrUnreadNotifBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#F43F5E] border-2 border-[#050508] font-mono text-[9.5px] font-bold text-white items-center justify-center leading-none"></span>
           </button>
 
-          <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Mode (Ultra / Balanced / Lite)"
+          <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Mode (60 FPS Balanced / Ultra / Lite)"
             class="hidden xl:inline-flex liquid-btn items-center gap-1.5 h-10 px-3.5 rounded-full font-mono text-[11px] font-bold uppercase">
             <i class="fa-solid fa-gauge-high text-[#38BDF8] text-xs"></i>
-            <span id="perfTierLabel">AUTO</span>
+            <span id="perfTierLabel">60 FPS</span>
           </button>
 
           <button onclick="handleHeaderProfileTap()" type="button" title="Profile"
@@ -1141,9 +1072,12 @@
     <!-- =========================================================
          4. MAIN FEED & ARENA WORKSPACE (1280px MAX-WIDTH)
          ========================================================= -->
-    <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 lg:px-8 pt-5 pb-32 lg:pb-16 space-y-6 sm:space-y-8">
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 lg:px-8 pt-4 sm:pt-5 pb-32 lg:pb-16 space-y-5 sm:space-y-7">
 
-      <!-- SECTION A: UPGRADED 2-COLUMN DESKTOP ANIMATED LIQUID-GLASS HERO SHOWCASE -->
+      <!-- SECTION 0: LIVE ANIMATED FESTIVAL SPOTLIGHT BANNER (MOBILE APP + DESKTOP + WEB!) -->
+      <section id="tx-festival-spotlight" aria-label="Live Festival Spotlight" class="w-full empty:hidden"></section>
+
+      <!-- SECTION A: 2-COLUMN ANIMATED LIQUID-GLASS HERO SHOWCASE -->
       <section id="tx-gaming-hero-stage" aria-label="Featured Esports Arena" class="tx-glass-hero-frame">
         <div id="txHeroViewport" class="tx-glass-hero-inner">
           <div class="relative z-10 space-y-3 max-w-xl">
@@ -1153,9 +1087,8 @@
           </div>
         </div>
       </section>
-<!-- === END PART 1 OF 4 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
-      <!-- SECTION B: STRICTLY USER-ONLY REGISTERED MATCHES (FAIL-CLOSED)
-           100% hidden for guests and for users with 0 active personal registrations -->
+
+      <!-- SECTION B: STRICTLY USER-ONLY REGISTERED MATCHES (FAIL-CLOSED) -->
       <section id="regAlertsSection" aria-label="Your Registered Matches" class="hidden space-y-2.5">
         <div class="flex items-center justify-between gap-2 px-0.5">
           <div class="flex items-center gap-2">
@@ -1170,8 +1103,6 @@
 
       <!-- SECTION C: ATHLETE QUICK HUB + WARM-GOLD 7-DAY DAILY CHECK-IN -->
       <section aria-label="Quick Utilities and Daily Check-In" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-
-        <!-- LEFT 5 COLS: ATHLETE BAR + 4 VIBRANT LIQUID QUICK TILES -->
         <div class="lg:col-span-5 glass-surface rounded-3xl p-5 flex flex-col justify-between gap-5">
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
@@ -1190,37 +1121,28 @@
 
           <div class="grid grid-cols-4 gap-2.5">
             <a href="explore.html" class="liquid-btn p-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
-              <div class="w-10 h-10 rounded-xl bg-[#38BDF8]/18 text-[#38BDF8] flex items-center justify-center text-base">
-                <i class="fa-solid fa-bolt"></i>
-              </div>
+              <div class="w-10 h-10 rounded-xl bg-[#38BDF8]/18 text-[#38BDF8] flex items-center justify-center text-base"><i class="fa-solid fa-bolt"></i></div>
               <span class="font-display text-xs font-semibold text-white leading-tight">Scrims</span>
             </a>
 
             <a href="tournament.html" onclick="return requireAuthOrOpen(event)" class="liquid-btn p-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
-              <div class="w-10 h-10 rounded-xl bg-[#10B981]/18 text-[#10B981] flex items-center justify-center text-base">
-                <i class="fa-solid fa-plus"></i>
-              </div>
+              <div class="w-10 h-10 rounded-xl bg-[#10B981]/18 text-[#10B981] flex items-center justify-center text-base"><i class="fa-solid fa-plus"></i></div>
               <span class="font-display text-xs font-semibold text-white leading-tight">Host</span>
             </a>
 
             <button onclick="openDailySpinModal()" type="button" class="liquid-btn relative p-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
               <span id="spinDotBadge" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#F59E0B] pulse-dot"></span>
-              <div class="w-10 h-10 rounded-xl bg-[#F59E0B]/18 text-[#FBBF24] flex items-center justify-center text-base">
-                <i class="fa-solid fa-dharmachakra"></i>
-              </div>
+              <div class="w-10 h-10 rounded-xl bg-[#F59E0B]/18 text-[#FBBF24] flex items-center justify-center text-base"><i class="fa-solid fa-dharmachakra"></i></div>
               <span class="font-display text-xs font-semibold text-white leading-tight">Spin</span>
             </button>
 
             <a href="/reels" class="liquid-btn p-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
-              <div class="w-10 h-10 rounded-xl bg-[#F43F5E]/18 text-[#FB7185] flex items-center justify-center text-base">
-                <i class="fa-solid fa-clapperboard"></i>
-              </div>
+              <div class="w-10 h-10 rounded-xl bg-[#F43F5E]/18 text-[#FB7185] flex items-center justify-center text-base"><i class="fa-solid fa-clapperboard"></i></div>
               <span class="font-display text-xs font-semibold text-white leading-tight">Reels</span>
             </a>
           </div>
         </div>
 
-        <!-- RIGHT 7 COLS: CHAMPIONSHIP GOLD 7-DAY DAILY CHECK-IN -->
         <div id="dailyCheckinCard" class="lg:col-span-7 glass-surface rounded-3xl p-5 flex flex-col justify-between gap-4 border border-[#F59E0B]/25">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-3.5">
@@ -1247,7 +1169,7 @@
         </div>
       </section>
 
-      <!-- PLUGIN SLOT (0px WHEN IDLE) -->
+      <!-- PLUGIN SLOT -->
       <section id="tournyx-engine-plugin-slot" class="empty:hidden w-full transition-all duration-300" aria-label="Tournyx Engine Plugin"></section>
 
       <!-- SECTION D: OPEN SKILL-BASED LOBBIES QUICK STRIP -->
@@ -1256,16 +1178,11 @@
           <div class="flex items-center gap-2.5 flex-wrap">
             <h2 class="font-display text-lg font-extrabold text-white tracking-tight">Open Lobbies</h2>
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <button onclick="filterOpenStrip('ALL')" data-ofilter="ALL" type="button"
-                class="os-pill px-3.5 py-1.5 rounded-full bg-[#8B5CF6] text-white font-display text-xs font-bold transition-colors">All</button>
-              <button onclick="filterOpenStrip('SCRIM')" data-ofilter="SCRIM" type="button"
-                class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">Scrims</button>
-              <button onclick="filterOpenStrip('Free Fire MAX')" data-ofilter="Free Fire MAX" type="button"
-                class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">FF MAX</button>
-              <button onclick="filterOpenStrip('BGMI')" data-ofilter="BGMI" type="button"
-                class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">BGMI</button>
-              <button onclick="filterOpenStrip('CODM')" data-ofilter="CODM" type="button"
-                class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">CODM</button>
+              <button onclick="filterOpenStrip('ALL')" data-ofilter="ALL" type="button" class="os-pill px-3.5 py-1.5 rounded-full bg-[#8B5CF6] text-white font-display text-xs font-bold transition-colors">All</button>
+              <button onclick="filterOpenStrip('SCRIM')" data-ofilter="SCRIM" type="button" class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">Scrims</button>
+              <button onclick="filterOpenStrip('Free Fire MAX')" data-ofilter="Free Fire MAX" type="button" class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">FF MAX</button>
+              <button onclick="filterOpenStrip('BGMI')" data-ofilter="BGMI" type="button" class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">BGMI</button>
+              <button onclick="filterOpenStrip('CODM')" data-ofilter="CODM" type="button" class="os-pill px-3.5 py-1.5 rounded-full bg-white/[0.06] text-[#94A3B8] hover:text-white font-display text-xs font-semibold transition-colors">CODM</button>
             </div>
           </div>
           <a href="explore.html" class="font-display text-xs font-bold text-[#38BDF8] hover:underline inline-flex items-center gap-1">
@@ -1309,7 +1226,7 @@
         </div>
       </section>
 
-      <!-- SECTION F: 120Hz/144Hz ESPORTS ARENA FEED (WITH YOUTUBE-STYLE QUALITY SELECTOR) -->
+      <!-- SECTION F: ESPORTS ARENA FEED -->
       <section id="socialFeedSection" aria-label="Tournyx Esports Social Feed" class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -1332,14 +1249,12 @@
           </div>
         </div>
 
-        <!-- Mobile Search Input -->
         <div class="md:hidden relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] text-xs pointer-events-none"></i>
           <input id="mobileFeedSearch" type="search" oninput="onFeedSearchChange(this.value)" placeholder="Search creators, clips, organizers, games..."
             class="w-full min-h-[44px] pl-10 pr-4 rounded-2xl bg-[#0C0E18] border border-white/[0.11] focus:border-[#8B5CF6] text-sm text-white placeholder-[#64748B] outline-none">
         </div>
 
-        <!-- Feed Category Filter Tabs -->
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
           <button onclick="setSocialFeedFilter('ALL')" data-sfilter="ALL" type="button" role="tab" aria-selected="true"
             class="feed-tab-btn whitespace-nowrap min-h-[38px] px-4 rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs font-extrabold transition-colors">For You</button>
@@ -1357,7 +1272,6 @@
             class="feed-tab-btn whitespace-nowrap min-h-[38px] px-4 rounded-full bg-white/[0.06] border border-white/10 text-[#CBD5E1] hover:text-white font-display text-xs font-semibold transition-colors">Saved</button>
         </div>
 
-        <!-- Trending Esports Hashtags -->
         <div id="trendingTagsBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar text-xs">
           <button onclick="applyTrendingTag('Free Fire MAX')" type="button" class="whitespace-nowrap px-3 py-1 rounded-full bg-white/[0.05] hover:bg-[#8B5CF6]/20 border border-white/[0.09] font-mono text-[11px] text-[#94A3B8] hover:text-[#38BDF8] transition-colors">#FreeFireMAX</button>
           <button onclick="applyTrendingTag('BGMI')" type="button" class="whitespace-nowrap px-3 py-1 rounded-full bg-white/[0.05] hover:bg-[#8B5CF6]/20 border border-white/[0.09] font-mono text-[11px] text-[#94A3B8] hover:text-[#38BDF8] transition-colors">#BGMIScrims</button>
@@ -1367,7 +1281,6 @@
           <button onclick="applyTrendingTag('')" type="button" class="whitespace-nowrap px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/[0.09] font-mono text-[11px] text-[#64748B] hover:text-white transition-colors">Clear</button>
         </div>
 
-        <!-- Zero-Overdraw Social Feed Grid -->
         <div id="socialFeedContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <div class="tx-fast-card rounded-3xl p-4 space-y-3">
             <div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full skel"></div><div class="space-y-1.5 flex-1"><div class="h-3.5 w-32 skel"></div><div class="h-2.5 w-24 skel"></div></div></div>
@@ -1389,7 +1302,7 @@
         </div>
       </section>
 
-      <!-- SECTION G: UPGRADED 4-COLUMN GLASS FOOTER -->
+      <!-- SECTION G: WEB FOOTER (AUTO-HIDDEN INSIDE NATIVE APP) -->
       <footer class="pt-8 space-y-8 border-t border-white/[0.09]">
         <a href="about.html" class="block glass-surface glass-surface-hover rounded-3xl p-5 sm:p-6 border-l-4 border-l-[#38BDF8]">
           <div class="flex items-center justify-between gap-2 mb-2">
@@ -1466,24 +1379,14 @@
   </div>
 
   <!-- =========================================================
-       5. MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (AUTO-HIDDEN IN NATIVE APPS)
+       5. MOBILE-WEB "AURORA EDGE" BOTTOM NAVIGATION (WEB ONLY)
        ========================================================= -->
   <nav id="auroraWebNav" class="tx-aurora-web-nav" aria-label="Mobile Website Navigation">
-    <a href="index.html" class="tx-aurora-tab is-active" aria-current="page">
-      <i class="fa-solid fa-house"></i><span>Home</span>
-    </a>
-    <a href="explore.html" class="tx-aurora-tab">
-      <i class="fa-solid fa-compass"></i><span>Explore</span>
-    </a>
-    <button onclick="openQuickActionSheet()" type="button" aria-label="Quick Create and Actions" class="tx-aurora-center-orb">
-      <i class="fa-solid fa-plus"></i>
-    </button>
-    <a href="clans.html" onclick="return requireAuthOrOpen(event)" class="tx-aurora-tab">
-      <i class="fa-solid fa-shield-halved"></i><span>Clans</span>
-    </a>
-    <a href="profile.html" onclick="return requireAuthOrOpen(event)" class="tx-aurora-tab">
-      <i class="fa-solid fa-user"></i><span>Profile</span>
-    </a>
+    <a href="index.html" class="tx-aurora-tab is-active" aria-current="page"><i class="fa-solid fa-house"></i><span>Home</span></a>
+    <a href="explore.html" class="tx-aurora-tab"><i class="fa-solid fa-compass"></i><span>Explore</span></a>
+    <button onclick="openQuickActionSheet()" type="button" aria-label="Quick Create and Actions" class="tx-aurora-center-orb"><i class="fa-solid fa-plus"></i></button>
+    <a href="clans.html" onclick="return requireAuthOrOpen(event)" class="tx-aurora-tab"><i class="fa-solid fa-shield-halved"></i><span>Clans</span></a>
+    <a href="profile.html" onclick="return requireAuthOrOpen(event)" class="tx-aurora-tab"><i class="fa-solid fa-user"></i><span>Profile</span></a>
   </nav>
 
   <!-- =========================================================
@@ -1597,16 +1500,17 @@
     </div>
   </div>
 
-  <!-- MODAL C: LIVE NOTIFICATION CENTER WITH INLINE QUICK-REPLY -->
+  <!-- MODAL C: BULLETPROOF NOTIFICATION CENTER (AUTO-CLEARS ON ACCEPT/DECLINE/REPLY + CLEAR ALL) -->
   <div id="notificationsModal" class="sheet-overlay" style="z-index: 6780;" role="dialog" aria-modal="true" aria-label="Notifications and Inline Reply">
     <div class="sheet-card wide" style="max-height: 88dvh;">
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
-        <div>
+        <div class="min-w-0">
           <h3 class="font-display text-base font-extrabold text-white">Notifications</h3>
-          <p class="font-body text-xs text-[#94A3B8]">Chat requests, messages &amp; alerts — reply directly right here</p>
+          <p class="font-body text-xs text-[#94A3B8] truncate">Accept, decline, reply, or dismiss — clears automatically</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="markAllNotificationsRead()" type="button" class="liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10.5px]">Mark Read</button>
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <button onclick="markAllNotificationsRead()" type="button" class="liquid-btn min-h-[34px] px-2.5 sm:px-3 rounded-full font-mono text-[10px]">Mark Read</button>
+          <button onclick="clearAllNotificationsAction()" type="button" class="liquid-btn min-h-[34px] px-2.5 sm:px-3 rounded-full font-mono text-[10px] text-[#FDA4AF]">Clear All</button>
           <button onclick="closeModal('notificationsModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
         </div>
       </div>
@@ -1692,7 +1596,7 @@
     </div>
   </div>
 
-  <!-- MODAL E: UNIVERSAL APP-SAFE HD UPLOAD STUDIO (ALL VIDEO FORMATS + XHR PROGRESS) -->
+  <!-- MODAL E: UNIVERSAL APP-SAFE HD UPLOAD STUDIO -->
   <div id="uploadComposerModal" class="sheet-overlay" style="z-index: 6700;" role="dialog" aria-modal="true" aria-label="Upload HD Video or Clutch Reel">
     <div class="sheet-card">
       <div class="h-1 w-full bg-gradient-to-r from-[#10B981] via-[#38BDF8] to-[#8B5CF6]"></div>
@@ -1709,16 +1613,10 @@
           <label class="font-display text-xs font-semibold text-[#CBD5E1]">Content Format</label>
           <input type="hidden" id="upPostType" value="reel">
           <div id="upTypeGroup" class="grid grid-cols-3 gap-2">
-            <button onclick="selectUploadType('reel')" data-utype="reel" type="button"
-              class="up-type-btn min-h-[42px] rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs font-extrabold">Portrait Reel</button>
-            <button onclick="selectUploadType('video')" data-utype="video" type="button"
-              class="up-type-btn min-h-[42px] rounded-xl bg-white/[0.06] border border-white/10 text-[#CBD5E1] font-display text-xs font-semibold">16:9 VOD</button>
-            <button onclick="selectUploadType('poster')" data-utype="poster" type="button"
-              class="up-type-btn min-h-[42px] rounded-xl bg-white/[0.06] border border-white/10 text-[#CBD5E1] font-display text-xs font-semibold">Poster</button>
-            <button id="upLiveTypeBtn" onclick="selectUploadType('live')" data-utype="live" type="button"
-              class="hidden col-span-3 up-type-btn min-h-[42px] rounded-xl bg-[#F43F5E]/16 border border-[#F43F5E]/45 text-[#FDA4AF] font-display text-xs font-bold">
-              ● Go Live Stream (Verified Organizer)
-            </button>
+            <button onclick="selectUploadType('reel')" data-utype="reel" type="button" class="up-type-btn min-h-[42px] rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs font-extrabold">Portrait Reel</button>
+            <button onclick="selectUploadType('video')" data-utype="video" type="button" class="up-type-btn min-h-[42px] rounded-xl bg-white/[0.06] border border-white/10 text-[#CBD5E1] font-display text-xs font-semibold">16:9 VOD</button>
+            <button onclick="selectUploadType('poster')" data-utype="poster" type="button" class="up-type-btn min-h-[42px] rounded-xl bg-white/[0.06] border border-white/10 text-[#CBD5E1] font-display text-xs font-semibold">Poster</button>
+            <button id="upLiveTypeBtn" onclick="selectUploadType('live')" data-utype="live" type="button" class="hidden col-span-3 up-type-btn min-h-[42px] rounded-xl bg-[#F43F5E]/16 border border-[#F43F5E]/45 text-[#FDA4AF] font-display text-xs font-bold">● Go Live Stream (Verified Organizer)</button>
           </div>
         </div>
 
@@ -1747,10 +1645,8 @@
 
         <div class="space-y-2.5">
           <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#080912] border border-white/10">
-            <button onclick="switchUploadSource('file')" data-usrc="file" type="button"
-              class="up-src-btn min-h-[36px] rounded-lg bg-[#8B5CF6]/30 text-white font-display text-xs font-bold">Upload File (Any Format)</button>
-            <button onclick="switchUploadSource('url')" data-usrc="url" type="button"
-              class="up-src-btn min-h-[36px] rounded-lg text-[#94A3B8] font-display text-xs font-semibold">YouTube / HD URL</button>
+            <button onclick="switchUploadSource('file')" data-usrc="file" type="button" class="up-src-btn min-h-[36px] rounded-lg bg-[#8B5CF6]/30 text-white font-display text-xs font-bold">Upload File (Any Format)</button>
+            <button onclick="switchUploadSource('url')" data-usrc="url" type="button" class="up-src-btn min-h-[36px] rounded-lg text-[#94A3B8] font-display text-xs font-semibold">YouTube / HD URL</button>
           </div>
 
           <div id="upFileBox" class="p-4 rounded-2xl border border-dashed border-[#38BDF8]/45 bg-[#080912] text-center space-y-2">
@@ -1922,7 +1818,7 @@
     </div>
   </div>
 
-  <!-- MODAL J (NEW): YOUTUBE-STYLE PLAYBACK QUALITY SELECTOR -->
+  <!-- MODAL J: YOUTUBE-STYLE PLAYBACK QUALITY SELECTOR -->
   <div id="videoQualityModal" class="sheet-overlay" style="z-index: 6950;" role="dialog" aria-modal="true" aria-label="Select Video Quality">
     <div class="sheet-card p-5 space-y-3.5">
       <div class="flex items-center justify-between">
@@ -1965,13 +1861,13 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#94A3B8] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 2 OF 4 / PASTE PART 3 DIRECTLY BELOW THIS LINE === -->
+<!-- === END INDEX PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
   <!-- =========================================================
-       7. TOURNYX v11.3 HOME ENGINE
-       - 2-Column Animated Desktop Hero Stage (GPU-Safe + Lite Degradation)
-       - 120Hz/144Hz Zero-Overdraw Feed & Open Lobbies (.tx-fast-card)
-       - Stall-Free Fast Video Decoder + YouTube-Style Quality Selector
-       - Fail-Closed User-Only Registered Matches & 8-Slice Spin Wheel
+       7. TOURNYX v12.0 HOME ENGINE (PART 2A)
+       - Festival Spotlight Banner (Mobile App + Desktop + Web)
+       - 2-Column Animated Desktop Hero Stage (60 FPS Smooth)
+       - Fail-Closed Registered Matches, 7-Day Streak & 8-Slice Wheel
+       - Fast Home Reels & Arena Feed with Quality Selector
        ========================================================= -->
   <script>
     (() => {
@@ -1982,7 +1878,7 @@
         DB_PUBLIC_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g",
         SITE_ORIGIN: "https://tournyx.in",
         STORAGE_BUCKET: "tournyx-media",
-        CACHE_KEY: "tournyx_home_v113_cache",
+        CACHE_KEY: "tournyx_home_v12_cache",
         SESSION_KEY_STORAGE: "tournyx_anon_viewer_id",
         VIDEO_QUALITY_KEY: "tournyx_video_quality",
         QUERY_TIMEOUT_MS: 12000,
@@ -2090,7 +1986,7 @@
         if (localStorage.getItem("tournyx_haptics") === "false") return;
         try {
           if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
-          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 24 : 10);
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 20 : 9);
         } catch (e) {}
       }
 
@@ -2225,9 +2121,7 @@
         });
 
         const preloadMode = preferredVideoQuality === "480p" || isLiteOrSaveData() ? "metadata" : "auto";
-        document.querySelectorAll("video.tx-auto-vid").forEach((v) => {
-          v.preload = preloadMode;
-        });
+        document.querySelectorAll("video.tx-auto-vid").forEach((v) => { v.preload = preloadMode; });
       }
 
       function openVideoQualityModal() {
@@ -2279,30 +2173,32 @@
           Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
       }
 
+      // Smooth 60 FPS Default Across All Devices
       function detectHardwarePerfTier() {
+        const isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
         const saved = localStorage.getItem("tournyx_perf_tier");
-        if (saved === "ultra" || saved === "balanced" || saved === "lite") return saved;
+        if (!isAuto && (saved === "ultra" || saved === "balanced" || saved === "lite")) return saved;
         if (localStorage.getItem("tournyx_psm") === "true") return "lite";
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "lite";
         if (navigator.connection?.saveData) return "lite";
         const ram = navigator.deviceMemory || 4;
         const cores = navigator.hardwareConcurrency || 4;
         if (ram <= 2 || cores <= 4) return "lite";
-        if (ram >= 6 && cores >= 8) return "ultra";
         return "balanced";
       }
 
       function applyPerfTier(tier, notify = false) {
         document.documentElement.setAttribute("data-perf-tier", tier);
         const lbl = document.getElementById("perfTierLabel");
-        if (lbl) lbl.textContent = tier.toUpperCase();
+        if (lbl) lbl.textContent = tier === "balanced" ? "60 FPS" : tier.toUpperCase();
         if (notify) showToast(`Graphics set to ${tier.toUpperCase()}`);
       }
 
       function cyclePerfTier() {
         doHaptic();
         const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const next = cur === "ultra" ? "balanced" : cur === "balanced" ? "lite" : "ultra";
+        const next = cur === "balanced" ? "lite" : cur === "lite" ? "ultra" : "balanced";
+        localStorage.setItem("tournyx_perf_auto", "0");
         localStorage.setItem("tournyx_perf_tier", next);
         window.TournyxNative?.setPerfTier?.(next, false);
         applyPerfTier(next, true);
@@ -2372,6 +2268,7 @@
         try { window.history.pushState({ homeModal: tag, ts: Date.now() }, "", ""); } catch (e) {}
       }
 
+      // Universal Bottom-Dock Auto-Hide When Any Modal/Drawer Opens
       function openModal(id) {
         doHaptic();
         const el = document.getElementById(id);
@@ -2380,6 +2277,7 @@
         el.classList.add("active");
         document.body.classList.add("modal-open");
         document.getElementById("auroraWebNav")?.classList.add("is-hidden");
+        window.TournyxNative?.setDockHidden?.(true);
         pushViewHistory(id);
       }
 
@@ -2390,6 +2288,7 @@
         if (document.querySelectorAll(".sheet-overlay.active").length === 0 && !document.getElementById("commandDrawer")?.classList.contains("active")) {
           document.body.classList.remove("modal-open");
           document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
+          window.TournyxNative?.setDockHidden?.(false);
         }
       }
 
@@ -2405,10 +2304,12 @@
         if (open) {
           document.body.classList.add("modal-open");
           document.getElementById("auroraWebNav")?.classList.add("is-hidden");
+          window.TournyxNative?.setDockHidden?.(true);
           pushViewHistory("drawer");
         } else if (document.querySelectorAll(".sheet-overlay.active").length === 0) {
           document.body.classList.remove("modal-open");
           document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
+          window.TournyxNative?.setDockHidden?.(false);
         }
       }
 
@@ -2438,6 +2339,10 @@
 
       function logoutUser() {
         if (!window.confirm("Log out of your Tournyx Esports account?")) return;
+        if (typeof window.TournyxNative?.signOut === "function") {
+          window.TournyxNative.signOut();
+          return;
+        }
         localStorage.removeItem("tournyx_user");
         localStorage.removeItem("tournyx_my_clans_cache");
         localStorage.removeItem(CONFIG.CACHE_KEY);
@@ -2466,8 +2371,8 @@
       }
 
       // ============================================================================
-      // 2. UPGRADED 2-COLUMN ANIMATED DESKTOP & MOBILE LIQUID-GLASS HERO SHOWCASE
-      //    Fixes Desktop Empty Right Side + Adds Animated Cyber-Grid, Orbital Crest & Live Stats!
+      // 2. LIVE FESTIVAL SPOTLIGHT BANNER + 2-COLUMN ANIMATED HERO SHOWCASE
+      //    (Fresh No-Cache Fetch — Guaranteed Visible in Android/iOS App & Web!)
       // ============================================================================
       function updateHeroTelemetryCounters() {
         const openCount = allEvents.filter((t) => {
@@ -2480,8 +2385,51 @@
         if (rEl) rEl.textContent = homeReels.length > 0 ? String(homeReels.length) : "HD";
       }
 
-      async function hydrateGlassHeroBanner() {
+      async function hydrateFestivalAndHeroBanners() {
+        const festSlot = document.getElementById("tx-festival-spotlight");
         const viewport = document.getElementById("txHeroViewport");
+
+        let cfg = null;
+        try {
+          const res = await fetch(`event-banners.json?t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) cfg = await res.json();
+        } catch (e) {}
+
+        // 1. Mount Festival Spotlight Banner (if js/tournyx-festival-banner.js didn't already mount)
+        if (festSlot && festSlot.children.length === 0) {
+          const fest = cfg?.festival_banner || cfg?.festival || null;
+          const festEnabled = fest ? fest.enabled !== false : true;
+          if (festEnabled) {
+            const badge = fest?.badge || "FESTIVAL SEASON • LIVE DROPS";
+            const title = fest?.title || "Season 8 Winter Showdown & Daily ₹0 Scrims";
+            const sub = fest?.subtitle || fest?.description || "Compete in verified Free Fire MAX, BGMI & CODM lobbies with 0% UPI payouts & bonus streak rewards.";
+            const ctaText = fest?.cta_text || "Join Now";
+            const ctaHref = safeLinkHref(fest?.cta_href || "explore.html", "explore.html");
+            const emoji = fest?.emoji || "🎉";
+
+            festSlot.innerHTML = `
+              <div class="tx-fest-banner-shell">
+                <div class="tx-fest-banner-inner">
+                  <div class="tx-fest-shimmer" aria-hidden="true"></div>
+                  <div class="relative z-10 flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/20 border border-[#F59E0B]/50 flex items-center justify-center text-xl flex-shrink-0">
+                      ${escapeHtml(emoji)}
+                    </div>
+                    <div class="min-w-0 space-y-0.5">
+                      <span class="font-mono text-[9.5px] font-black text-[#FBBF24] uppercase tracking-wider block">${escapeHtml(badge)}</span>
+                      <div class="font-display text-sm sm:text-base font-extrabold text-white leading-snug truncate">${escapeHtml(title)}</div>
+                      <p class="font-body text-[11.5px] text-[#CBD5E1] line-clamp-1">${escapeHtml(sub)}</p>
+                    </div>
+                  </div>
+                  <a href="${escapeHtml(ctaHref)}" class="relative z-10 btn-gold min-h-[38px] px-4 rounded-full font-display text-xs uppercase inline-flex items-center gap-1.5 flex-shrink-0">
+                    <span>${escapeHtml(ctaText)}</span><i class="fa-solid fa-arrow-right text-[10px]"></i>
+                  </a>
+                </div>
+              </div>
+            `;
+          }
+        }
+
         if (!viewport) return;
 
         let slides = [
@@ -2499,15 +2447,8 @@
           }
         ];
         let autoplayMs = 6500;
-
-        try {
-          const res = await fetch("event-banners.json", { cache: "no-cache" });
-          if (res.ok) {
-            const cfg = await res.json();
-            if (Array.isArray(cfg?.hero_slides) && cfg.hero_slides.length > 0) slides = cfg.hero_slides;
-            if (Number(cfg?.autoplay_ms) >= 3500) autoplayMs = Number(cfg.autoplay_ms);
-          }
-        } catch (e) {}
+        if (Array.isArray(cfg?.hero_slides) && cfg.hero_slides.length > 0) slides = cfg.hero_slides;
+        if (Number(cfg?.autoplay_ms) >= 3500) autoplayMs = Number(cfg.autoplay_ms);
 
         let slideIdx = 0;
         let heroMuted = true;
@@ -2543,7 +2484,6 @@
             ` : ""}
 
             <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <!-- LEFT 7 COLS: Headline, Badges, CTAs & Slide Dots -->
               <div class="lg:col-span-7 space-y-3">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 border border-[#F59E0B]/50 font-mono text-[10px] font-bold text-[#FBBF24] uppercase tracking-wider">
@@ -2576,7 +2516,6 @@
                 </div>
               </div>
 
-              <!-- RIGHT 5 COLS (DESKTOP ANIMATED SHOWCASE STAGE — FILLS RIGHT SPACE!) -->
               <div class="hidden lg:flex lg:col-span-5 justify-end">
                 <div class="tx-hero-float-card w-full max-w-[356px] rounded-3xl p-4 space-y-3.5 relative">
                   <div class="flex items-center justify-between gap-3">
@@ -2593,26 +2532,14 @@
                       </div>
                     </div>
                     <div class="flex items-end gap-1 h-5 px-2 py-1 rounded-lg bg-[#10B981]/14 border border-[#10B981]/35" aria-hidden="true">
-                      <span class="tx-eq-bar h-full"></span>
-                      <span class="tx-eq-bar h-full"></span>
-                      <span class="tx-eq-bar h-full"></span>
-                      <span class="tx-eq-bar h-full"></span>
+                      <span class="tx-eq-bar h-full"></span><span class="tx-eq-bar h-full"></span><span class="tx-eq-bar h-full"></span><span class="tx-eq-bar h-full"></span>
                     </div>
                   </div>
 
                   <div class="grid grid-cols-3 gap-2 text-center">
-                    <div class="p-2.5 rounded-2xl glass-inset">
-                      <strong id="heroStatLobbies" class="font-orbitron text-sm font-black text-[#10B981] block">LIVE</strong>
-                      <span class="font-mono text-[9px] text-[#94A3B8] uppercase">Lobbies</span>
-                    </div>
-                    <div class="p-2.5 rounded-2xl glass-inset">
-                      <strong id="heroStatReels" class="font-orbitron text-sm font-black text-[#38BDF8] block">HD</strong>
-                      <span class="font-mono text-[9px] text-[#94A3B8] uppercase">Reels</span>
-                    </div>
-                    <div class="p-2.5 rounded-2xl glass-inset">
-                      <strong class="font-orbitron text-sm font-black text-[#FBBF24] block">0%</strong>
-                      <span class="font-mono text-[9px] text-[#94A3B8] uppercase">UPI Fee</span>
-                    </div>
+                    <div class="p-2.5 rounded-2xl glass-inset"><strong id="heroStatLobbies" class="font-orbitron text-sm font-black text-[#10B981] block">LIVE</strong><span class="font-mono text-[9px] text-[#94A3B8] uppercase">Lobbies</span></div>
+                    <div class="p-2.5 rounded-2xl glass-inset"><strong id="heroStatReels" class="font-orbitron text-sm font-black text-[#38BDF8] block">HD</strong><span class="font-mono text-[9px] text-[#94A3B8] uppercase">Reels</span></div>
+                    <div class="p-2.5 rounded-2xl glass-inset"><strong class="font-orbitron text-sm font-black text-[#FBBF24] block">0%</strong><span class="font-mono text-[9px] text-[#94A3B8] uppercase">UPI Fee</span></div>
                   </div>
 
                   <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.08] font-mono text-[10px]">
@@ -2692,9 +2619,7 @@
           .ilike("user_email", emailNorm)
           .limit(20), null);
 
-        if (regRes.error || !Array.isArray(regRes.data) || regRes.data.length === 0) {
-          return [];
-        }
+        if (regRes.error || !Array.isArray(regRes.data) || regRes.data.length === 0) return [];
 
         const mySlotByMatch = new Map();
         regRes.data.forEach((r) => {
@@ -2704,11 +2629,10 @@
         });
         if (mySlotByMatch.size === 0) return [];
 
-        const activeIds = Array.from(mySlotByMatch.keys());
         const tRes = await safeQuery(() => dbClient
           .from("Tournaments")
           .select("match_id, title, game, date, status, room_id")
-          .in("match_id", activeIds), []);
+          .in("match_id", Array.from(mySlotByMatch.keys())), []);
 
         return (Array.isArray(tRes.data) ? tRes.data : [])
           .filter((t) => {
@@ -2809,16 +2733,16 @@
 
         if (host) {
           if (secWrap) secWrap.className = "font-mono text-xs font-bold text-[#10B981] inline-flex items-center gap-1";
-          if (secIcon) secIcon.className = "fa-solid fa-wallet text-[11px]";
+          if (secIcon) secIcon.className = "fa-solid fa-wallet text-[10px]";
           if (secVal) secVal.textContent = `₹${earn.toLocaleString("en-IN")}`;
           if (pill) pill.title = `TX Points: ${pts.toLocaleString("en-IN")} • Organizer Earnings: ₹${earn.toLocaleString("en-IN")}`;
         } else {
           const ticketsFromEarnings = Math.floor(earn / 10);
           const totalTickets = Math.max(ticketsFromEarnings, Math.floor(safeNum(passes, 0)));
           if (secWrap) secWrap.className = "font-mono text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1";
-          if (secIcon) secIcon.className = "fa-solid fa-ticket text-[11px]";
+          if (secIcon) secIcon.className = "fa-solid fa-ticket text-[10px]";
           if (secVal) secVal.textContent = totalTickets.toLocaleString("en-IN");
-          if (pill) pill.title = `TX Points: ${pts.toLocaleString("en-IN")} • ${totalTickets} Tickets (₹${earn.toLocaleString("en-IN")} • ₹10 = 1 Ticket)`;
+          if (pill) pill.title = `TX Points: ${pts.toLocaleString("en-IN")} • ${totalTickets} Tickets`;
         }
 
         if (currentUser) {
@@ -2968,7 +2892,7 @@
       }
 
       // ============================================================================
-      // 5. 120Hz/144Hz OPEN LOBBIES + STALL-FREE FAST HOME REELS + ARENA FEED
+      // 5. OPEN LOBBIES + FAST HOME REELS + ARENA FEED
       // ============================================================================
       function filterOpenStrip(val) {
         doHaptic();
@@ -3043,7 +2967,6 @@
         }).join("");
       }
 
-      // FIXED: Clean Video URL (No #t=0.5 Fragment That Broke WebView2 / Android Range Decoding!)
       function buildRealMediaPreviewTag(p, isAutoplayFeed = false) {
         const explicitThumb = safeExternalUrl(p.thumbnail_url);
         const ytId = extractYouTubeId(p.media_url);
@@ -3221,17 +3144,13 @@
           track.innerHTML = `
             <div class="w-full glass-surface rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border border-dashed border-white/15">
               <div class="flex items-center gap-3.5 text-center sm:text-left flex-col sm:flex-row">
-                <div class="w-12 h-12 rounded-2xl bg-[#F43F5E]/16 border border-[#F43F5E]/40 text-[#FB7185] flex items-center justify-center text-xl flex-shrink-0">
-                  <i class="fa-solid fa-clapperboard"></i>
-                </div>
+                <div class="w-12 h-12 rounded-2xl bg-[#F43F5E]/16 border border-[#F43F5E]/40 text-[#FB7185] flex items-center justify-center text-xl flex-shrink-0"><i class="fa-solid fa-clapperboard"></i></div>
                 <div class="space-y-0.5">
                   <h3 class="font-display text-sm sm:text-base font-bold text-white">No Clutch Reels Uploaded Yet</h3>
                   <p class="font-body text-xs text-[#94A3B8]">Upload the first vertical clutch clip to appear here &amp; earn +25 TX PTS per 1K views.</p>
                 </div>
               </div>
-              <button onclick="openUploadComposerModal('reel')" type="button" class="btn-emerald min-h-[42px] px-5 rounded-full font-display text-xs uppercase flex items-center gap-2 flex-shrink-0">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Upload Reel
-              </button>
+              <button onclick="openUploadComposerModal('reel')" type="button" class="btn-emerald min-h-[42px] px-5 rounded-full font-display text-xs uppercase flex items-center gap-2 flex-shrink-0"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Reel</button>
             </div>
           `;
           return;
@@ -3291,9 +3210,7 @@
           `;
         }).join("") + `
           <a href="/reels" class="tx-reel-card-compact glass-surface hover:border-[#38BDF8]/65 p-3 flex flex-col items-center justify-center text-center gap-2">
-            <div class="w-11 h-11 rounded-2xl bg-[#F43F5E]/18 text-[#FB7185] flex items-center justify-center text-lg">
-              <i class="fa-solid fa-clapperboard"></i>
-            </div>
+            <div class="w-11 h-11 rounded-2xl bg-[#F43F5E]/18 text-[#FB7185] flex items-center justify-center text-lg"><i class="fa-solid fa-clapperboard"></i></div>
             <span class="font-display text-xs font-bold text-white">Watch All Reels</span>
             <span class="font-mono text-[9.5px] text-[#94A3B8]">Full 9:16 Feed</span>
           </a>
@@ -3420,9 +3337,7 @@
                 <div id="reel-gate-${escapeHtml(p.id)}" class="tx-reel-continue-gate">
                   <div class="font-display text-xs font-extrabold text-white">Watch Full Reel</div>
                   <div class="flex items-center gap-2">
-                    <a href="/reels?id=${encodeURIComponent(p.id)}" class="btn-primary min-h-[36px] px-3.5 rounded-full font-display text-[11px] inline-flex items-center gap-1">
-                      <i class="fa-solid fa-clapperboard"></i> Reels
-                    </a>
+                    <a href="/reels?id=${encodeURIComponent(p.id)}" class="btn-primary min-h-[36px] px-3.5 rounded-full font-display text-[11px] inline-flex items-center gap-1"><i class="fa-solid fa-clapperboard"></i> Reels</a>
                     <button type="button" data-replay-reel="${escapeHtml(p.id)}" class="btn-ghost min-h-[36px] px-3 rounded-full font-display text-[11px]">Replay</button>
                   </div>
                 </div>
@@ -3601,9 +3516,7 @@
           return `
             <div class="xl:col-span-2 tx-fast-card rounded-3xl p-4 sm:p-5 border border-[#F59E0B]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div class="flex items-center gap-3.5 min-w-0">
-                <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/18 border border-[#F59E0B]/40 text-[#FBBF24] flex items-center justify-center text-lg flex-shrink-0">
-                  <i class="fa-solid fa-bullhorn"></i>
-                </div>
+                <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/18 border border-[#F59E0B]/40 text-[#FBBF24] flex items-center justify-center text-lg flex-shrink-0"><i class="fa-solid fa-bullhorn"></i></div>
                 <div class="min-w-0">
                   <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Sponsored • Tournyx Partner Network</span>
                   <h3 class="font-display text-sm sm:text-base font-extrabold text-white truncate">Promote Your Tournament or Gaming Brand</h3>
@@ -3698,10 +3611,96 @@
         await fetchSocialFeed(false);
         if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-angles-down text-[#38BDF8]"></i> Load More Posts`; }
       }
-      /* === END PART 3 OF 4 / PASTE PART 4 DIRECTLY BELOW THIS LINE === */
+      /* === END INDEX PART 2A / PASTE PART 2B DIRECTLY BELOW THIS LINE === */
      // ============================================================================
-      // 6. PUBLIC CREATOR PROFILE + LIVE PLAYER SEARCH -> FIRST-TIME CHAT REQUESTS
+      // 6. PUBLIC CREATOR PROFILE, LIVE PLAYER SEARCH, DM ENGINE &
+      //    BULLETPROOF NOTIFICATION / REQUEST AUTO-CLEARING ENGINE
       // ============================================================================
+      function getDismissedNotifsKey() {
+        return `tx_dismissed_notifs_v12_${normStr(currentUser?.email || "guest")}`;
+      }
+
+      function getResolvedReqsKey() {
+        return `tx_resolved_reqs_v12_${normStr(currentUser?.email || "guest")}`;
+      }
+
+      function loadIdSetFromStorage(key) {
+        try {
+          const arr = JSON.parse(localStorage.getItem(key) || "[]");
+          return new Set(Array.isArray(arr) ? arr.map(String) : []);
+        } catch (e) {
+          return new Set();
+        }
+      }
+
+      function addIdsToStorageSet(key, ids) {
+        try {
+          const set = loadIdSetFromStorage(key);
+          (Array.isArray(ids) ? ids : [ids]).forEach((id) => {
+            if (id !== null && id !== undefined && String(id).trim()) set.add(String(id));
+          });
+          const trimmed = Array.from(set).slice(-250);
+          localStorage.setItem(key, JSON.stringify(trimmed));
+        } catch (e) {}
+      }
+
+      function filterActiveUserNotifications(rawList) {
+        const dismissedIds = loadIdSetFromStorage(getDismissedNotifsKey());
+        const resolvedConvIds = loadIdSetFromStorage(getResolvedReqsKey());
+
+        // Also treat any conversation no longer "pending" as already resolved
+        (dmConversations || []).forEach((c) => {
+          if (c?.id && c.status && c.status !== "pending") {
+            resolvedConvIds.add(String(c.id));
+          }
+        });
+
+        return (Array.isArray(rawList) ? rawList : []).filter((n) => {
+          if (!n || !n.id) return false;
+          if (dismissedIds.has(String(n.id))) return false;
+          if (n.notif_type === "chat_request" && n.reference_id && resolvedConvIds.has(String(n.reference_id))) {
+            return false;
+          }
+          return true;
+        });
+      }
+
+      async function purgeNotificationInDb(notifId, referenceConvId = null) {
+        const email = normStr(currentUser?.email);
+        if (notifId) addIdsToStorageSet(getDismissedNotifsKey(), String(notifId));
+        if (referenceConvId) addIdsToStorageSet(getResolvedReqsKey(), String(referenceConvId));
+
+        if (!email || !isDbReady || !dbClient) return;
+        const ops = [];
+        if (notifId) {
+          ops.push(safeQuery(() => dbClient.from("user_notifications").update({ is_read: true }).eq("id", notifId), null));
+          ops.push(safeQuery(() => dbClient.from("user_notifications").delete().eq("id", notifId).ilike("recipient_email", email), null));
+        }
+        if (referenceConvId) {
+          ops.push(safeQuery(() => dbClient.from("user_notifications").delete().eq("reference_id", referenceConvId).eq("notif_type", "chat_request").ilike("recipient_email", email), null));
+        }
+        await Promise.allSettled(ops);
+      }
+
+      function animateAndRemoveNotifLocally(notifId, referenceConvId = null) {
+        if (notifId) addIdsToStorageSet(getDismissedNotifsKey(), String(notifId));
+        if (referenceConvId) addIdsToStorageSet(getResolvedReqsKey(), String(referenceConvId));
+
+        const cardEl = notifId ? document.querySelector(`[data-notif-card-id="${CSS.escape(String(notifId))}"]`) : null;
+        if (cardEl) cardEl.classList.add("is-removing");
+
+        userNotifications = userNotifications.filter((n) => {
+          if (notifId && String(n.id) === String(notifId)) return false;
+          if (referenceConvId && n.notif_type === "chat_request" && String(n.reference_id) === String(referenceConvId)) return false;
+          return true;
+        });
+
+        updateSocialUnreadBadges();
+        setTimeout(() => {
+          if (modalStack.includes("notificationsModal")) renderNotificationsList();
+        }, cardEl ? 210 : 0);
+      }
+
       async function openCreatorProfileByPost(postId) {
         const p = feedPosts.find((x) => x.id === postId) || homeReels.find((x) => x.id === postId);
         if (!p) return;
@@ -3917,12 +3916,14 @@
         const me = normStr(currentUser?.email);
         const dmSeenAt = getLastSeenMs("dm");
         const notifSeenAt = getLastSeenMs("notif");
+        const resolvedConvIds = loadIdSetFromStorage(getResolvedReqsKey());
 
         let pendingReqCount = 0;
         let unreadDmTotal = 0;
 
         (dmConversations || []).forEach((c) => {
-          const isIncomingPending = c.status === "pending" && normStr(c.initiator_email) !== me;
+          if (c?.status === "declined") return;
+          const isIncomingPending = c.status === "pending" && normStr(c.initiator_email) !== me && !resolvedConvIds.has(String(c.id));
           if (isIncomingPending) pendingReqCount += 1;
           const lastMsgMs = new Date(c.last_message_at || 0).getTime();
           const cUnread = safeNum(c.unread_count, 0);
@@ -3969,14 +3970,28 @@
           safeQuery(() => dbClient.rpc("get_user_notifications", { p_user_email: email }), null)
         ]);
         if (dmRes.data?.ok) {
-          if (Array.isArray(dmRes.data.conversations)) dmConversations = dmRes.data.conversations;
+          if (Array.isArray(dmRes.data.conversations)) {
+            const resolvedReqs = loadIdSetFromStorage(getResolvedReqsKey());
+            dmConversations = dmRes.data.conversations.filter((c) => {
+              if (!c) return false;
+              if (c.status === "declined") return false;
+              return true;
+            }).map((c) => {
+              if (c.status === "pending" && resolvedReqs.has(String(c.id))) {
+                return { ...c, status: "accepted" };
+              }
+              return c;
+            });
+          }
           if (typeof dmRes.data.allow_dms === "boolean") {
             myAllowDms = dmRes.data.allow_dms;
             localStorage.setItem("tournyx_allow_dms", myAllowDms ? "true" : "false");
             syncDmToggleBtn();
           }
         }
-        if (nRes.data?.ok && Array.isArray(nRes.data.notifications)) userNotifications = nRes.data.notifications;
+        if (nRes.data?.ok && Array.isArray(nRes.data.notifications)) {
+          userNotifications = filterActiveUserNotifications(nRes.data.notifications);
+        }
         updateSocialUnreadBadges();
       }
 
@@ -4014,6 +4029,7 @@
         if (!listEl) return;
         const me = normStr(currentUser?.email);
         const filtered = dmConversations.filter((c) => {
+          if (c.status === "declined") return false;
           const isIncoming = c.status === "pending" && normStr(c.initiator_email) !== me;
           return activeDmTab === "requests" ? isIncoming : !isIncoming;
         });
@@ -4139,21 +4155,39 @@
         renderDmInboxList();
       }
 
+      // FIXED: Accepting or Declining in DM Thread IMMEDIATELY clears matching request & notification!
       async function respondActiveChatRequest(decision) {
         if (!activeDmPeer?.id || inFlight.has("dmResp")) return;
+        const convId = String(activeDmPeer.id);
         inFlight.add("dmResp");
         try {
           const { data: res, error: err } = await dbClient.rpc("respond_chat_request", {
-            p_user_email: normStr(currentUser.email), p_conversation_id: activeDmPeer.id, p_decision: decision
+            p_user_email: normStr(currentUser.email),
+            p_conversation_id: convId,
+            p_decision: decision
           });
           if (err || !res?.ok) throw new Error(res?.error || "Could not update request");
+
           activeDmPeer.status = decision;
           document.getElementById("dmRequestDecisionBar")?.classList.add("hidden");
-          showToast(decision === "accepted" ? "Chat request accepted!" : "Chat request declined.");
+
+          // Immediately purge matching request notification + update DM list locally
+          if (decision === "declined") {
+            dmConversations = dmConversations.filter((c) => String(c.id) !== convId);
+          } else {
+            dmConversations = dmConversations.map((c) => String(c.id) === convId ? { ...c, status: "accepted" } : c);
+          }
+          animateAndRemoveNotifLocally(null, convId);
+          await purgeNotificationInDb(null, convId);
+
+          showToast(decision === "accepted" ? "Chat request accepted!" : "Chat request declined & cleared.");
           await fetchDmInboxAndNotifications();
           if (decision !== "accepted") exitActiveDmThread();
-        } catch (e) { showToast(e?.message || "Action failed", true); }
-        finally { inFlight.delete("dmResp"); }
+        } catch (e) {
+          showToast(e?.message || "Action failed", true);
+        } finally {
+          inFlight.delete("dmResp");
+        }
       }
 
       async function sendActiveDmMessage() {
@@ -4204,9 +4238,42 @@
         }
       }
 
+      async function dismissSingleNotification(notifId, referenceConvId = null) {
+        if (!notifId) return;
+        doHaptic();
+        animateAndRemoveNotifLocally(notifId, referenceConvId);
+        await purgeNotificationInDb(notifId, referenceConvId);
+      }
+
+      async function clearAllNotificationsAction() {
+        if (!isLoggedIn()) return;
+        doHaptic();
+        const idsToClear = userNotifications.map((n) => String(n.id));
+        const reqIdsToClear = userNotifications
+          .filter((n) => n.notif_type === "chat_request" && n.reference_id)
+          .map((n) => String(n.reference_id));
+
+        if (idsToClear.length) addIdsToStorageSet(getDismissedNotifsKey(), idsToClear);
+        if (reqIdsToClear.length) addIdsToStorageSet(getResolvedReqsKey(), reqIdsToClear);
+
+        userNotifications = [];
+        try { localStorage.setItem(getSeenStorageKey("notif"), String(Date.now())); } catch (e) {}
+        updateSocialUnreadBadges();
+        renderNotificationsList();
+
+        const email = normStr(currentUser.email);
+        await Promise.allSettled([
+          safeQuery(() => dbClient.rpc("mark_notifications_read", { p_user_email: email }), null),
+          safeQuery(() => dbClient.from("user_notifications").delete().ilike("recipient_email", email), null)
+        ]);
+        showToast("All notifications cleared!");
+      }
+
       function renderNotificationsList() {
         const box = document.getElementById("notificationsListBody");
         if (!box) return;
+        userNotifications = filterActiveUserNotifications(userNotifications);
+
         if (!userNotifications.length) {
           box.innerHTML = `
             <div class="py-12 text-center space-y-2">
@@ -4223,7 +4290,7 @@
           const isChat = n.notif_type === "chat_request" || n.notif_type === "chat_message";
           const isReq = n.notif_type === "chat_request";
           return `
-            <div class="p-4 rounded-2xl glass-inset ${!n.is_read ? "border-[#8B5CF6]/55" : "border-white/[0.08]"} space-y-3">
+            <div data-notif-card-id="${escapeHtml(n.id)}" class="tx-notif-card p-4 rounded-2xl glass-inset ${!n.is_read ? "border-[#8B5CF6]/55" : "border-white/[0.08]"} space-y-3">
               <div class="flex items-start gap-3">
                 <img loading="lazy" decoding="async" src="${escapeHtml(av)}" alt="" class="w-10 h-10 rounded-full object-cover border border-white/15 flex-shrink-0">
                 <div class="min-w-0 flex-1">
@@ -4232,7 +4299,13 @@
                       ${escapeHtml(n.sender_name || "Tournyx")}
                       ${n.sender_uid ? `<span class="font-mono text-[10px] text-[#38BDF8] ml-1">#${escapeHtml(String(n.sender_uid).slice(0, 10))}</span>` : ""}
                     </div>
-                    <span class="font-mono text-[10px] text-[#64748B] flex-shrink-0">${formatRelativeTime(n.created_at)}</span>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                      <span class="font-mono text-[10px] text-[#64748B]">${formatRelativeTime(n.created_at)}</span>
+                      <button type="button" data-notif-dismiss="${escapeHtml(n.id)}" data-notif-ref="${escapeHtml(n.reference_id || "")}" aria-label="Dismiss Notification" title="Clear Notification"
+                        class="w-6 h-6 rounded-full bg-white/[0.07] hover:bg-white/15 text-[#94A3B8] hover:text-white flex items-center justify-center text-[10px]">
+                        <i class="fa-solid fa-xmark"></i>
+                      </button>
+                    </div>
                   </div>
                   <div class="font-mono text-[10.5px] text-[#FBBF24] mt-0.5">${escapeHtml(n.title)}</div>
                   ${n.body ? `<p class="font-body text-xs text-[#CBD5E1] mt-1 break-words">${escapeHtml(n.body)}</p>` : ""}
@@ -4243,14 +4316,14 @@
                 <div class="space-y-2 pt-2 border-t border-white/[0.07]">
                   ${isReq && n.reference_id ? `
                     <div class="flex items-center gap-2">
-                      <button type="button" data-notif-accept="${escapeHtml(n.reference_id)}" class="btn-emerald min-h-[34px] px-3.5 rounded-xl font-display text-[11px]">Accept Request</button>
-                      <button type="button" data-notif-decline="${escapeHtml(n.reference_id)}" class="btn-ghost min-h-[34px] px-3 rounded-xl font-display text-[11px] text-[#FDA4AF]">Decline</button>
+                      <button type="button" data-notif-accept="${escapeHtml(n.reference_id)}" data-notif-id="${escapeHtml(n.id)}" class="btn-emerald min-h-[34px] px-3.5 rounded-xl font-display text-[11px]">Accept Request</button>
+                      <button type="button" data-notif-decline="${escapeHtml(n.reference_id)}" data-notif-id="${escapeHtml(n.id)}" class="btn-ghost min-h-[34px] px-3 rounded-xl font-display text-[11px] text-[#FDA4AF]">Decline</button>
                     </div>
                   ` : ""}
                   <div class="flex items-center gap-2">
                     <input type="text" maxlength="500" placeholder="Quick reply to ${escapeHtml(n.sender_name || "user")}..." data-notif-reply-input="${escapeHtml(n.id)}"
                       class="flex-1 min-h-[38px] px-3 rounded-xl bg-[#0D1020] border border-white/12 focus:border-[#38BDF8] text-xs text-white outline-none">
-                    <button type="button" data-notif-reply-send="${escapeHtml(n.id)}" data-reply-email="${escapeHtml(n.sender_email)}" data-reply-name="${escapeHtml(n.sender_name || "User")}"
+                    <button type="button" data-notif-reply-send="${escapeHtml(n.id)}" data-reply-email="${escapeHtml(n.sender_email)}" data-reply-name="${escapeHtml(n.sender_name || "User")}" data-notif-ref="${escapeHtml(n.reference_id || "")}"
                       class="btn-primary min-h-[38px] px-3.5 rounded-xl font-display text-[11px] font-bold">Reply</button>
                   </div>
                 </div>
@@ -4259,47 +4332,113 @@
           `;
         }).join("");
 
+        // Individual Dismiss (✕)
+        box.querySelectorAll("[data-notif-dismiss]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            dismissSingleNotification(btn.dataset.notifDismiss, btn.dataset.notifRef || null);
+          });
+        });
+
+        // BULLETPROOF ACCEPT REQUEST -> IMMEDIATELY CLEARS NOTIFICATION + UPDATES DB & BADGE
         box.querySelectorAll("[data-notif-accept]").forEach((btn) => {
           btn.addEventListener("click", async () => {
-            await safeQuery(() => dbClient.rpc("respond_chat_request", {
-              p_user_email: normStr(currentUser.email), p_conversation_id: btn.dataset.notifAccept, p_decision: "accepted"
-            }), null);
-            showToast("Chat request accepted!");
-            await openNotificationsDrawer();
+            const convId = btn.dataset.notifAccept;
+            const nid = btn.dataset.notifId;
+            if (!convId || inFlight.has(`n_act_${nid}`)) return;
+            inFlight.add(`n_act_${nid}`);
+            btn.disabled = true;
+            btn.textContent = "Accepting...";
+
+            try {
+              const { data: res, error: err } = await safeQuery(() => dbClient.rpc("respond_chat_request", {
+                p_user_email: normStr(currentUser.email),
+                p_conversation_id: convId,
+                p_decision: "accepted"
+              }), null);
+              if (err && !res?.ok) throw new Error(res?.error || err.message || "Could not accept request");
+
+              dmConversations = dmConversations.map((c) => String(c.id) === String(convId) ? { ...c, status: "accepted" } : c);
+              animateAndRemoveNotifLocally(nid, convId);
+              await purgeNotificationInDb(nid, convId);
+              showToast("Chat request accepted! Moved to Primary Chats.");
+              fetchDmInboxAndNotifications();
+            } catch (e) {
+              btn.disabled = false;
+              btn.textContent = "Accept Request";
+              showToast(e?.message || "Could not accept request right now.", true);
+            } finally {
+              inFlight.delete(`n_act_${nid}`);
+            }
           });
         });
+
+        // BULLETPROOF DECLINE REQUEST -> IMMEDIATELY CLEARS NOTIFICATION + REMOVES FROM REQUESTS
         box.querySelectorAll("[data-notif-decline]").forEach((btn) => {
           btn.addEventListener("click", async () => {
-            await safeQuery(() => dbClient.rpc("respond_chat_request", {
-              p_user_email: normStr(currentUser.email), p_conversation_id: btn.dataset.notifDecline, p_decision: "declined"
-            }), null);
-            showToast("Chat request declined.");
-            await openNotificationsDrawer();
+            const convId = btn.dataset.notifDecline;
+            const nid = btn.dataset.notifId;
+            if (!convId || inFlight.has(`n_dec_${nid}`)) return;
+            inFlight.add(`n_dec_${nid}`);
+            btn.disabled = true;
+            btn.textContent = "Declining...";
+
+            try {
+              const { data: res, error: err } = await safeQuery(() => dbClient.rpc("respond_chat_request", {
+                p_user_email: normStr(currentUser.email),
+                p_conversation_id: convId,
+                p_decision: "declined"
+              }), null);
+              if (err && !res?.ok) throw new Error(res?.error || err.message || "Could not decline request");
+
+              dmConversations = dmConversations.filter((c) => String(c.id) !== String(convId));
+              animateAndRemoveNotifLocally(nid, convId);
+              await purgeNotificationInDb(nid, convId);
+              showToast("Chat request declined & cleared.");
+              fetchDmInboxAndNotifications();
+            } catch (e) {
+              btn.disabled = false;
+              btn.textContent = "Decline";
+              showToast(e?.message || "Could not decline request right now.", true);
+            } finally {
+              inFlight.delete(`n_dec_${nid}`);
+            }
           });
         });
+
+        // BULLETPROOF INLINE QUICK REPLY -> SENDS MESSAGE & AUTOMATICALLY CLEARS NOTIFICATION!
         box.querySelectorAll("[data-notif-reply-send]").forEach((btn) => {
           btn.addEventListener("click", async () => {
             const nid = btn.dataset.notifReplySend;
-            const inp = box.querySelector(`[data-notif-reply-input="${nid}"]`);
+            const refId = btn.dataset.notifRef || null;
+            const inp = box.querySelector(`[data-notif-reply-input="${CSS.escape(nid)}"]`);
             const text = (inp?.value || "").trim();
             if (!text) return;
             btn.disabled = true;
+            btn.textContent = "Sending...";
             try {
               const { data: res, error: err } = await dbClient.rpc("send_direct_message", {
-                p_sender_email: normStr(currentUser.email), p_recipient_email: normStr(btn.dataset.replyEmail), p_body: text
+                p_sender_email: normStr(currentUser.email),
+                p_recipient_email: normStr(btn.dataset.replyEmail),
+                p_body: text
               });
               if (err || !res?.ok) throw new Error(res?.error || "Reply failed");
               inp.value = "";
+              animateAndRemoveNotifLocally(nid, refId);
+              await purgeNotificationInDb(nid, refId);
               showToast(`Replied to ${btn.dataset.replyName}!`);
-              await fetchDmInboxAndNotifications();
-            } catch (e) { showToast(e?.message || "Reply failed", true); }
-            finally { btn.disabled = false; }
+              fetchDmInboxAndNotifications();
+            } catch (e) {
+              btn.disabled = false;
+              btn.textContent = "Reply";
+              showToast(e?.message || "Reply failed", true);
+            }
           });
         });
       }
 
       async function markAllNotificationsRead() {
         if (!isLoggedIn()) return;
+        try { localStorage.setItem(getSeenStorageKey("notif"), String(Date.now())); } catch (e) {}
         await safeQuery(() => dbClient.rpc("mark_notifications_read", { p_user_email: normStr(currentUser.email) }), null);
         userNotifications = userNotifications.map((n) => ({ ...n, is_read: true }));
         updateSocialUnreadBadges();
@@ -4308,7 +4447,7 @@
       }
 
       // ============================================================================
-      // 7. APP-SAFE UNIVERSAL FORMAT XHR UPLOADER (FIXES ANDROID "Failed to fetch"!)
+      // 7. APP-SAFE UNIVERSAL FORMAT XHR UPLOADER & SOCIAL ACTIONS
       // ============================================================================
       const MEDIA_MIME_MAP = {
         mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime",
@@ -4325,8 +4464,7 @@
       }
 
       function isImageFileSafe(file) {
-        const mime = resolveSafeMediaMime(file, "");
-        return mime.startsWith("image/");
+        return resolveSafeMediaMime(file, "").startsWith("image/");
       }
 
       function setUploadProgress(pct, label) {
@@ -4419,7 +4557,6 @@
         });
       }
 
-      // Bypasses Android Capacitor WebView fetch() stream bug via ArrayBuffer Blob + XHR Upload
       async function uploadFileWithRetry(path, file, onProgress) {
         const fallbackMime = isImageFileSafe(file) ? "image/jpeg" : "video/mp4";
         let preparedBlob = file;
@@ -4691,7 +4828,6 @@
         finally { inFlight.delete(`fl_${postId}`); }
       }
 
-      // Clickable Universal HTTPS Link Share (Zero Raw tournyx:// or intent://)
       function sharePostClean(postId) {
         const p = feedPosts.find((x) => x.id === postId) || homeReels.find((x) => x.id === postId);
         if (!p) return;
@@ -4945,7 +5081,6 @@
         });
       }
 
-      // FIXED: Direct social_posts fallback ensures Home Reels ALWAYS show reliably on Desktop & Mobile!
       async function fetchHomeReels() {
         const viewer = isLoggedIn() ? normStr(currentUser.email) : null;
         let resolvedReels = [];
@@ -5077,7 +5212,7 @@
         if (!isDbReady || !dbClient) return;
         if (!realtimeSocialChannel) {
           realtimeSocialChannel = dbClient
-            .channel("tournyx-home-social-v113")
+            .channel("tournyx-home-social-v12")
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "social_posts" }, () => {
               fetchHomeReels();
               if (feedOffset <= CONFIG.FEED_PAGE_SIZE && !feedSearch) fetchSocialFeed(true);
@@ -5087,11 +5222,13 @@
         if (isLoggedIn() && !realtimeDmChannel) {
           const me = normStr(currentUser.email);
           realtimeDmChannel = dbClient
-            .channel("tournyx-user-dm-notifs-v113")
+            .channel("tournyx-user-dm-notifs-v12")
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications" }, (payload) => {
               const row = payload?.new;
               if (!row || normStr(row.recipient_email) !== me) return;
-              fetchDmInboxAndNotifications();
+              fetchDmInboxAndNotifications().then(() => {
+                if (modalStack.includes("notificationsModal")) renderNotificationsList();
+              });
               showToast(`${row.sender_name || "Tournyx"}: ${row.body || row.title}`);
             })
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, (payload) => {
@@ -5145,7 +5282,7 @@
         openUploadComposerModal, selectUploadType, switchUploadSource, onUploadFileSelected, onUploadThumbSelected, submitSocialPost,
         openCreatorVaultModal, claimCreatorMilestoneAction,
         openCreatorProfileByPost, openMessagesDrawer, onDmPlayerSearch, switchDmTab, exitActiveDmThread, respondActiveChatRequest, sendActiveDmMessage,
-        toggleMyDmPreference, openNotificationsDrawer, markAllNotificationsRead
+        toggleMyDmPreference, openNotificationsDrawer, markAllNotificationsRead, clearAllNotificationsAction, dismissSingleNotification
       });
 
       // Skeleton-First Instant Boot
@@ -5159,7 +5296,7 @@
           if (btn) btn.innerHTML = `<i class="fa-solid fa-angles-right text-xs"></i>`;
         }
 
-        hydrateGlassHeroBanner();
+        hydrateFestivalAndHeroBanners();
         initAuroraWebNavAndSwitchLoader();
         bindDelegatedFeedClicks();
         measureLivePing();
@@ -5188,7 +5325,8 @@
     })();
   </script>
 
-  <!-- Fullscreen YouTube Player + Pre-Roll Ad Engine & Squad Voice Bar -->
+  <!-- Festival Spotlight Banner, Fullscreen YouTube Player + Pre-Roll Ad Engine & Squad Voice Bar -->
+  <script src="js/tournyx-festival-banner.js" defer></script>
   <script src="js/tournyx-video-engine.js" defer></script>
   <script src="tournyx-voice.js" defer></script>
 </body>
