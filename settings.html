@@ -8,7 +8,7 @@
 
   <!-- PRIMARY SEO + GEO -->
   <title>App Engine &amp; Preferences — Tournyx Esports India</title>
-  <meta name="description" content="Configure Tournyx Esports v11.2 App Engine: 3-tier Adaptive Graphics, 24 Indian languages, 120Hz Game Mode, FLAG_SECURE privacy shield, Clan Voice QoS, cloud settings sync, and DPDP data export.">
+  <meta name="description" content="Configure Tournyx Esports v12.0 App Engine: Smooth 60 FPS Default, High-Spec High-Refresh option, 3-tier Adaptive Graphics, 24 Indian languages, FLAG_SECURE privacy shield, Clan Voice QoS, cloud settings sync, and DPDP data export.">
   <meta name="robots" content="noindex, follow">
   <meta name="author" content="Tournyx Esports Pvt Ltd">
   <link rel="canonical" href="https://tournyx.in/settings">
@@ -27,7 +27,7 @@
     }
   </script>
 
-  <!-- PRE-PAINT ENVIRONMENT, VIP THEME, FONT SCALE & 3-TIER ADAPTIVE GRAPHICS DETECTOR -->
+  <!-- PRE-PAINT ENVIRONMENT, VIP THEME, FONT SCALE & 60FPS-DEFAULT GRAPHICS DETECTOR -->
   <script>
     (function() {
       try {
@@ -77,21 +77,24 @@
         } else {
           var ram = Number(navigator.deviceMemory) || 4;
           var cores = Number(navigator.hardwareConcurrency) || 4;
-          var autoTier = (ram <= 2 || cores <= 4) ? "lite" : ((ram >= 6 && cores >= 8) ? "ultra" : "balanced");
+          var autoTier = (ram <= 2 || cores <= 4) ? "lite" : "balanced";
           document.documentElement.setAttribute("data-perf-tier", autoTier);
         }
       } catch (e) {}
     })();
   </script>
 
-  <!-- Typography & Icons (1:1 Match With Tournyx v11.2 Theme) -->
+  <!-- Typography & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Device-Wide 24-Language Engine & App Redirect -->
+  <!-- Shared Theme, Native Shell CSS, Native Bridge, Interactive Guide, i18n & App Redirect -->
   <link rel="stylesheet" href="styles/tournyx-theme.css">
+  <link rel="stylesheet" href="styles/native-app-shell.css">
+  <script src="native-bridge.js" defer></script>
+  <script src="js/tournyx-guide.js" defer></script>
   <script src="js/tournyx-i18n.js" defer></script>
   <script src="app-redirect.js" defer></script>
 
@@ -166,10 +169,10 @@
       padding: 0;
       background-color: var(--bg-canvas);
       scroll-behavior: smooth;
-      font-size: clamp(15px, 0.25vw + 14px, 16px);
+      font-size: clamp(14.5px, 0.25vw + 13.5px, 15.5px);
     }
-    html[data-font-scale="compact"] { font-size: 14px; }
-    html[data-font-scale="large"]   { font-size: 17px; }
+    html[data-font-scale="compact"] { font-size: 13.5px; }
+    html[data-font-scale="large"]   { font-size: 16.5px; }
 
     body {
       margin: 0;
@@ -225,7 +228,7 @@
     }
 
     /* =========================================================================
-       UNIFIED v11.2 LIQUID GLASS SURFACES & CONTROLS
+       UNIFIED v12.0 LIQUID GLASS SURFACES & CONTROLS
        ========================================================================= */
     .glass-surface {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.068) 0%, rgba(16, 19, 32, 0.90) 38%, rgba(9, 11, 20, 0.96) 100%);
@@ -303,19 +306,33 @@
     .btn-ghost:active { transform: scale(0.96); }
 
     /* =========================================================================
-       SETTING ROWS, ACCESSIBLE SWITCHES & THEME SWATCHES
+       SETTING ROWS, ZERO-SQUISH FLEX LAYOUT, SWITCHES & THEME SWATCHES
        ========================================================================= */
     .setting-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       padding: 14px 16px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       transition: background-color 0.16s ease;
     }
     .setting-row:last-child { border-bottom: none; }
     .setting-row:hover { background: rgba(255, 255, 255, 0.025); }
+    .setting-row > div:first-child {
+      flex: 1 1 0%;
+      min-width: 160px;
+    }
+
+    @media (max-width: 480px) {
+      .setting-row {
+        flex-wrap: wrap;
+        row-gap: 10px;
+      }
+      .setting-row > select.tx-input {
+        width: 100%;
+      }
+    }
 
     .setting-icon {
       width: 40px; height: 40px;
@@ -365,8 +382,12 @@
       box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
     }
 
+    /* Zero-Specificity Default Width So Tailwind w-36 / w-40 / w-32 Never Get Overridden! */
+    :where(.tx-input) {
+      width: 100%;
+    }
     .tx-input {
-      width: 100%; min-height: 44px;
+      min-height: 42px;
       background-color: #080A14; border: 1px solid rgba(255, 255, 255, 0.14);
       color: #F8FAFC; border-radius: 13px; padding: 8px 12px;
       font-size: 13.5px; line-height: 1.4; outline: none;
@@ -376,7 +397,7 @@
     select.tx-input {
       background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
       background-position: right 10px center; background-repeat: no-repeat; background-size: 16px 16px;
-      padding-right: 32px; appearance: none;
+      padding-right: 32px; appearance: none; flex-shrink: 0; max-width: 100%;
     }
 
     /* =========================================================================
@@ -384,7 +405,7 @@
        ========================================================================= */
     .desktop-sidebar { display: none; }
     @media (min-width: 1024px) {
-      .desktop-sidebar {
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .desktop-sidebar {
         display: flex; flex-direction: column;
         position: fixed; top: 0; left: 0; bottom: 0;
         width: var(--sidebar-w); z-index: 45;
@@ -394,7 +415,7 @@
         border-right: 1px solid rgba(255, 255, 255, 0.09);
         transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .app-workspace-shell {
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .app-workspace-shell {
         padding-left: var(--sidebar-w);
         transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -513,7 +534,7 @@
   </div>
 
   <!-- =========================================================
-       1. DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px)
+       1. DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px)
        ========================================================= -->
   <aside id="desktopSidebar" class="desktop-sidebar" aria-label="Primary Sidebar Navigation">
     <div class="h-[72px] px-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
@@ -558,7 +579,7 @@
           class="w-9 h-9 rounded-lg object-cover border border-white/15 flex-shrink-0">
         <div class="sidebar-user-meta min-w-0 flex-1">
           <div id="sidebarUserName" class="font-display text-xs font-bold text-white truncate">Guest Player</div>
-          <div id="sidebarUserSub" class="font-mono text-[10px] text-[#38BDF8] truncate">v11.2 Engine</div>
+          <div id="sidebarUserSub" class="font-mono text-[10px] text-[#38BDF8] truncate">v12.0 Engine</div>
         </div>
       </a>
     </div>
@@ -586,7 +607,7 @@
           class="w-12 h-12 rounded-xl object-cover border border-[#38BDF8]/55 flex-shrink-0">
         <div class="min-w-0 flex-1">
           <div id="drawerUserName" class="font-display text-sm font-bold text-white truncate">Guest Player</div>
-          <div id="drawerUserSub" class="font-mono text-[11px] text-[#38BDF8] truncate">v11.2 Preferences</div>
+          <div id="drawerUserSub" class="font-mono text-[11px] text-[#38BDF8] truncate">v12.0 Preferences</div>
         </div>
         <i class="fa-solid fa-chevron-right text-xs text-[#64748B]"></i>
       </a>
@@ -618,7 +639,7 @@
 
           <div class="flex flex-col min-w-0">
             <span class="font-display text-sm sm:text-base font-extrabold text-white leading-none truncate">Tournyx App Engine &amp; Settings</span>
-            <span id="cloudSyncStatusText" class="font-mono text-[10px] text-[#10B981] mt-1 truncate">Cloud Sync Active • All Pages Connected</span>
+            <span id="cloudSyncStatusText" class="font-mono text-[10px] text-[#10B981] mt-1 truncate">Cloud Sync Active • Smooth 60 FPS Engine</span>
           </div>
         </div>
 
@@ -660,7 +681,7 @@
               <span>IN-SOUTH-1 • <strong id="hdrPingVal">--MS</strong></span>
             </span>
             <span class="px-2.5 py-1 rounded-full glass-inset font-mono text-[10px] font-bold text-[#FBBF24] uppercase" data-no-translate>
-              BUILD v11.2.0
+              BUILD v12.0.0
             </span>
           </div>
 
@@ -680,7 +701,7 @@
             <strong id="diagGpuVal" class="font-mono text-xs font-bold text-[#38BDF8] block mt-0.5 truncate">--</strong>
           </div>
           <div class="p-3 rounded-2xl glass-inset">
-            <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">Live Frame Rate</span>
+            <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">Target Frame Rate</span>
             <strong id="diagFpsVal" class="font-orbitron text-xs font-black text-[#10B981] block mt-0.5 truncate" data-no-translate>60 FPS</strong>
           </div>
           <div class="p-3 rounded-2xl glass-inset">
@@ -695,8 +716,8 @@
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-xs text-[#64748B]"></i>
           <input type="search" id="settingsSearchInput" oninput="filterSettingsRows()"
-            placeholder="Search any setting (e.g. 120Hz, PIN, language, voice, WhatsApp, cache, DPDP)..."
-            class="tx-input pl-10 pr-4 font-mono text-xs">
+            placeholder="Search any setting (e.g. 60fps, 120Hz, PIN, language, voice, WhatsApp, cache, DPDP)..."
+            class="tx-input w-full pl-10 pr-4 font-mono text-xs">
         </div>
 
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -712,24 +733,24 @@
       </section>
 
       <!-- =======================================================
-           MODULE 1: DISPLAY, 3-TIER ADAPTIVE GRAPHICS, THEME & 24 LANGUAGES
+           MODULE 1: DISPLAY, 60 FPS ADAPTIVE GRAPHICS, THEME & 24 LANGUAGES
            ======================================================= -->
       <section id="secDisplay" data-setting-group class="space-y-2.5">
         <h2 class="px-1 font-mono text-[11px] font-bold text-[#94A3B8] uppercase tracking-widest">1. Display, Adaptive Graphics &amp; Localization</h2>
         <div class="glass-surface rounded-3xl overflow-hidden">
 
-          <div class="setting-row" data-setting-row data-keywords="graphics tier ultra balanced lite fps blur performance ram psm">
+          <div class="setting-row" data-setting-row data-keywords="graphics tier ultra balanced lite 60fps fps blur performance ram psm battery">
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-gauge-high"></i></div>
               <div class="min-w-0">
                 <div class="font-display text-sm font-extrabold text-white">Adaptive Graphics Tier</div>
-                <div class="font-body text-xs text-[#94A3B8]">Tunes Liquid Glass blur, particles &amp; frame budgets across all pages</div>
+                <div class="font-body text-xs text-[#94A3B8]">Smooth 60 FPS balanced default for battery &amp; stability across all pages</div>
               </div>
             </div>
-            <select id="prefPerfTier" onchange="setGraphicsTierFromSelect(this.value)" class="tx-input w-36 font-mono text-xs flex-shrink-0">
-              <option value="auto">Auto-Detect</option>
-              <option value="ultra">Ultra (Flagship)</option>
-              <option value="balanced">Balanced (60Hz)</option>
+            <select id="prefPerfTier" onchange="setGraphicsTierFromSelect(this.value)" class="tx-input w-40 font-mono text-xs flex-shrink-0">
+              <option value="auto">Auto (60 FPS)</option>
+              <option value="balanced">Balanced (60 FPS)</option>
+              <option value="ultra">Ultra (High-Spec)</option>
               <option value="lite">Lite (Zero-Lag)</option>
             </select>
           </div>
@@ -809,7 +830,7 @@
                 <div class="font-body text-xs text-[#94A3B8]">Adjust typography comfort across mobile &amp; desktop</div>
               </div>
             </div>
-            <select id="prefFontScale" onchange="setFontScale(this.value)" class="tx-input w-32 font-mono text-xs flex-shrink-0">
+            <select id="prefFontScale" onchange="setFontScale(this.value)" class="tx-input w-36 font-mono text-xs flex-shrink-0">
               <option value="compact">Compact</option>
               <option value="standard">Standard</option>
               <option value="large">Large</option>
@@ -872,15 +893,15 @@
         </div>
         <div class="glass-surface rounded-3xl overflow-hidden border border-[#10B981]/30">
 
-          <div class="setting-row" data-setting-row data-keywords="120hz game mode high refresh rate android native">
+          <div class="setting-row" data-setting-row data-keywords="60fps 120hz game mode high refresh rate android native battery">
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-bolt"></i></div>
               <div class="min-w-0">
-                <div class="font-display text-sm font-extrabold text-white">120Hz High-Refresh Game Mode</div>
-                <div class="font-body text-xs text-[#94A3B8]">Unlocks maximum display refresh rate on supported Android screens</div>
+                <div class="font-display text-sm font-extrabold text-white">High-Refresh Mode (90Hz / 120Hz)</div>
+                <div id="highHzDeviceHint" class="font-body text-xs text-[#94A3B8]">Default: Smooth 60 FPS (best battery &amp; stability). Enable only on high-spec devices.</div>
               </div>
             </div>
-            <label class="tx-switch"><input type="checkbox" id="prefGame120Hz" onchange="toggleNativeFeature('tournyx_game_mode_120hz', this.checked, '120Hz Game Mode')"><span class="tx-slider"></span></label>
+            <label class="tx-switch"><input type="checkbox" id="prefGame120Hz" onchange="toggleNativeFeature('tournyx_game_mode_120hz', this.checked, 'High-Refresh Mode')"><span class="tx-slider"></span></label>
           </div>
 
           <div class="setting-row" data-setting-row data-keywords="screenshot block flag secure privacy shield payment">
@@ -932,7 +953,7 @@
               <div class="setting-icon text-[#10B981]"><i class="fa-solid fa-arrows-rotate"></i></div>
               <div class="min-w-0">
                 <div class="font-display text-sm font-extrabold text-white">Check for Native App Update</div>
-                <div id="nativeUpdateStatus" class="font-body text-xs text-[#94A3B8]">Installed: v11.2.0 • Checks live app-version.json manifest</div>
+                <div id="nativeUpdateStatus" class="font-body text-xs text-[#94A3B8]">Installed: v12.0.0 • Checks live app-version.json manifest</div>
               </div>
             </div>
             <button onclick="checkNativeAppUpdate()" type="button" class="liquid-btn min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] font-bold text-[#10B981] uppercase flex-shrink-0">Check Now</button>
@@ -988,7 +1009,7 @@
               <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-keyboard"></i></div>
               <div class="min-w-0">
                 <div class="font-display text-sm font-extrabold text-white">Keyboard Shortcuts &amp; Native App</div>
-                <div class="font-body text-xs text-[#94A3B8]">View desktop hotkeys or switch to 120Hz Native APK/EXE</div>
+                <div class="font-body text-xs text-[#94A3B8]">View desktop hotkeys or switch to Native APK/EXE</div>
               </div>
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
@@ -1246,7 +1267,7 @@
 
           <div class="setting-row" data-setting-row data-keywords="haptic vibration feedback pulse">
             <div class="flex items-center gap-3 min-w-0 flex-1">
-              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-mobile-vibrate fa-mobile-screen"></i></div>
+              <div class="setting-icon text-[#38BDF8]"><i class="fa-solid fa-mobile-screen"></i></div>
               <div class="min-w-0">
                 <div class="font-display text-sm font-extrabold text-white">Tactile Haptic Engine</div>
                 <div class="font-body text-xs text-[#94A3B8]">Crisp micro-vibrations on button presses &amp; match alerts</div>
@@ -1345,7 +1366,7 @@
               <div class="setting-icon text-[#FBBF24]"><i class="fa-solid fa-rotate-left"></i></div>
               <div class="min-w-0">
                 <div class="font-display text-sm font-extrabold text-white">Reset Preferences to Default</div>
-                <div class="font-body text-xs text-[#94A3B8]">Restores factory settings while keeping your account signed in</div>
+                <div class="font-body text-xs text-[#94A3B8]">Restores factory 60 FPS settings while keeping your account signed in</div>
               </div>
             </div>
             <button onclick="resetPreferencesToDefaults()" type="button" class="btn-ghost min-h-[38px] px-3.5 rounded-xl font-mono text-[10.5px] uppercase flex-shrink-0">Reset</button>
@@ -1394,9 +1415,9 @@
         </a>
       </section>
 
-      <!-- Institutional Footer -->
+      <!-- Institutional Footer (Auto-Hidden Inside Native App) -->
       <footer class="pt-4 border-t border-white/[0.08] flex flex-col md:flex-row items-center justify-between gap-2 text-center font-mono text-[10.5px] text-[#94A3B8] uppercase" data-no-translate>
-        <span>© 2026 TOURNYX ESPORTS PVT LTD • APP ENGINE v11.2.0</span>
+        <span>© 2026 TOURNYX ESPORTS PVT LTD • APP ENGINE v12.0.0</span>
         <span>POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES</span>
       </footer>
     </main>
@@ -1463,7 +1484,7 @@
         </p>
         <div class="space-y-1.5">
           <label for="deleteConfirmPhraseInput" class="font-mono text-[11px] font-bold text-[#FDA4AF] uppercase block">Type <strong class="text-white">DELETE</strong> to confirm *</label>
-          <input type="text" id="deleteConfirmPhraseInput" oninput="validateDeletePhrase()" placeholder="Type DELETE" class="tx-input uppercase font-mono text-sm">
+          <input type="text" id="deleteConfirmPhraseInput" oninput="validateDeletePhrase()" placeholder="Type DELETE" class="tx-input w-full uppercase font-mono text-sm">
         </div>
         <button id="btnExecuteAccountDelete" onclick="executeSafeAccountDeletion()" type="button" disabled
           class="btn-danger w-full min-h-[48px] rounded-2xl font-orbitron text-xs uppercase flex items-center justify-center gap-2">
@@ -1501,9 +1522,9 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#CBD5E1] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 2A / PASTE PART 2B DIRECTLY BELOW THIS LINE === -->
-    <!-- =========================================================
-       6. TOURNYX v11.2 APP ENGINE, CLOUD SYNC & DIAGNOSTICS ENGINE
+
+  <!-- =========================================================
+       6. TOURNYX v12.0 APP ENGINE, CLOUD SYNC & DIAGNOSTICS ENGINE
        ========================================================= -->
   <script>
     (() => {
@@ -1512,7 +1533,7 @@
       const CONFIG = {
         DB_ENDPOINT: "https://zuatrwfrejnwfnldqqgy.supabase.co",
         DB_PUBLIC_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g",
-        APP_BUILD_VERSION: "11.2.0",
+        APP_BUILD_VERSION: "12.0.0",
         DEVICE_FP_KEY: "tournyx_device_fp_v9",
         QUERY_TIMEOUT_MS: 12000
       };
@@ -1525,6 +1546,7 @@
         vip_gold: { id: "vip_gold", label: "VIP Gold", volt: "#FFD700", cyan: "#FBBF24", purple: "#D4AF37", bgCanvas: "#050508", borderCard: "rgba(245, 158, 11, 0.34)",  vipOnly: true  }
       };
 
+      // Smooth 60 FPS Default Across All Devices (High-Refresh Opt-In Only for High-Spec Devices)
       const DEFAULT_PREFS = {
         tournyx_perf_auto: "1",
         tournyx_perf_tier: "balanced",
@@ -1538,7 +1560,7 @@
         tournyx_ping_overlay: "true",
         tournyx_reduced_motion: "false",
         tournyx_sidebar_collapsed: "false",
-        tournyx_game_mode_120hz: "true",
+        tournyx_game_mode_120hz: "false",
         tournyx_flag_secure: "true",
         tournyx_room_pin_60s: "true",
         tournyx_offline_vault: "true",
@@ -1579,7 +1601,6 @@
 
       const IS_APP_ENV = Boolean(window.__TX_IS_DEDICATED_APP);
 
-      // Core State
       let dbClient = null;
       let isDbReady = false;
       let isGuest = true;
@@ -1619,6 +1640,17 @@
 
       function isVipUser() {
         return String(currentUser?.is_premium).toLowerCase() === "true";
+      }
+
+      function isHighSpecDeviceLocal() {
+        if (typeof window.TournyxNative?.isHighSpecDevice === "function") {
+          return window.TournyxNative.isHighSpecDevice();
+        }
+        const ram = Number(navigator.deviceMemory) || 4;
+        const cores = Number(navigator.hardwareConcurrency) || 4;
+        const gpu = probeGpuRenderer().toLowerCase();
+        const flagshipGpu = /rtx|gtx 16|gtx 2|radeon rx|apple m[1-9]|adreno \(tm\) [78]\d\d|adreno [78]\d\d|mali-g7[89]|immortalis|xclipse/i.test(gpu);
+        return flagshipGpu || (ram >= 8 && cores >= 8);
       }
 
       function safeAvatarUrl(url, seed = "Player") {
@@ -1826,13 +1858,13 @@
         if (particleRafId) { cancelAnimationFrame(particleRafId); particleRafId = null; }
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
         const reduced = document.documentElement.classList.contains("tx-reduced-motion");
-        if (tier === "lite" || reduced) { canvas.style.display = "none"; return; }
+        if (IS_APP_ENV || tier === "lite" || reduced) { canvas.style.display = "none"; return; }
 
         canvas.style.display = "block";
         const ctx = canvas.getContext("2d");
         let w = (canvas.width = window.innerWidth);
         let h = (canvas.height = window.innerHeight);
-        const count = tier === "ultra" ? (w < 768 ? 14 : 26) : 10;
+        const count = tier === "ultra" ? (w < 768 ? 14 : 24) : 10;
         const palette = ["#8B5CF6", "#38BDF8", "#10B981", "#F59E0B"];
         const pts = Array.from({ length: count }, (_, i) => ({
           x: Math.random() * w, y: Math.random() * h,
@@ -1841,7 +1873,7 @@
         }));
 
         let lastTs = 0;
-        const minDelta = tier === "ultra" ? 16 : 33;
+        const minDelta = 33;
         function frame(ts) {
           if (document.documentElement.getAttribute("data-perf-tier") === "lite" || document.documentElement.classList.contains("tx-reduced-motion")) {
             canvas.style.display = "none"; particleRafId = null; return;
@@ -1946,7 +1978,10 @@
           if (!silent && btn) {
             btn.disabled = false;
             btn.innerHTML = `<i class="fa-solid fa-gauge-high"></i><span>Benchmark Device</span>`;
-            showToast(`Benchmark complete: ${fps} FPS • ${tier} Tier • ${kb} KB cache`);
+            const hint = isHighSpecDeviceLocal()
+              ? "High-spec device! 60 FPS active (High-Refresh optional below)."
+              : "60 FPS Smooth mode recommended for best battery.";
+            showToast(`Benchmark: ${fps} FPS • ${tier} Tier • ${hint}`);
           }
         });
       }
@@ -1989,17 +2024,14 @@
       }
 
       function renderAllPreferenceControls() {
-        // 1. Graphics Tier
         const isAuto = getPrefVal("tournyx_perf_auto") !== "0";
         document.getElementById("prefPerfTier").value = isAuto ? "auto" : getPrefVal("tournyx_perf_tier");
 
-        // 2. Accent Theme Swatches
         const activeTheme = getPrefVal("tournyx_theme_id") || "aurora";
         document.querySelectorAll("[data-theme-id]").forEach((btn) => {
           btn.classList.toggle("is-active", btn.dataset.themeId === activeTheme);
         });
 
-        // 3. Language, Font Scale, Display Switches
         const curLang = (window.TournyxI18n?.getLanguage?.() || getPrefVal("tournyx_lang") || "en").toLowerCase();
         const langSel = document.getElementById("prefLanguageSelect");
         if (langSel && Array.from(langSel.options).some((o) => o.value === curLang)) langSel.value = curLang;
@@ -2011,14 +2043,27 @@
         document.getElementById("prefReducedMotion").checked = getPrefVal("tournyx_reduced_motion") === "true";
         document.getElementById("prefSidebarCollapsed").checked = getPrefVal("tournyx_sidebar_collapsed") === "true";
 
-        // 4. Native App Controls
-        document.getElementById("prefGame120Hz").checked = getPrefVal("tournyx_game_mode_120hz") !== "false";
+        // Native App Controls — 60 FPS Default + Smart High-Spec Suggestion
+        const highHzEnabled = getPrefVal("tournyx_game_mode_120hz") === "true";
+        document.getElementById("prefGame120Hz").checked = highHzEnabled;
+        const hzHint = document.getElementById("highHzDeviceHint");
+        if (hzHint) {
+          const highSpec = isHighSpecDeviceLocal();
+          if (highHzEnabled) {
+            hzHint.textContent = "High-Refresh unlocked (uses slightly more battery). Turn OFF anytime to lock at 60 FPS.";
+          } else if (highSpec) {
+            hzHint.textContent = "High-spec device detected — currently on smooth 60 FPS for battery. Optional: toggle ON for 90Hz/120Hz.";
+          } else {
+            hzHint.textContent = "Locked at smooth 60 FPS for best battery life & zero thermal lag (recommended for your device).";
+          }
+        }
+
         document.getElementById("prefFlagSecure").checked = getPrefVal("tournyx_flag_secure") !== "false";
         document.getElementById("prefRoomPin60s").checked = getPrefVal("tournyx_room_pin_60s") !== "false";
         document.getElementById("prefOfflineVault").checked = getPrefVal("tournyx_offline_vault") !== "false";
         document.getElementById("prefExitGuard").checked = getPrefVal("tournyx_back_exit_guard") !== "false";
 
-        // 5. Matchmaking & Social
+        // Matchmaking & Social
         document.getElementById("prefPrimaryGame").value = getPrefVal("tournyx_primary_game") || "Free Fire MAX";
         document.getElementById("prefRegion").value = getPrefVal("tournyx_region") || "India";
         document.getElementById("prefAutoCopyRoom").checked = getPrefVal("tournyx_auto_copy_room") !== "false";
@@ -2026,14 +2071,14 @@
         document.getElementById("prefAutoClan").checked = getPrefVal("tournyx_autoclan") === "true";
         document.getElementById("prefDnd").checked = getPrefVal("tournyx_dnd") === "true";
 
-        // 6. Voice & Reels
+        // Voice & Reels
         document.getElementById("prefVoiceNs").checked = getPrefVal("tournyx_voice_ns") !== "false";
         document.getElementById("prefVoiceBg").checked = getPrefVal("tournyx_voice_bg") !== "false";
         document.getElementById("prefReelsAutoplay").checked = getPrefVal("tournyx_reels_autoplay") !== "false";
         document.getElementById("prefReelsQuality").value = getPrefVal("tournyx_reels_quality") || "1080p";
         document.getElementById("prefDataSaver").checked = getPrefVal("tournyx_data_saver") === "true";
 
-        // 7. Alerts & Quiet Hours
+        // Alerts & Quiet Hours
         document.getElementById("prefWaAlerts").checked = getPrefVal("tournyx_wa_alerts") !== "false";
         document.getElementById("prefPayoutAlerts").checked = getPrefVal("tournyx_payout_alerts") !== "false";
         document.getElementById("prefDrops").checked = getPrefVal("tournyx_drop_alerts") !== "false";
@@ -2042,7 +2087,7 @@
         document.getElementById("prefQuietStart").value = getPrefVal("tournyx_quiet_start") || "23:00";
         document.getElementById("prefQuietEnd").value = getPrefVal("tournyx_quiet_end") || "07:00";
 
-        // 8. Haptics, SFX & Device Fingerprint
+        // Haptics, SFX & Device Fingerprint
         document.getElementById("prefHaptics").checked = getPrefVal("tournyx_haptics") !== "false";
         document.getElementById("prefSfx").checked = getPrefVal("tournyx_sfx") !== "false";
 
@@ -2066,7 +2111,7 @@
             p_device_meta: detectRuntimeLabel()
           }), null);
           if (statusEl) {
-            statusEl.textContent = res?.ok ? "Cloud Synced Across Devices ✓" : "Saved Locally (Run SQL for Cloud Sync)";
+            statusEl.textContent = res?.ok ? "Cloud Synced Across Devices ✓" : "Saved Locally";
           }
         }, 680);
       }
@@ -2110,7 +2155,6 @@
                 : "Status: NOT SET — Create a 4-Digit PIN in Withdraw Vault";
             }
 
-            // Apply valid allowlisted cloud preferences locally
             if (res.settings && typeof res.settings === "object") {
               Object.entries(res.settings).forEach(([k, v]) => {
                 if (ALLOWED_PREF_KEYS.has(k) && (typeof v === "string" || typeof v === "boolean" || typeof v === "number")) {
@@ -2120,7 +2164,7 @@
             }
             document.getElementById("cloudSyncStatusText").textContent = "Cloud Synced Across Devices ✓";
           } else if (isManual) {
-            showToast("Run supabase_settings_v11.sql in Supabase SQL Editor for cloud sync.", true);
+            showToast("Could not reach cloud settings right now.", true);
           }
         }
 
@@ -2152,12 +2196,12 @@
           localStorage.setItem("tournyx_psm", "false");
           const ram = Number(navigator.deviceMemory) || 4;
           const cores = Number(navigator.hardwareConcurrency) || 4;
-          const tier = (ram <= 2 || cores <= 4) ? "lite" : ((ram >= 6 && cores >= 8) ? "ultra" : "balanced");
+          const tier = (ram <= 2 || cores <= 4) ? "lite" : "balanced";
           localStorage.setItem("tournyx_perf_tier", tier);
           document.documentElement.setAttribute("data-perf-tier", tier);
           window.TournyxNative?.setPerfTier?.(tier, true);
           initGamerParticles();
-          showToast(`Graphics set to AUTO (${tier.toUpperCase()}).`);
+          showToast(`Graphics set to AUTO (${tier.toUpperCase()} • Smooth 60 FPS).`);
         } else {
           localStorage.setItem("tournyx_perf_auto", "0");
           localStorage.setItem("tournyx_perf_tier", val);
@@ -2165,7 +2209,7 @@
           document.documentElement.setAttribute("data-perf-tier", val);
           window.TournyxNative?.setPerfTier?.(val, false);
           initGamerParticles();
-          showToast(`Graphics locked to ${val.toUpperCase()} mode.`);
+          showToast(`Graphics set to ${val.toUpperCase()} mode.`);
         }
         scheduleCloudSettingsSave();
         runLiveDiagnostics(true);
@@ -2200,7 +2244,6 @@
       }
 
       function toggleStreamerGlobal(checked) {
-        // Sync BOTH keys so tickets.html, withdraw.html, refer.html, redeem.html & explore.html all obey!
         localStorage.setItem("tournyx_wallet_privacy", checked ? "true" : "false");
         localStorage.setItem("tournyx_streamer", checked ? "true" : "false");
         showToast(checked ? "Global Streamer Privacy Shield ON" : "Streamer Privacy Shield OFF");
@@ -2234,10 +2277,16 @@
       function toggleNativeFeature(key, checked, label) {
         localStorage.setItem(key, checked ? "true" : "false");
         try {
-          if (key === "tournyx_flag_secure") window.TournyxAndroidBridge?.setSecureScreen?.(Boolean(checked));
-          if (key === "tournyx_game_mode_120hz") window.TournyxAndroidBridge?.setHighRefreshRate?.(Boolean(checked));
+          const bridge = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+          if (key === "tournyx_flag_secure") bridge?.setSecureScreen?.(Boolean(checked));
+          if (key === "tournyx_game_mode_120hz") bridge?.setHighRefreshRate?.(Boolean(checked));
         } catch (e) {}
-        showToast(`${label} ${checked ? "enabled" : "disabled"}.`);
+        renderAllPreferenceControls();
+        showToast(
+          key === "tournyx_game_mode_120hz"
+            ? (checked ? "High-Refresh Mode enabled." : "Locked to smooth 60 FPS for best battery.")
+            : `${label} ${checked ? "enabled" : "disabled"}.`
+        );
         scheduleCloudSettingsSave();
       }
 
@@ -2326,7 +2375,6 @@
       function filterSettingsRows() {
         const q = normStr(document.getElementById("settingsSearchInput")?.value);
         document.querySelectorAll("[data-setting-group]").forEach((group) => {
-          // Keep environment-hidden section hidden
           if (group.id === "secNativeApp" && !IS_APP_ENV) return;
           if (group.id === "secWebPwa" && IS_APP_ENV) return;
           let visibleCount = 0;
@@ -2447,20 +2495,28 @@
       }
 
       function resetPreferencesToDefaults() {
-        if (!window.confirm("Reset all App Engine preferences to factory defaults? Your login and wallet remain untouched.")) return;
+        if (!window.confirm("Reset all App Engine preferences to factory 60 FPS defaults? Your login and wallet remain untouched.")) return;
         Object.entries(DEFAULT_PREFS).forEach(([k, v]) => localStorage.setItem(k, v));
         localStorage.removeItem("tournyx_theme_config");
         document.documentElement.setAttribute("data-font-scale", "standard");
         document.documentElement.classList.remove("tx-reduced-motion");
         document.body.classList.remove("sidebar-collapsed");
+        try {
+          const bridge = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+          bridge?.setHighRefreshRate?.(false);
+        } catch (e) {}
         setGraphicsTierFromSelect("auto");
         renderAllPreferenceControls();
         scheduleCloudSettingsSave();
-        showToast("Factory preferences restored!");
+        showToast("Factory 60 FPS preferences restored!");
       }
 
       function logoutCurrentDevice() {
         if (!window.confirm("Sign out of Tournyx on this device?")) return;
+        if (typeof window.TournyxNative?.signOut === "function") {
+          window.TournyxNative.signOut();
+          return;
+        }
         localStorage.removeItem("tournyx_user");
         localStorage.removeItem("tournyx_userData");
         window.location.href = "login.html";
