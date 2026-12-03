@@ -149,7 +149,7 @@
       badge: "EXCLUSIVE",
       title: "Festival Offers",
       sub: "Bonus PTS & Drops",
-      icon: "fa-sparkles",
+      icon: "fa-wand-magic-sparkles",
       color: "#FB7185",
       glow: "rgba(251, 113, 133, 0.32)",
       href: "offer.html"
@@ -429,22 +429,24 @@
         width: 100%;
         max-width: 100%;
         box-sizing: border-box;
+        margin: 0 0 20px 0 !important;
         border-radius: 26px;
         overflow: hidden;
         padding: 0;
         background: linear-gradient(180deg, #0D071E 0%, #240D1C 36%, #3D1708 72%, #110814 100%);
-        border: 1.5px solid rgba(251, 191, 36, 0.58);
+        border: 1.5px solid rgba(251, 191, 36, 0.58) !important;
         box-shadow:
-          0 22px 48px -14px rgba(0, 0, 0, 0.90),
-          0 0 32px -10px rgba(249, 115, 22, 0.45),
+          0 20px 40px -14px rgba(0, 0, 0, 0.88),
+          0 0 28px -10px rgba(249, 115, 22, 0.42),
           inset 0 1px 0 rgba(254, 240, 138, 0.42);
         isolation: isolate;
         contain: layout style paint;
       }
-      #tx-festival-spotlight *,
-      #tx-festival-spotlight *::before,
-      #tx-festival-spotlight *::after {
-        box-sizing: border-box;
+      #tx-festival-spotlight + #tx-gaming-hero-stage,
+      #tx-festival-spotlight + section,
+      #tx-festival-spotlight + div {
+        margin-top: 20px !important;
+        clear: both;
       }
 
       /* Animated Cinema Stage (Sky Crackers Canvas + Thoranam + Village Pongal Panorama) */
@@ -1359,6 +1361,7 @@
     }
 
     section.style.display = "block";
+    section.style.marginBottom = "20px";
     section.dataset.txPongalMounted = "1";
 
     const boostHz = Number(document.documentElement.dataset.txRefreshHz || 0);
