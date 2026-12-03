@@ -12,7 +12,7 @@ const EXCLUDE_DIRS = new Set([
   ".well-known",
   "node_modules",
   "www",
-  "vendor", // CRITICAL: prevents stale root vendor/ from overwriting freshly compiled www/vendor/
+  "vendor", // Prevents stale root vendor/ from overwriting freshly compiled www/vendor/
   "android",
   "ios",
   "src-tauri",
@@ -40,6 +40,7 @@ const EXCLUDE_FILES = new Set([
   "tailwind.config.cjs",
   "tailwind.config.js",
   "pubspec.yaml",
+  "sw.js", // Never ship web Service Worker inside local-bundled Capacitor/Tauri www/
   "_headers",
   "_redirects",
   ".gitignore",
@@ -49,8 +50,7 @@ const EXCLUDE_FILES = new Set([
   ".env.local",
   ".env.production",
   "README.md",
-  "DESIGN.md",
-  "sw.js" // CRITICAL: prevents PWA Service Worker from hijacking Capacitor's local asset server
+  "DESIGN.md"
 ]);
 
 const ALLOWED_EXTS = new Set([
@@ -134,7 +134,7 @@ function bundleLocalVendors() {
     videoCss: false
   };
 
-  // 1. Pre-compile Tailwind CSS locally into www/vendor/tournyx.min.css (zero runtime CDN lag)
+  // 1. Pre-compile Tailwind CSS locally into www/vendor/tournyx.min.css (eliminates runtime CDN lag!)
   const twInput = path.join(ROOT, "styles", "tailwind-input.css");
   const twOut = path.join(VENDOR_DIR, "tournyx.min.css");
   if (fs.existsSync(twInput)) {
@@ -179,7 +179,7 @@ function bundleLocalVendors() {
     flags.fa = true;
   }
 
-  // 5. Mirror Stylesheets Identically Into BOTH www/vendor/ AND www/styles/ (Zero Drift)
+  // 5. Mirror Stylesheets Identically Into BOTH www/vendor/ AND www/styles/ (Zero Drift!)
   const stylesOutDir = path.join(OUT_DIR, "styles");
   fs.mkdirSync(stylesOutDir, { recursive: true });
 
@@ -205,25 +205,25 @@ function patchHtmlForNative(html, flags, fileName) {
   let out = html;
   const lowerName = fileName.toLowerCase();
   const isShell = lowerName === "app-shell.html";
-  const isOffline = lowerName === "offline.html";
 
-  // 1. Remove Web-Only AdSense, Web-Redirect, OneSignal Web SDK & Service Worker Registration in Native Bundle
+  // 1. Remove Web-Only AdSense & Service Worker registration inside local Native Apps
   out = out.replace(/<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi, "");
   out = out.replace(/<meta[^>]*name=["']google-adsense-account["'][^>]*>\s*/gi, "");
-  out = out.replace(/<script[^>]*src=["']\/?app-redirect\.js(?:\?[^"']*)?["'][^>]*><\/script>\s*/gi, "");
-  out = out.replace(/<script[^>]*cdn\.onesignal\.com\/sdks\/web\/[^>]*><\/script>\s*/gi, "");
-  out = out.replace(/<script>\s*window\.OneSignalDeferred[\s\S]*?<\/script>\s*/gi, "");
-  out = out.replace(/<script>\s*if\s*\(\s*["']serviceWorker["']\s+in\s+navigator\s*\)[\s\S]*?register\(\s*["']\/sw\.js["']\s*\)[\s\S]*?<\/script>\s*/gi, "");
+  out = out.replace(
+    /<script>\s*if\s*\(\s*["']serviceWorker["']\s+in\s+navigator\s*\)[\s\S]*?<\/script>\s*/gi,
+    ""
+  );
 
-  // 2. Fix stray unconditional festival fallback overwrite in index.html inside native bundle
-  if (lowerName === "index.html") {
-    out = out.replace(
-      /if\s*\(\s*festSlot\s*&&\s*!isNativeApp\(\)\s*\)\s*\{\s*festSlot\.innerHTML\s*=\s*"";\s*festSlot\.style\.display\s*=\s*"none";\s*\}\s*\{/,
-      'if (festSlot && !isNativeApp()) { festSlot.innerHTML = ""; festSlot.style.display = "none"; } else if (festSlot && !festSlot.dataset.txPongalMounted && !festSlot.querySelector("#txPongalFireworksCanvas")) {'
-    );
-  }
+  // 2. Make Google Fonts non-blocking so slow/offline cold starts never stall first paint
+  out = out.replace(
+    /<link\s+([^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']+["'][^>]*)>/gi,
+    (full, attrs) => {
+      if (/onload=/i.test(attrs)) return full;
+      return `<link ${attrs} media="print" onload="this.media='all'">`;
+    }
+  );
 
-  // 3. Strip slow runtime Tailwind CDN + inline config; keep ONE pre-compiled vendor/tournyx.min.css link
+  // 3. Strip slow runtime Tailwind CDN + inline config; keep ONE local compiled vendor/tournyx.min.css
   if (flags.tailwind) {
     out = out.replace(
       /<link[^>]*href=["']\/?vendor\/tournyx\.min\.css(?:\?[^"']*)?["'][^>]*>\s*/gi,
@@ -237,7 +237,7 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/<script[^>]*id=["']tailwind-config["'][^>]*>[\s\S]*?<\/script>\s*/gi, "");
   }
 
-  // 4. Point external CDN SDKs to local bundled vendor files for 0ms offline/cold boot
+  // 4. Point external CDN SDKs to local bundled vendor files for <50ms offline/cold boot
   if (flags.supabase) {
     out = out.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2/gi, "vendor/supabase.min.js");
   }
@@ -257,18 +257,34 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/href=["']\/?styles\/video-player\.css(?:\?[^"']*)?["']/gi, 'href="vendor/video-player.css"');
   }
 
-  // 5. Rewrite extensionless /reels links & redirects to reels.html cleanly inside native bundle
+  // 5. Rewrite extensionless /reels links & redirects to reels.html inside native bundle
   out = out.replace(/(<a\b[^>]*\bhref=["'])\/reels(\?[^"']*)?(["'])/gi, "$1reels.html$2$3");
   out = out.replace(/window\.location\.href\s*=\s*`\/reels\?id=/g, "window.location.href = `reels.html?id=");
   out = out.replace(/window\.history\.replaceState\(\s*null\s*,\s*""\s*,\s*`\/reels\?id=/g, 'window.history.replaceState(null, "", `reels.html?id=');
 
-  // 6. Strip passive haptic calls inside showToast() so notifications/toasts never buzz randomly
+  // 6. Strip passive haptic calls inside showToast() so toasts never buzz randomly
   out = out.replace(/(function\s+showToast\s*\([^)]*\)\s*\{\s*)doHaptic\([^)]*\)\s*;/g, "$1");
 
-  // 7. Ultra-fast <2ms synchronous shell handoff at the VERY TOP of <head> for Capacitor local-bundle cold boot
-  if (!isShell && !isOffline && /<head[^>]*>/i.test(out)) {
-    const instantShellBoot = `<script id="tx-instant-shell-boot">(function(){try{if(window.self===window.top&&!sessionStorage.getItem("tx_shell_bypass")){var c=window.Capacitor;var n=Boolean((c&&c.isNativePlatform&&c.isNativePlatform())||window.__TAURI_INTERNALS__||window.__TAURI__||window.TournyxAndroidBridge);if(n){var f=(location.pathname.split("/").pop()||"index.html");if(f.toLowerCase()!=="app-shell.html"){location.replace("app-shell.html?page="+encodeURIComponent(f+location.search+location.hash));}}}}catch(e){}})();</script>`;
-    out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${instantShellBoot}`);
+  // 7. Page-specific native build guards (keeps original web HTML files untouched!)
+  if (lowerName === "index.html") {
+    // 0ms pre-paint redirect from top-level index.html -> app-shell.html on Capacitor cold boot
+    const fastShellBoot =
+      '<script id="tx-native-shell-boot">(function(){try{if(window.self===window.top&&!sessionStorage.getItem("tx_shell_bypass")){window.location.replace("app-shell.html"+(window.location.search||"")+(window.location.hash||""));}}catch(e){}})();</script>';
+    out = out.replace(/<head>/i, `<head>\n  ${fastShellBoot}`);
+
+    // Prevent fallback festival banner block from overwriting tournyx-festival-banner.js in native app
+    out = out.replace(
+      /if\s*\(\s*festSlot\s*&&\s*!isNativeApp\(\)\s*\)\s*\{\s*festSlot\.innerHTML\s*=\s*"";\s*festSlot\.style\.display\s*=\s*"none";\s*\}\s*\{\s*const\s+fest\s*=/m,
+      'if (festSlot && !isNativeApp()) {\n          festSlot.innerHTML = "";\n          festSlot.style.display = "none";\n        } else if (festSlot && !festSlot.dataset.txPongalMounted && !festSlot.querySelector("#txPongalFireworksCanvas")) {\n          const fest ='
+    );
+  }
+
+  if (lowerName === "login.html") {
+    // Ensure Phone.Email SMS OTP always returns via public https://tournyx.in/login.html -> in.tournyx.app://open
+    out = out.replace(
+      /const\s+baseLoginUrl\s*=\s*window\.location\.hostname\.includes\(["']tournyx\.in["']\)\s*\?\s*`\$\{window\.location\.origin\}\$\{window\.location\.pathname\}`\s*:\s*`\$\{PUBLIC_ORIGIN\}\/login\.html`;/m,
+      'const baseLoginUrl = `${PUBLIC_ORIGIN}/login.html`;'
+    );
   }
 
   const injections = [
@@ -284,19 +300,19 @@ function patchHtmlForNative(html, flags, fileName) {
   if (flags.appShellCss && !out.includes("native-app-shell.css")) {
     injections.push('<link rel="stylesheet" href="vendor/native-app-shell.css">');
   }
-  if (!isShell && !isOffline && !out.includes("native-bridge.js")) {
+  if (!isShell && !out.includes("native-bridge.js")) {
     injections.push('<script src="native-bridge.js" defer></script>');
   }
-  if (!isShell && !isOffline && fs.existsSync(path.join(ROOT, "js", "tournyx-cache-shield.js")) && !out.includes("tournyx-cache-shield.js")) {
+  if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-cache-shield.js")) && !out.includes("tournyx-cache-shield.js")) {
     injections.push('<script src="js/tournyx-cache-shield.js" defer></script>');
   }
-  if (!isShell && !isOffline && flags.videoCss && !out.includes("video-player.css")) {
+  if (!isShell && flags.videoCss && !out.includes("video-player.css")) {
     injections.push('<link rel="stylesheet" href="vendor/video-player.css">');
   }
-  if (!isShell && !isOffline && fs.existsSync(path.join(ROOT, "js", "tournyx-video-engine.js")) && !out.includes("tournyx-video-engine.js")) {
+  if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-video-engine.js")) && !out.includes("tournyx-video-engine.js")) {
     injections.push('<script src="js/tournyx-video-engine.js" defer></script>');
   }
-  if (!isShell && !isOffline && fs.existsSync(path.join(ROOT, "js", "tournyx-guide.js")) && !out.includes("tournyx-guide.js")) {
+  if (!isShell && fs.existsSync(path.join(ROOT, "js", "tournyx-guide.js")) && !out.includes("tournyx-guide.js")) {
     injections.push('<script src="js/tournyx-guide.js" defer></script>');
   }
   if (lowerName === "index.html" && fs.existsSync(path.join(ROOT, "js", "tournyx-festival-banner.js")) && !out.includes("tournyx-festival-banner.js")) {
