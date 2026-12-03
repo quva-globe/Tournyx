@@ -1,10 +1,11 @@
 /**
  * Tournyx Esports — Per-Page Interactive Spotlight Feature Guide (v12.2)
  * - Runs automatically on first visit to core pages on Mobile & Desktop apps.
+ * - Zero idle scroll/resize/keydown overhead when closed (listeners bind only while active).
  * - Topmost isolated stacking layer (never paints under headers, banners, or cards).
  * - Clamped bright outer-shadow spotlight cutout with tall-section & safe-area protection.
  * - Header-aware scrolling + 2-row zero-overflow CSS Grid footer.
- * - Automatically hides mobile bottom dock while open and restores cleanly on close.
+ * - Automatically hides mobile bottom dock while open and restores scroll cleanly on close.
  */
 (() => {
   "use strict";
@@ -208,6 +209,7 @@
   let activeSteps = [];
   let stepIdx = 0;
   let isGuideOpen = false;
+  let activeListenersBound = false;
   let autoStartTimer = null;
   let settleTimer = null;
   let repositionRaf = null;
@@ -236,10 +238,10 @@
 
   function isElementVisibleOnScreen(el) {
     if (!el || !el.isConnected) return false;
+    if (el.offsetWidth < 20 || el.offsetHeight < 20) return false;
     const st = window.getComputedStyle(el);
     if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.1) return false;
-    const r = el.getBoundingClientRect();
-    return r.width >= 20 && r.height >= 20;
+    return true;
   }
 
   function findFirstVisibleTarget(selectors) {
@@ -294,16 +296,16 @@
         overflow: hidden !important;
         background: transparent !important;
         display: none;
-        pointer-events: auto !important;
-        touch-action: none !important;
+        pointer-events: none !important;
         font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
         box-sizing: border-box !important;
       }
       #tx-page-guide-overlay.is-active {
         display: block !important;
+        pointer-events: auto !important;
+        touch-action: none !important;
       }
 
-      /* Full-screen fallback dim scrim used only when no target element is visible */
       #tx-pg-dim-fallback {
         position: fixed !important;
         inset: 0 !important;
@@ -341,7 +343,6 @@
         color: #CBD5E1;
       }
 
-      /* Bright Cutout Spotlight: strictly clamped inside viewport, never causes page overflow */
       #tx-pg-spotlight {
         position: fixed !important;
         z-index: 2147483001 !important;
@@ -387,7 +388,6 @@
         margin-bottom: 10px;
       }
 
-      /* 2-Column Grid Footer — Back & Next NEVER Overflow on Mobile or Desktop */
       .tx-pg-actions {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
@@ -441,7 +441,6 @@
     injectGuideStyles();
     let ov = document.getElementById("tx-page-guide-overlay");
     if (ov) {
-      // Keep as the very last child of <body> so dynamically injected banners never paint over it
       if (document.body && ov.parentElement === document.body && document.body.lastElementChild !== ov) {
         document.body.appendChild(ov);
       }
@@ -490,7 +489,6 @@
       else renderStep(stepIdx + 1);
     });
 
-    // Tapping outside the card on the dimmed backdrop advances or closes smoothly without leaking clicks
     ov.addEventListener("click", (e) => {
       if (e.target === ov) {
         if (stepIdx >= activeSteps.length - 1) closeGuide(true, false);
@@ -543,7 +541,6 @@
     const isHeaderTarget = Boolean(targetEl.closest("header"));
     const minSpotTop = isHeaderTarget ? 6 : Math.max(6, headerH + 4);
 
-    // Compute strictly visible intersection of target inside viewport (fixes tall Home/Profile cards!)
     const rawLeft = r.left - pad;
     const rawRight = r.right + pad;
     const rawTop = r.top - pad;
@@ -574,8 +571,6 @@
     } else if (spaceAbove >= cardH + gap) {
       cy = sy - cardH - gap;
     } else {
-      // Tall target (e.g. Pongal Banner on Home or Hero Card on Profile):
-      // Anchor cleanly at bottom safe zone (or below skip bar if target is near bottom)
       const targetMidY = sy + sh / 2;
       if (targetMidY > vh * 0.58 && vh - safeTop >= cardH + safeBottom) {
         cy = safeTop;
@@ -627,6 +622,37 @@
     });
   }
 
+  function onGuideKeyDown(e) {
+    if (!isGuideOpen) return;
+    if (e.key === "Escape") { e.preventDefault(); closeGuide(true, false); }
+    else if (e.key === "ArrowRight" || e.key === "Enter") {
+      e.preventDefault();
+      if (stepIdx >= activeSteps.length - 1) closeGuide(true, false);
+      else renderStep(stepIdx + 1);
+    } else if (e.key === "ArrowLeft" && stepIdx > 0) {
+      e.preventDefault();
+      renderStep(stepIdx - 1);
+    }
+  }
+
+  function bindActiveListeners() {
+    if (activeListenersBound) return;
+    activeListenersBound = true;
+    window.addEventListener("resize", scheduleReposition, { passive: true });
+    window.addEventListener("scroll", scheduleReposition, { passive: true });
+    window.visualViewport?.addEventListener("resize", scheduleReposition, { passive: true });
+    document.addEventListener("keydown", onGuideKeyDown);
+  }
+
+  function unbindActiveListeners() {
+    if (!activeListenersBound) return;
+    activeListenersBound = false;
+    window.removeEventListener("resize", scheduleReposition);
+    window.removeEventListener("scroll", scheduleReposition);
+    window.visualViewport?.removeEventListener("resize", scheduleReposition);
+    document.removeEventListener("keydown", onGuideKeyDown);
+  }
+
   function renderStep(idx) {
     if (!activeSteps.length) return;
     stepIdx = Math.max(0, Math.min(activeSteps.length - 1, idx));
@@ -660,7 +686,6 @@
     const didScroll = scrollTargetIntoSafeView(target);
     clearTimeout(settleTimer);
 
-    // Measure after DOM text update paints, then re-settle after smooth scroll finishes
     requestAnimationFrame(() => {
       positionSpotlightAndCard(target);
       settleTimer = setTimeout(() => {
@@ -691,6 +716,7 @@
     const ov = ensureGuideDom();
     isGuideOpen = true;
     ov.classList.add("is-active");
+    bindActiveListeners();
     notifyParentDock(true);
     renderStep(0);
     return true;
@@ -701,9 +727,17 @@
     if (repositionRaf) { cancelAnimationFrame(repositionRaf); repositionRaf = null; }
     isGuideOpen = false;
     currentTargetEl = null;
+    unbindActiveListeners();
     document.getElementById("tx-page-guide-overlay")?.classList.remove("is-active");
     notifyParentDock(false);
-    try { window.TournyxNative?.ensureScrollUnlocked?.(); } catch (e) {}
+
+    if (typeof window.TournyxNative?.ensureScrollUnlocked === "function") {
+      try { window.TournyxNative.ensureScrollUnlocked(); } catch (e) {}
+    } else if (!hasBlockingModalOpen()) {
+      document.body.classList.remove("modal-open", "overflow-hidden");
+      document.body.style.overflow = "";
+    }
+
     if (markSeen) persistKey(GUIDE_PREFIX + currentPageKey(), "1");
     if (muteAll) persistKey(SKIP_ALL_KEY, "1");
   }
@@ -721,25 +755,6 @@
     return true;
   };
 
-  document.addEventListener("keydown", (e) => {
-    if (!isGuideOpen) return;
-    if (e.key === "Escape") { e.preventDefault(); closeGuide(true, false); }
-    else if (e.key === "ArrowRight" || e.key === "Enter") {
-      e.preventDefault();
-      if (stepIdx >= activeSteps.length - 1) closeGuide(true, false);
-      else renderStep(stepIdx + 1);
-    } else if (e.key === "ArrowLeft" && stepIdx > 0) {
-      e.preventDefault();
-      renderStep(stepIdx - 1);
-    }
-  });
-
-  window.addEventListener("resize", scheduleReposition, { passive: true });
-  window.addEventListener("scroll", scheduleReposition, { passive: true });
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", scheduleReposition, { passive: true });
-  }
-
   window.addEventListener("message", (e) => {
     const t = e?.data?.type;
     if (t === "TX_TAB_ACTIVATED" || t === "TX_SHELL_TOUR_DONE") {
@@ -755,6 +770,7 @@
     clearTimeout(autoStartTimer);
     clearTimeout(settleTimer);
     if (repositionRaf) cancelAnimationFrame(repositionRaf);
+    unbindActiveListeners();
   });
 
   window.TournyxGuide = {
