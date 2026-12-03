@@ -21,18 +21,13 @@ function patchAndroid() {
     return;
   }
 
-  // 0. Write Official Android Game Mode Config (Supports Battery 60fps & Performance Mode)
-  const xmlDir = path.join(ROOT, "android", "app", "src", "main", "res", "xml");
-  fs.mkdirSync(xmlDir, { recursive: true });
-  const gameModeXml = `<?xml version="1.0" encoding="utf-8"?>
-<game-mode-config
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:supportsBatteryGameMode="true"
-    android:supportsPerformanceGameMode="true" />
-`;
-  fs.writeFileSync(path.join(xmlDir, "game_mode_config.xml"), gameModeXml, "utf8");
+  // 0. Remove legacy game_mode_config.xml if present (Prevents OEM Game Mode from killing Tournyx while Free Fire runs!)
+  const legacyGameModePath = path.join(ROOT, "android", "app", "src", "main", "res", "xml", "game_mode_config.xml");
+  if (fs.existsSync(legacyGameModePath)) {
+    try { fs.unlinkSync(legacyGameModePath); } catch (e) {}
+  }
 
-  // 1. Patch AndroidManifest.xml (Game Engine Category, Low-Latency Wi-Fi, UPI Intents, Verified App Links)
+  // 1. Patch AndroidManifest.xml (Social App Category + Unrestricted Battery + Low-Latency Wi-Fi + UPI + Verified App Links)
   let xml = fs.readFileSync(manifestPath, "utf8");
 
   const requiredPermissions = [
@@ -48,6 +43,7 @@ function patchAndroid() {
     `<uses-permission android:name="android.permission.CAMERA" />`,
     `<uses-permission android:name="android.permission.VIBRATE" />`,
     `<uses-permission android:name="android.permission.WAKE_LOCK" />`,
+    `<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />`,
     `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`,
     `<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />`,
     `<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />`,
@@ -67,6 +63,11 @@ function patchAndroid() {
     xml = xml.replace(/<\/manifest>/i, `    ${missingPerms.join("\n    ")}\n</manifest>`);
   }
 
+  // Strip legacy Game Mode classification so Android/OriginOS never treats Tournyx as a background game
+  xml = xml.replace(/\s*android:appCategory="game"/gi, ' android:appCategory="social"');
+  xml = xml.replace(/\s*android:isGame="true"/gi, "");
+  xml = xml.replace(/\s*<meta-data[^>]*android:name="android\.game_mode_config"[^>]*\/>/gi, "");
+
   if (!xml.includes("android:usesCleartextTraffic")) {
     xml = xml.replace(/<application\b/, '<application android:usesCleartextTraffic="false"');
   }
@@ -77,13 +78,9 @@ function patchAndroid() {
     xml = xml.replace(/<application\b/, '<application android:allowBackup="false"');
   }
   if (!xml.includes("android:appCategory")) {
-    xml = xml.replace(/<application\b/, '<application android:appCategory="game" android:isGame="true" android:largeHeap="true"');
-  }
-  if (!xml.includes("android.game_mode_config")) {
-    xml = xml.replace(
-      /<\/application>/i,
-      `        <meta-data\n            android:name="android.game_mode_config"\n            android:resource="@xml/game_mode_config" />\n    </application>`
-    );
+    xml = xml.replace(/<application\b/, '<application android:appCategory="social" android:largeHeap="true"');
+  } else if (!xml.includes("android:largeHeap")) {
+    xml = xml.replace(/<application\b/, '<application android:largeHeap="true"');
   }
   if (!xml.includes("android.hardware.location.gps")) {
     xml = xml.replace(
@@ -149,7 +146,7 @@ function patchAndroid() {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v12.0: Native Game Mode + Verified App Links).");
+  console.log("✅ Patched AndroidManifest.xml (v12.1: Social Category — No Game-Mode Kills + Unrestricted Battery).");
 
   // 1B. Add Google Play In-App Flexible Update dependency cleanly to android/app/build.gradle
   const appGradlePath = path.join(ROOT, "android", "app", "build.gradle");
@@ -168,7 +165,7 @@ function patchAndroid() {
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v12.0: Android 12–16 AudioDeviceInfo + Notification Game Audio Toggle)
+  // 2. Write TournyxVoiceService.java (v12.1: Immediate Foreground + AudioDeviceInfo + Notification Game Audio Toggle)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -207,6 +204,7 @@ public class TournyxVoiceService extends Service {
     public static final String BROADCAST_VOICE_EVENT = "in.tournyx.app.VOICE_EVENT";
 
     public static volatile boolean isVoiceRunning = false;
+    public static volatile boolean isProjectionRunning = false;
     public static volatile boolean isDeviceAudioEnabled = true;
     public static volatile long hangupCooldownUntilMs = 0L;
 
@@ -247,6 +245,7 @@ public class TournyxVoiceService extends Service {
         if (ACTION_HANGUP.equals(action)) {
             hangupCooldownUntilMs = System.currentTimeMillis() + 5000L;
             isVoiceRunning = false;
+            isProjectionRunning = false;
             sendEventToApp("leave", isMuted, isSpeaker, isDeviceAudioEnabled);
             teardownAndStop();
             return START_NOT_STICKY;
@@ -309,6 +308,7 @@ public class TournyxVoiceService extends Service {
 
         if (ACTION_ENABLE_PROJECTION.equals(action)) {
             isProjectionActive = true;
+            isProjectionRunning = true;
             isVoiceRunning = true;
             acquireWakeLockWifiAndAudio();
             promoteForeground(true);
@@ -317,6 +317,7 @@ public class TournyxVoiceService extends Service {
 
         if (ACTION_DISABLE_PROJECTION.equals(action)) {
             isProjectionActive = false;
+            isProjectionRunning = false;
             if (isVoiceRunning) promoteForeground(false);
             else teardownAndStop();
             return START_NOT_STICKY;
@@ -451,7 +452,7 @@ public class TournyxVoiceService extends Service {
         PendingIntent devAudioPi = PendingIntent.getService(this, 104, devAudioIntent, piFlags);
 
         String statusText = isProjectionActive
-            ? ("Screen Share (" + (isDeviceAudioEnabled ? "Game Audio ON" : "Game Audio OFF") + ") • " + (isMuted ? "Mic Muted" : "Mic Live"))
+            ? ("Screen Live (" + (isDeviceAudioEnabled ? "Game Audio ON" : "Game Audio OFF") + ") • " + (isMuted ? "Mic Muted" : "Mic Live"))
             : ("Low-Latency Voice • " + (isMuted ? "Mic Muted" : "Mic Live") + (isSpeaker ? " • Speaker" : " • Earpiece"));
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
@@ -460,6 +461,7 @@ public class TournyxVoiceService extends Service {
             .setContentText(statusText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -490,6 +492,7 @@ public class TournyxVoiceService extends Service {
     private void teardownAndStop() {
         isVoiceRunning = false;
         isProjectionActive = false;
+        isProjectionRunning = false;
         releaseWifiLock();
         try {
             if (audioManager != null) {
@@ -539,6 +542,7 @@ public class TournyxVoiceService extends Service {
     @Override
     public void onDestroy() {
         isVoiceRunning = false;
+        isProjectionRunning = false;
         releaseWifiLock();
         try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) {}
         try {
@@ -555,9 +559,9 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v12.0: AudioDeviceInfo + Notification Game Audio Toggle).");
-// === END PATCH-NATIVE PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
-// 3. Patch MainActivity.java (v12.0: 60 FPS Smooth Default + Internal Game Audio Capture + Version-Bump Cache Clear + Autoplay Reels)
+  console.log("✅ Generated TournyxVoiceService.java (v12.1: Immediate FGS + Notification Game Audio Toggle).");
+// === END PATCH-NATIVE v12.1 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+// 3. Patch MainActivity.java (v12.1: Background WebView Keep-Alive + Echo-Free Internal Game Audio + Battery Whitelist + Zero-Queue Frame Pacing)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -600,6 +604,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Process;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -626,7 +631,6 @@ import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -696,14 +700,14 @@ public class MainActivity extends BridgeActivity {
     private Handler captureHandler;
     private volatile long lastFrameSentMs = 0L;
 
-    // Android 10+ Internal Game / Device Audio Capture (48kHz PCM16 Mono)
+    // Android 10+ Internal Game / Device Audio Capture (48kHz PCM16 Mono, Echo-Free)
     private volatile boolean streamDeviceAudioEnabled = true;
     private volatile boolean audioCaptureRunning = false;
     private AudioRecord internalAudioRecord;
     private Thread internalAudioThread;
     private final Object audioCaptureLock = new Object();
 
-    // 720p–1080p HD Screen Share defaults (22–30fps)
+    // Adaptive HD Screen Share defaults (22–30fps, Zero-Queue Pacing)
     private volatile int shareMaxShortSide = 720;
     private volatile long shareFrameIntervalMs = 45L;
     private volatile int shareJpegQuality = 78;
@@ -754,8 +758,8 @@ public class MainActivity extends BridgeActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         }
 
-        // Default to smooth, power-efficient 60 FPS; high-refresh activates only if user opts in via Settings
-        activateNativeGameEngineBoost(false);
+        // Smooth, power-efficient 60 FPS display mode (no Android Game Mode classification!)
+        activateNativeRefreshRate(false);
         ensureRoomAlertChannel();
         if (isInstalledFromPlayStore()) {
             checkGooglePlayFlexibleUpdate();
@@ -939,6 +943,42 @@ public class MainActivity extends BridgeActivity {
         forwardDeepLinkIfPresent(getIntent(), 750L);
     }
 
+    // Keep WebView JS Timers & WebRTC Alive While User Switches to Free Fire / BGMI / CODM!
+    private void keepWebViewAliveIfVoiceOrShareActive() {
+        if (!TournyxVoiceService.isVoiceRunning && !TournyxVoiceService.isProjectionRunning && mediaProjection == null) {
+            return;
+        }
+        try {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                WebView wv = this.bridge.getWebView();
+                wv.onResume();
+                wv.resumeTimers();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        keepWebViewAliveIfVoiceOrShareActive();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        keepWebViewAliveIfVoiceOrShareActive();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        try {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().resumeTimers();
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void forwardDeepLinkIfPresent(Intent incoming, long delayMs) {
         if (incoming == null || incoming.getData() == null) return;
         String rawUrl = incoming.getData().toString();
@@ -973,7 +1013,34 @@ public class MainActivity extends BridgeActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return info.getLongVersionCode();
             return info.versionCode;
         } catch (Exception e) {
-            return 1200L;
+            return 1210L;
+        }
+    }
+
+    private boolean isIgnoringBatteryOptimizationsInternal() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    private void requestIgnoreBatteryOptimizationsInternal() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || isIgnoringBatteryOptimizationsInternal()) return;
+        try {
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(fallback);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -1013,7 +1080,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void activateNativeGameEngineBoost(boolean preferHighestHz) {
+    private void activateNativeRefreshRate(boolean preferHighestHz) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && getWindow() != null) {
                 Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -1049,28 +1116,6 @@ public class MainActivity extends BridgeActivity {
                     getWindow().setAttributes(lp);
                     activeRefreshRateHz = preferHighestHz ? targetMode.getRefreshRate() : 60.0f;
                     activeGameModeLabel = preferHighestHz ? "HIGH_REFRESH" : "60FPS_SMOOTH";
-                }
-            }
-        } catch (Exception ignored) {}
-
-        try {
-            if (Build.VERSION.SDK_INT >= 31) {
-                Object gm = getSystemService("game");
-                if (gm != null && preferHighestHz) {
-                    Method getMode = gm.getClass().getMethod("getGameMode");
-                    Object modeVal = getMode.invoke(gm);
-                    int modeInt = modeVal instanceof Integer ? (Integer) modeVal : 1;
-                    if (modeInt == 2) activeGameModeLabel = "PERFORMANCE";
-                    else if (modeInt == 3) activeGameModeLabel = "BATTERY";
-                    else activeGameModeLabel = "BOOST";
-
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        Class<?> gsClass = Class.forName("android.app.GameState");
-                        Constructor<?> ctor = gsClass.getConstructor(boolean.class, int.class);
-                        Object gameState = ctor.newInstance(false, 2);
-                        Method setGs = gm.getClass().getMethod("setGameState", gsClass);
-                        setGs.invoke(gm, gameState);
-                    }
                 }
             }
         } catch (Exception ignored) {}
@@ -1400,6 +1445,14 @@ public class MainActivity extends BridgeActivity {
         public long getVersionCode() { return getCurrentVersionCodeInternal(); }
 
         @JavascriptInterface
+        public boolean isBatteryOptimizationIgnored() { return isIgnoringBatteryOptimizationsInternal(); }
+
+        @JavascriptInterface
+        public void requestIgnoreBatteryOptimizations() {
+            mainHandler.post(MainActivity.this::requestIgnoreBatteryOptimizationsInternal);
+        }
+
+        @JavascriptInterface
         public boolean checkPlayStoreUpdate() {
             if (!isInstalledFromPlayStore()) return false;
             mainHandler.post(MainActivity.this::checkGooglePlayFlexibleUpdate);
@@ -1408,7 +1461,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setHighRefreshRate(boolean enable) {
-            mainHandler.post(() -> activateNativeGameEngineBoost(enable));
+            mainHandler.post(() -> activateNativeRefreshRate(enable));
         }
 
         @JavascriptInterface
@@ -1421,6 +1474,7 @@ public class MainActivity extends BridgeActivity {
                 obj.put("shareShortSide", shareMaxShortSide);
                 obj.put("internalAudioSupported", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
                 obj.put("deviceAudioEnabled", streamDeviceAudioEnabled);
+                obj.put("batteryUnrestricted", isIgnoringBatteryOptimizationsInternal());
             } catch (Exception ignored) {}
             return obj.toString();
         }
@@ -1533,6 +1587,7 @@ public class MainActivity extends BridgeActivity {
         public void stopVoiceService() {
             TournyxVoiceService.hangupCooldownUntilMs = System.currentTimeMillis() + 3000L;
             TournyxVoiceService.isVoiceRunning = false;
+            TournyxVoiceService.isProjectionRunning = false;
             stopScreenShareInternal();
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -1608,7 +1663,7 @@ public class MainActivity extends BridgeActivity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
-    // Android 10+ (API 29+) Internal Game / Media Audio Capture Loop
+    // Android 10+ (API 29+) Echo-Free Internal Game / Media Audio Capture Loop
     @SuppressLint("MissingPermission")
     private void startInternalAudioCapture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
@@ -1622,11 +1677,13 @@ public class MainActivity extends BridgeActivity {
             stopInternalAudioCaptureLocked();
 
             try {
+                // Exclude Tournyx's own UID so squadmates' voices never echo back into the game stream
                 AudioPlaybackCaptureConfiguration config =
                     new AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
                         .addMatchingUsage(AudioAttributes.USAGE_GAME)
                         .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                         .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                        .excludeUid(Process.myUid())
                         .build();
 
                 final int sampleRate = 48000;
@@ -1676,14 +1733,14 @@ public class MainActivity extends BridgeActivity {
                         }
                         if (read <= 0) continue;
 
-                        // Fast silence gate so quiet screens don't flood the JS bridge
+                        // Footstep-friendly silence gate (45/32768) so subtle game audio stays clear
                         int maxAmp = 0;
                         for (int i = 0; i + 1 < read; i += 2) {
                             int sample = (pcmBuf[i] & 0xFF) | (pcmBuf[i + 1] << 8);
                             int abs = Math.abs((short) sample);
                             if (abs > maxAmp) maxAmp = abs;
                         }
-                        if (maxAmp < 140) continue;
+                        if (maxAmp < 45) continue;
 
                         try {
                             String b64 = Base64.encodeToString(pcmBuf, 0, read, Base64.NO_WRAP);
@@ -1747,7 +1804,7 @@ public class MainActivity extends BridgeActivity {
             imageReader = ImageReader.newInstance(captureWidth, captureHeight, PixelFormat.RGBA_8888, 2);
             imageReader.setOnImageAvailableListener(reader -> {
                 Image image = null;
-                boolean locked = false;
+                boolean dispatchedAsync = false;
                 try {
                     image = reader.acquireLatestImage();
                     if (image == null) return;
@@ -1755,7 +1812,6 @@ public class MainActivity extends BridgeActivity {
                     if (now - lastFrameSentMs < shareFrameIntervalMs) return;
                     if (shareFrameBusy) return;
                     shareFrameBusy = true;
-                    locked = true;
                     lastFrameSentMs = now;
 
                     Image.Plane[] planes = image.getPlanes();
@@ -1778,11 +1834,14 @@ public class MainActivity extends BridgeActivity {
                     String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
                     JSONObject framePayload = new JSONObject();
                     framePayload.put("jpg", b64);
-                    dispatchJsEvent("tournyx:screen-frame", framePayload.toString());
+                    dispatchedAsync = true;
+                    // Zero-queue frame pacing: unlock next frame only after WebView finishes receiving this one
+                    dispatchJsEvent("tournyx:screen-frame", framePayload.toString(), () -> shareFrameBusy = false);
                 } catch (Exception ignored) {
+                    shareFrameBusy = false;
                 } finally {
                     if (image != null) image.close();
-                    if (locked) shareFrameBusy = false;
+                    if (!dispatchedAsync) shareFrameBusy = false;
                 }
             }, captureHandler);
 
@@ -1791,7 +1850,7 @@ public class MainActivity extends BridgeActivity {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader.getSurface(), null, captureHandler
             );
 
-            // Launch Android 10+ internal game/device audio capture if enabled
+            // Launch Android 10+ echo-free internal game/device audio capture if enabled
             if (streamDeviceAudioEnabled) {
                 startInternalAudioCapture();
             }
@@ -1809,6 +1868,7 @@ public class MainActivity extends BridgeActivity {
 
     private void stopScreenShareInternal() {
         shareFrameBusy = false;
+        TournyxVoiceService.isProjectionRunning = false;
         stopInternalAudioCapture();
         try { if (virtualDisplay != null) virtualDisplay.release(); } catch (Exception ignored) {}
         virtualDisplay = null;
@@ -1829,12 +1889,21 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void dispatchJsEvent(String eventName, String detailJson) {
+        dispatchJsEvent(eventName, detailJson, null);
+    }
+
+    private void dispatchJsEvent(String eventName, String detailJson, Runnable onComplete) {
         mainHandler.post(() -> {
-            if (this.bridge == null || this.bridge.getWebView() == null) return;
+            if (this.bridge == null || this.bridge.getWebView() == null) {
+                if (onComplete != null) onComplete.run();
+                return;
+            }
             String safeEvent = JSONObject.quote(eventName != null ? eventName : "");
             String safeDetail = (detailJson != null && !detailJson.isEmpty()) ? detailJson : "{}";
             String js = "window.dispatchEvent(new CustomEvent(" + safeEvent + ",{detail:" + safeDetail + "}));";
-            this.bridge.getWebView().evaluateJavascript(js, null);
+            this.bridge.getWebView().evaluateJavascript(js, value -> {
+                if (onComplete != null) onComplete.run();
+            });
         });
     }
 
@@ -1916,7 +1985,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v12.0: 60 FPS Smooth Default + Internal Game Audio Capture + Version-Bump Cache Clear + Autoplay Reels).");
+  console.log("✅ Patched MainActivity.java (v12.1: Background WebView Survival + Echo-Free Internal Game Audio + Unrestricted Battery).");
 
   // 4. Patch Pure-Black #000000 Cold Launch Theme for Android <= 11 AND Android 12+ (API 31+)
   const resDir = path.join(ROOT, "android", "app", "src", "main", "res");
@@ -2089,7 +2158,7 @@ function patchIOS() {
   if (additions.length > 0) {
     plist = plist.replace(/<\/dict>\s*<\/plist>/i, `${additions.join("\n")}\n</dict>\n</plist>`);
     fs.writeFileSync(plistPath, plist, "utf8");
-    console.log("✅ Patched iOS Info.plist (v12.0: ATS + UPI + Deep Links).");
+    console.log("✅ Patched iOS Info.plist (v12.1: ATS + UPI + Deep Links).");
   }
 
   const privacyManifest = `<?xml version="1.0" encoding="UTF-8"?>
