@@ -241,10 +241,16 @@ body.is-native-app.tx-page-entering main {
   to   { opacity: 1; }
 }
 
-/* Pause background animations cleanly while scrolling or tab is frozen */
-html.tx-scrolling *,
+/* Keep ONLY hidden tabs paused — NEVER run universal * selector during active scroll! */
 html.tx-tab-frozen * {
   animation-play-state: paused !important;
+}
+
+/* Instant 0ms GPU-friendly loader on Android (no full-screen blur frame drop) */
+html[data-tx-platform="android"] #tx-tab-boot-skeleton {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(5, 6, 12, 0.82) !important;
 }
 
 /* =========================================================================
