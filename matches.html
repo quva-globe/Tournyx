@@ -29,7 +29,7 @@
     }
   </script>
 
-  <!-- PRE-PAINT NATIVE APP, PRIVACY SHIELD & ADAPTIVE 3-TIER ENGINE DETECTOR -->
+  <!-- PRE-PAINT NATIVE APP, PRIVACY SHIELD, SINGLE-FRAME REVEAL & 60 FPS ENGINE DETECTOR -->
   <script>
     (function() {
       try {
@@ -48,10 +48,18 @@
           /TournyxApp|Capacitor|Tauri/i.test(navigator.userAgent || "")
         );
         window.__TX_IS_DEDICATED_APP = isNative;
-        if (isNative) document.documentElement.classList.add("is-native-app");
+        if (isNative) {
+          document.documentElement.classList.add("is-native-app", "tx-matches-booting");
+          document.documentElement.dataset.txNative = "true";
+          // Hard 450ms fail-safe so content is always visible even on slow devices
+          setTimeout(function() {
+            document.documentElement.classList.remove("tx-matches-booting");
+          }, 450);
+        }
 
         var savedTier = localStorage.getItem("tournyx_perf_tier");
-        if (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite") {
+        var isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
+        if (!isAuto && (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite")) {
           document.documentElement.setAttribute("data-perf-tier", savedTier);
         } else if (
           localStorage.getItem("tournyx_psm") === "true" ||
@@ -59,6 +67,8 @@
           (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
         ) {
           document.documentElement.setAttribute("data-perf-tier", "lite");
+        } else {
+          document.documentElement.setAttribute("data-perf-tier", "balanced");
         }
 
         if (localStorage.getItem("tournyx_match_privacy") === "true") {
@@ -71,11 +81,15 @@
   <!-- Typography & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Device-Wide 24-Language Engine & App Redirect -->
+  <!-- Pre-Compiled Local Styles (Eliminates Piecemeal Pop-In & Header Shrink Flash Inside App!) -->
+  <link rel="stylesheet" href="vendor/tournyx.min.css" onerror="this.remove()">
   <link rel="stylesheet" href="styles/tournyx-theme.css">
+  <link rel="stylesheet" href="styles/native-app-shell.css">
+  <script src="native-bridge.js" defer></script>
+  <script src="js/tournyx-guide.js" defer></script>
   <script src="js/tournyx-i18n.js" defer></script>
   <script src="app-redirect.js" defer></script>
 
@@ -110,7 +124,7 @@
     };
   </script>
 
-  <!-- OneSignal Passive Push Sync (Zero Auto-Popups on Visit) -->
+  <!-- OneSignal Passive Push Sync -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -151,7 +165,7 @@
       padding: 0;
       background-color: var(--bg-canvas);
       scroll-behavior: smooth;
-      font-size: clamp(15px, 0.25vw + 14px, 16px);
+      font-size: clamp(14.5px, 0.25vw + 13.5px, 15.5px);
     }
 
     body {
@@ -166,12 +180,23 @@
       overflow-x: clip;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      opacity: 1;
+      transition: opacity 0.14s ease;
+    }
+    /* Atomic Single-Frame Reveal in Dedicated App (Zero Piecemeal Pop-In!) */
+    html.tx-matches-booting body {
+      opacity: 0 !important;
     }
     body.modal-open { overflow: hidden !important; }
 
     .font-display { font-family: 'Plus Jakarta Sans', -apple-system, 'Inter', sans-serif; letter-spacing: -0.02em; }
     .font-orbitron { font-family: 'Orbitron', sans-serif; letter-spacing: 0.05em; }
-    .font-mono, .stat-num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .tx-num, .stat-num {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif !important;
+      font-variant-numeric: tabular-nums lining-nums !important;
+      letter-spacing: -0.025em !important;
+    }
     :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -180,34 +205,44 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
 
-    /* Ambient Obsidian Depth + GPU Particles (Strictly z-index 0/1 Behind Content) */
+    /* Sidebar & Drawer Injected Meta-Card Guard */
+    #desktopSidebar .tx-drawer-meta-card,
+    #commandDrawer .tx-drawer-meta-card {
+      margin: 12px 2px 4px !important;
+      padding: 11px !important;
+      border-radius: 15px !important;
+      background: linear-gradient(155deg, rgba(139, 92, 246, 0.16) 0%, rgba(12, 15, 28, 0.96) 55%, rgba(8, 10, 20, 0.99) 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.28) !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 8px !important;
+      width: calc(100% - 4px) !important;
+    }
+    #desktopSidebar .tx-drawer-meta-row,
+    #commandDrawer .tx-drawer-meta-row {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+      width: 100% !important;
+    }
+    body.sidebar-collapsed #desktopSidebar .tx-drawer-meta-card { display: none !important; }
+
+    /* Ambient Obsidian Depth + GPU Particles */
     .ambient-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
       background-image:
         radial-gradient(680px circle at 12% -8%, rgba(139, 92, 246, 0.14), transparent 56%),
         radial-gradient(560px circle at 90% 8%, rgba(56, 189, 248, 0.10), transparent 54%),
         radial-gradient(500px circle at 50% 106%, rgba(16, 185, 129, 0.08), transparent 60%);
     }
     #ambientParticlesCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 1;
-      pointer-events: none;
-      opacity: 0.36;
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; pointer-events: none; opacity: 0.30;
     }
 
-    /* Subtle Top Page-Switching Progress Line */
     #txPageSwitchLine {
-      position: fixed;
-      top: env(safe-area-inset-top, 0px);
-      left: 0; right: 0; height: 3px;
-      z-index: 9800; pointer-events: none;
-      opacity: 0; transition: opacity 0.18s ease;
+      position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; height: 3px;
+      z-index: 9800; pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
     }
     #txPageSwitchLine.is-active { opacity: 1; }
     #txPageSwitchFill {
@@ -217,13 +252,11 @@
       transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* =========================================================================
-       UNIFIED LIQUID GLASS SURFACES & CURATED MULTI-ACCENT BUTTONS
-       ========================================================================= */
+    /* UNIFIED LIQUID GLASS SURFACES & CURATED MULTI-ACCENT BUTTONS */
     .glass-surface {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(16, 19, 32, 0.90) 38%, rgba(9, 11, 20, 0.97) 100%);
-      backdrop-filter: blur(14px) saturate(150%);
-      -webkit-backdrop-filter: blur(14px) saturate(150%);
+      backdrop-filter: blur(12px) saturate(145%);
+      -webkit-backdrop-filter: blur(12px) saturate(145%);
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.16);
       transition: border-color 0.2s ease, transform 0.18s ease;
@@ -236,9 +269,7 @@
     }
 
     .tx-brand-crest {
-      border-radius: 12px;
-      overflow: hidden;
-      background: #100822;
+      border-radius: 12px; overflow: hidden; background: #100822;
       border: 1px solid rgba(255, 255, 255, 0.24);
       box-shadow: 0 6px 18px rgba(139, 92, 246, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.30);
       flex-shrink: 0;
@@ -246,8 +277,8 @@
 
     .liquid-btn {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(22, 25, 44, 0.74) 50%, rgba(11, 13, 24, 0.90) 100%);
-      backdrop-filter: saturate(190%) blur(16px);
-      -webkit-backdrop-filter: saturate(190%) blur(16px);
+      backdrop-filter: saturate(175%) blur(14px);
+      -webkit-backdrop-filter: saturate(175%) blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34);
       color: #F8FAFC;
@@ -318,9 +349,7 @@
     .btn-danger-soft:hover:not(:disabled) { background: rgba(244, 63, 94, 0.24); color: #FFFFFF; }
     .btn-danger-soft:active:not(:disabled) { transform: scale(0.96); }
 
-    /* =========================================================================
-       STREAMER PRIVACY SHIELD (BLURS ROOM IDS, PASSWORDS & RECEIPTS LIVE!)
-       ========================================================================= */
+    /* STREAMER PRIVACY SHIELD */
     html.privacy-shield-on .privacy-mask {
       filter: blur(8px);
       user-select: none;
@@ -331,9 +360,7 @@
       filter: blur(0px);
     }
 
-    /* =========================================================================
-       MATCH VAULT CARDS, READINESS CHECKLIST & BOARDING ENTRY PASS
-       ========================================================================= */
+    /* MATCH VAULT CARDS, READINESS CHECKLIST & BOARDING ENTRY PASS */
     .live-room-card {
       border-color: rgba(16, 185, 129, 0.55) !important;
       box-shadow: 0 16px 38px -12px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(16, 185, 129, 0.22) !important;
@@ -344,72 +371,38 @@
     }
 
     .readiness-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 32px;
-      padding: 4px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      font-weight: 600;
-      color: #94A3B8;
-      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px;
+      border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.10);
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; color: #94A3B8; cursor: pointer;
       transition: all 0.16s ease;
     }
     .readiness-pill:hover { border-color: rgba(56, 189, 248, 0.45); color: #F8FAFC; }
-    .readiness-pill.is-done {
-      background: rgba(16, 185, 129, 0.16);
-      border-color: rgba(16, 185, 129, 0.50);
-      color: #10B981;
-    }
+    .readiness-pill.is-done { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.50); color: #10B981; }
 
-    /* Boarding Pass Perforated Ticket Edge */
     .pass-card-liquid {
-      position: relative;
-      border-radius: 22px;
+      position: relative; border-radius: 22px;
       background: linear-gradient(145deg, #13162B 0%, #080A14 58%, #16112B 100%);
       border: 1.5px solid rgba(56, 189, 248, 0.45);
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.18);
       overflow: hidden;
     }
-    .pass-divider {
-      position: relative;
-      border-top: 1.5px dashed rgba(255, 255, 255, 0.18);
-    }
-    .pass-divider::before,
-    .pass-divider::after {
-      content: "";
-      position: absolute;
-      top: -10px;
-      width: 18px;
-      height: 18px;
-      border-radius: 9999px;
-      background: #0B0D18;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+    .pass-divider { position: relative; border-top: 1.5px dashed rgba(255, 255, 255, 0.18); }
+    .pass-divider::before, .pass-divider::after {
+      content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 9999px;
+      background: #0B0D18; border: 1px solid rgba(255, 255, 255, 0.14);
     }
     .pass-divider::before { left: -26px; }
     .pass-divider::after { right: -26px; }
 
-    /* Game-Specific Official WhatsApp Cards */
     .wa-game-card {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.05) 0%, rgba(11, 13, 24, 0.94) 100%);
       border: 1px solid rgba(255, 255, 255, 0.10);
       transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .wa-game-card:hover {
-      transform: translateY(-2px);
-      border-color: rgba(37, 211, 102, 0.50);
-      box-shadow: 0 14px 30px -10px rgba(37, 211, 102, 0.18);
-    }
+    .wa-game-card:hover { transform: translateY(-2px); border-color: rgba(37, 211, 102, 0.50); box-shadow: 0 14px 30px -10px rgba(37, 211, 102, 0.18); }
 
-    /* Proof Upload Dropzone */
     .proof-dropzone {
-      border: 1.5px dashed rgba(56, 189, 248, 0.42);
-      background: rgba(10, 12, 22, 0.82);
-      border-radius: 18px;
+      border: 1.5px dashed rgba(56, 189, 248, 0.42); background: rgba(10, 12, 22, 0.82); border-radius: 18px;
       transition: border-color 0.18s ease, background-color 0.18s ease;
     }
     .proof-dropzone:hover { border-color: #38BDF8; background: rgba(56, 189, 248, 0.08); }
@@ -417,22 +410,18 @@
     @keyframes softPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.42; transform: scale(0.84); } }
     .pulse-dot { animation: softPulse 1.5s infinite ease-in-out; }
 
-    /* =========================================================================
-       DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px) & MOBILE COMMAND DRAWER
-       ========================================================================= */
+    /* DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px) */
     .desktop-sidebar { display: none; }
     @media (min-width: 1024px) {
-      .desktop-sidebar {
-        display: flex; flex-direction: column;
-        position: fixed; top: 0; left: 0; bottom: 0;
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .desktop-sidebar {
+        display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0;
         width: var(--sidebar-w); z-index: 45;
         background: linear-gradient(180deg, rgba(13, 15, 28, 0.96) 0%, rgba(7, 8, 15, 0.99) 100%);
-        backdrop-filter: blur(20px) saturate(160%);
-        -webkit-backdrop-filter: blur(20px) saturate(160%);
+        backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
         border-right: 1px solid rgba(255, 255, 255, 0.09);
         transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .app-workspace-shell {
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .app-workspace-shell {
         padding-left: var(--sidebar-w);
         transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -468,16 +457,12 @@
     }
     .command-drawer.active { transform: translateX(0); }
 
-    /* =========================================================================
-       EXACT "AURORA EDGE" BOTTOM NAVIGATION (CENTER "+" OPENS POPUP MENU!)
-       (Auto-Hidden Inside Dedicated Native Apps!)
-       ========================================================================= */
+    /* AURORA EDGE BOTTOM NAVIGATION (WEB ONLY — AUTO-HIDDEN IN DEDICATED APPS!) */
     .tx-aurora-web-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
       padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
       background: linear-gradient(180deg, rgba(16, 19, 34, 0.88) 0%, rgba(7, 8, 15, 0.97) 100%);
-      backdrop-filter: saturate(200%) blur(24px);
-      -webkit-backdrop-filter: saturate(200%) blur(24px);
+      backdrop-filter: saturate(200%) blur(24px); -webkit-backdrop-filter: saturate(200%) blur(24px);
       border-top: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.20);
       display: grid; grid-template-columns: 1fr 1fr 68px 1fr 1fr; align-items: center;
@@ -509,12 +494,9 @@
     }
     .tx-aurora-center-orb:active { transform: scale(0.90) rotate(45deg); }
 
-    /* =========================================================================
-       MODALS, INPUTS, SKELETONS & BULLETPROOF LITE MODE LOCKS
-       ========================================================================= */
+    /* MODALS, INPUTS, SKELETONS & LITE DEGRADATION */
     .sheet-overlay {
-      position: fixed; inset: 0; z-index: 6200;
-      background: rgba(3, 4, 9, 0.86);
+      position: fixed; inset: 0; z-index: 6200; background: rgba(3, 4, 9, 0.86);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       display: none; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity 0.2s ease;
     }
@@ -537,17 +519,14 @@
     .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
     .tx-input {
-      width: 100%; min-height: 46px;
-      background-color: #080A14; border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #F8FAFC; border-radius: 14px; padding: 10px 14px;
-      font-size: 14.5px; line-height: 1.45; outline: none;
+      width: 100%; min-height: 46px; background-color: #080A14; border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #F8FAFC; border-radius: 14px; padding: 10px 14px; font-size: 14.5px; line-height: 1.45; outline: none;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .tx-input:focus { border-color: #38BDF8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
     select.tx-input {
       background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-      background-position: right 12px center; background-repeat: no-repeat; background-size: 18px 18px;
-      padding-right: 38px; appearance: none;
+      background-position: right 12px center; background-repeat: no-repeat; background-size: 18px 18px; padding-right: 38px; appearance: none;
     }
 
     @keyframes skelShimmer { 0% { background-position: -220% 0; } 100% { background-position: 220% 0; } }
@@ -562,52 +541,34 @@
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92) !important;
     }
 
-    /* Bulletproof 3-Tier Adaptive Degradation (Zero Disappearing Cards in Lite!) */
     html[data-perf-tier="balanced"] .glass-surface { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
     html[data-perf-tier="lite"] .glass-surface {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      background: #0F1220 !important;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      background: #0F1220 !important; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
     }
     html[data-perf-tier="lite"] .liquid-btn {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      background: #171B2E !important;
-      box-shadow: none !important;
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      background: #171B2E !important; box-shadow: none !important;
     }
     html[data-perf-tier="lite"] .sheet-overlay {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      background: rgba(5, 5, 10, 0.94) !important;
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(5, 5, 10, 0.94) !important;
     }
     html[data-perf-tier="lite"] .desktop-sidebar,
     html[data-perf-tier="lite"] .tx-aurora-web-nav,
-    html[data-perf-tier="lite"] header {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-    }
+    html[data-perf-tier="lite"] header { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
     html[data-perf-tier="lite"] #ambientParticlesCanvas { display: none !important; }
-    html[data-perf-tier="lite"] .skel,
-    html[data-perf-tier="lite"] .pulse-dot { animation: none !important; }
+    html[data-perf-tier="lite"] .skel, html[data-perf-tier="lite"] .pulse-dot { animation: none !important; }
     html[data-perf-tier="lite"] .vault-panel:not(.hidden),
-    html[data-perf-tier="lite"] .match-vault-card {
-      opacity: 1 !important;
-      visibility: visible !important;
-      transform: none !important;
-      animation: none !important;
-    }
+    html[data-perf-tier="lite"] .match-vault-card { opacity: 1 !important; visibility: visible !important; transform: none !important; animation: none !important; }
 
-    @media (prefers-reduced-motion: reduce) {
-      .skel, .pulse-dot { animation: none !important; }
-    }
+    @media (prefers-reduced-motion: reduce) { .skel, .pulse-dot { animation: none !important; } }
 
     .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
   </style>
 </head>
-<!-- === END PART 1 / PASTE PART 2 BELOW === -->
-  <body class="selection:bg-[#8B5CF6] selection:text-white">
+
+<body class="selection:bg-[#8B5CF6] selection:text-white">
   <div class="ambient-backdrop" aria-hidden="true"></div>
   <canvas id="ambientParticlesCanvas" aria-hidden="true"></canvas>
 
@@ -620,7 +581,7 @@
   </div>
 
   <!-- =========================================================
-       1. DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px)
+       1. DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px)
        ========================================================= -->
   <aside id="desktopSidebar" class="desktop-sidebar" aria-label="Primary Sidebar Navigation">
     <div class="h-[72px] px-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
@@ -730,7 +691,7 @@
         </button>
         <button onclick="toggleCommandDrawer(false); cyclePerfTier();" type="button" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] font-display text-sm font-semibold text-[#E2E8F0]">
           <span class="flex items-center gap-3"><i class="fa-solid fa-gauge-high w-5 text-center text-[#38BDF8]"></i> Graphics Mode</span>
-          <span id="drawerPerfLabel" class="px-2 py-0.5 rounded-md bg-white/[0.08] font-mono text-[10px] font-bold text-[#38BDF8] uppercase">AUTO</span>
+          <span id="drawerPerfLabel" class="px-2 py-0.5 rounded-md bg-white/[0.08] font-mono text-[10px] font-bold text-[#38BDF8] uppercase">60 FPS</span>
         </button>
       </div>
 
@@ -757,14 +718,12 @@
   </aside>
 
   <!-- =========================================================
-       3. APP WORKSPACE SHELL & SPACIOUS LIQUID GLASS HEADER
+       3. APP WORKSPACE SHELL & PRE-PAINT LOCKED HEADER
        ========================================================= -->
   <div class="app-workspace-shell relative z-10 min-h-screen flex flex-col">
 
     <header id="mainHeader" class="sticky top-0 left-0 right-0 z-40 pt-safe bg-[#050508]/90 backdrop-blur-xl border-b border-white/[0.08]">
       <div class="max-w-[1280px] mx-auto h-[66px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-2.5">
-
-        <!-- Left: Brand Crest (Mobile) OR Back + Title (Desktop) -->
         <div class="flex items-center gap-3 min-w-0">
           <button onclick="handleUniversalBack()" type="button" title="Go Back"
             class="hidden lg:flex liquid-btn w-10 h-10 rounded-full items-center justify-center flex-shrink-0">
@@ -776,7 +735,7 @@
               <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports" class="w-full h-full object-cover">
             </div>
             <div class="flex flex-col min-w-0">
-              <span class="font-orbitron text-[14px] font-black tracking-wider text-white leading-none" data-no-translate>TOURNYX<span class="text-[#38BDF8]">.</span></span>
+              <span class="font-orbitron text-[13.5px] font-black tracking-wider text-white leading-none" data-no-translate>TOURNYX<span class="text-[#38BDF8]">.</span></span>
               <span class="font-mono text-[9.5px] text-[#10B981] uppercase tracking-wider mt-1">Match Vault</span>
             </div>
           </a>
@@ -787,54 +746,47 @@
           </div>
         </div>
 
-        <!-- Right: Economy Pill + Streamer Privacy Shield + WA Groups + Single Sync + Graphics + Profile -->
         <div class="flex items-center gap-2 flex-shrink-0">
           <a id="hdrWalletPill" href="tickets.html" onclick="return handleProtectedNav(event)" title="TX Points &amp; Tickets"
             class="hidden sm:flex liquid-btn min-h-[40px] px-3.5 rounded-full items-center gap-2">
-            <span class="font-mono text-xs font-bold text-[#FBBF24] inline-flex items-center gap-1" data-no-translate>
+            <span class="tx-num text-xs font-bold text-[#FBBF24] inline-flex items-center gap-1" data-no-translate>
               <i class="fa-solid fa-coins text-[11px]"></i>
               <span id="hdrWalletPts">0</span>
             </span>
             <span class="text-white/20 text-[10px]">|</span>
-            <span id="hdrWalletSecondaryWrap" class="font-mono text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1" data-no-translate>
+            <span id="hdrWalletSecondaryWrap" class="tx-num text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1" data-no-translate>
               <i id="hdrWalletSecondaryIcon" class="fa-solid fa-ticket text-[11px]"></i>
               <span id="hdrWalletPasses">0</span>
             </span>
           </a>
 
-          <!-- Streamer Privacy Shield Toggle (Blurs Room IDs & Passwords Live!) -->
           <button id="privacyToggleBtn" onclick="togglePrivacyShield()" type="button" title="Toggle Streamer Privacy Shield (Hide Room IDs &amp; Passwords)" aria-label="Toggle Streamer Privacy Shield"
             class="liquid-btn w-10 h-10 rounded-full flex items-center justify-center text-[#C4B5FD]">
             <i id="privacyToggleIcon" class="fa-solid fa-eye text-sm"></i>
           </button>
 
-          <!-- Official Game WA Groups Quick Pill -->
           <button onclick="openModal('waGroupsModal')" type="button" title="Official Game WhatsApp Groups"
-            class="btn-whatsapp min-h-[40px] px-3 rounded-full font-display text-xs inline-flex items-center gap-1.5">
+            class="btn-whatsapp min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-full font-display text-xs inline-flex items-center gap-1.5">
             <i class="fa-brands fa-whatsapp text-sm"></i>
             <span class="hidden md:inline">WA Groups</span>
           </button>
 
-          <!-- Single Live Sync Button -->
           <button onclick="syncRegisteredMatches(true)" type="button" title="Sync My Registered Matches" aria-label="Sync My Registered Matches"
             class="liquid-btn w-10 h-10 rounded-full flex items-center justify-center text-[#10B981]">
             <i id="syncSpinIcon" class="fa-solid fa-rotate text-sm"></i>
           </button>
 
-          <!-- Desktop Graphics Tier Toggle -->
-          <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Quality (Ultra / Balanced / Lite)"
+          <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Quality (60 FPS Balanced / Ultra / Lite)"
             class="hidden xl:inline-flex liquid-btn items-center gap-1.5 h-10 px-3.5 rounded-full font-mono text-[11px] font-bold uppercase" data-no-translate>
             <i class="fa-solid fa-gauge-high text-[#38BDF8] text-xs"></i>
-            <span id="perfTierLabel">AUTO</span>
+            <span id="perfTierLabel">60 FPS</span>
           </button>
 
-          <!-- Desktop Profile Avatar -->
           <button onclick="handleProfileClick()" type="button" title="Profile"
             class="hidden sm:block w-10 h-10 rounded-full overflow-hidden border border-white/25 bg-[#0C0E18] flex-shrink-0">
             <img id="headerProfilePic" src="https://api.dicebear.com/7.x/adventurer/svg?seed=Player" alt="Profile" class="w-full h-full object-cover">
           </button>
 
-          <!-- Mobile Command Drawer Button -->
           <button onclick="toggleCommandDrawer(true)" type="button" aria-label="Open Menu"
             class="lg:hidden liquid-btn w-10 h-10 rounded-full flex items-center justify-center">
             <i class="fa-solid fa-bars-staggered text-sm"></i>
@@ -846,7 +798,7 @@
     <!-- =========================================================
          4. MAIN PRIVATE PLAYER MATCH VAULT WORKSPACE (1280px)
          ========================================================= -->
-    <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 lg:px-8 pt-6 pb-32 lg:pb-16 space-y-6">
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 lg:px-8 pt-5 pb-32 lg:pb-16 space-y-5 sm:space-y-6">
 
       <!-- HERO HEADER + LIVE PING DIAGNOSTICS -->
       <section class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -861,57 +813,57 @@
 
         <div class="flex items-center gap-2.5 flex-wrap">
           <button onclick="openReadinessModal()" type="button"
-            class="liquid-btn min-h-[44px] px-4 rounded-2xl font-mono text-xs inline-flex items-center gap-2">
+            class="liquid-btn min-h-[42px] px-4 rounded-2xl font-mono text-xs inline-flex items-center gap-2">
             <span id="pingStatusDot" class="w-2 h-2 rounded-full bg-[#10B981]"></span>
-            <span id="livePingLabel" class="text-white font-bold" data-no-translate>--ms</span>
+            <span id="livePingLabel" class="tx-num text-white font-bold" data-no-translate>--ms</span>
             <span class="text-[#94A3B8] hidden sm:inline">• Ping Check</span>
           </button>
 
-          <a href="explore.html" class="btn-primary min-h-[44px] px-5 rounded-2xl font-display text-xs uppercase inline-flex items-center gap-2">
+          <a href="explore.html" class="btn-primary min-h-[42px] px-5 rounded-2xl font-display text-xs uppercase inline-flex items-center gap-2">
             <i class="fa-solid fa-compass"></i> Browse Arena
           </a>
         </div>
       </section>
 
-      <!-- 4-CARD PERSONAL CAREER TELEMETRY RIBBON (Hidden for Guests) -->
-      <section id="careerStatsRibbon" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="glass-surface rounded-3xl p-4 sm:p-5 flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-[#38BDF8]/16 border border-[#38BDF8]/40 flex items-center justify-center text-[#38BDF8] flex-shrink-0">
-            <i class="fa-solid fa-crosshairs text-lg"></i>
+      <!-- 4-CARD PERSONAL CAREER TELEMETRY RIBBON (ZERO LABEL TRUNCATION ON MOBILE!) -->
+      <section id="careerStatsRibbon" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+        <div class="glass-surface rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex items-center gap-2.5 sm:gap-3.5">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#38BDF8]/16 border border-[#38BDF8]/40 flex items-center justify-center text-[#38BDF8] flex-shrink-0">
+            <i class="fa-solid fa-crosshairs text-base sm:text-lg"></i>
           </div>
-          <div class="min-w-0">
-            <span class="font-mono text-[10.5px] text-[#94A3B8] uppercase block truncate">Active Lobbies</span>
-            <strong id="statActiveCount" class="font-orbitron text-xl sm:text-2xl font-black text-white block mt-0.5" data-no-translate>0</strong>
-          </div>
-        </div>
-
-        <div class="glass-surface rounded-3xl p-4 sm:p-5 flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-[#F59E0B]/16 border border-[#F59E0B]/40 flex items-center justify-center text-[#FBBF24] flex-shrink-0">
-            <i class="fa-solid fa-award text-lg"></i>
-          </div>
-          <div class="min-w-0">
-            <span class="font-mono text-[10.5px] text-[#94A3B8] uppercase block truncate">E-Certificates</span>
-            <strong id="statCertsCount" class="font-orbitron text-xl sm:text-2xl font-black text-[#FBBF24] block mt-0.5" data-no-translate>0</strong>
+          <div class="min-w-0 flex-1">
+            <span class="font-mono text-[9.5px] sm:text-[10.5px] text-[#94A3B8] uppercase leading-tight block">Active Lobbies</span>
+            <strong id="statActiveCount" class="tx-num text-xl sm:text-2xl font-extrabold text-white block mt-0.5 leading-none" data-no-translate>0</strong>
           </div>
         </div>
 
-        <div class="glass-surface rounded-3xl p-4 sm:p-5 flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-[#8B5CF6]/18 border border-[#8B5CF6]/40 flex items-center justify-center text-[#C4B5FD] flex-shrink-0">
-            <i class="fa-solid fa-skull-crossbones text-lg"></i>
+        <div class="glass-surface rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex items-center gap-2.5 sm:gap-3.5">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#F59E0B]/16 border border-[#F59E0B]/40 flex items-center justify-center text-[#FBBF24] flex-shrink-0">
+            <i class="fa-solid fa-award text-base sm:text-lg"></i>
           </div>
-          <div class="min-w-0">
-            <span class="font-mono text-[10.5px] text-[#94A3B8] uppercase block truncate">Career Frags</span>
-            <strong id="statFragsCount" class="font-orbitron text-xl sm:text-2xl font-black text-white block mt-0.5" data-no-translate>0</strong>
+          <div class="min-w-0 flex-1">
+            <span class="font-mono text-[9.5px] sm:text-[10.5px] text-[#94A3B8] uppercase leading-tight block">E-Certificates</span>
+            <strong id="statCertsCount" class="tx-num text-xl sm:text-2xl font-extrabold text-[#FBBF24] block mt-0.5 leading-none" data-no-translate>0</strong>
           </div>
         </div>
 
-        <div class="glass-surface rounded-3xl p-4 sm:p-5 flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-[#10B981]/16 border border-[#10B981]/40 flex items-center justify-center text-[#10B981] flex-shrink-0">
-            <i class="fa-solid fa-indian-rupee-sign text-lg"></i>
+        <div class="glass-surface rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex items-center gap-2.5 sm:gap-3.5">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#8B5CF6]/18 border border-[#8B5CF6]/40 flex items-center justify-center text-[#C4B5FD] flex-shrink-0">
+            <i class="fa-solid fa-skull-crossbones text-base sm:text-lg"></i>
           </div>
-          <div class="min-w-0">
-            <span class="font-mono text-[10.5px] text-[#94A3B8] uppercase block truncate">Verified Won</span>
-            <strong id="statWonAmount" class="font-orbitron text-xl sm:text-2xl font-black text-[#10B981] block mt-0.5" data-no-translate>₹0</strong>
+          <div class="min-w-0 flex-1">
+            <span class="font-mono text-[9.5px] sm:text-[10.5px] text-[#94A3B8] uppercase leading-tight block">Career Frags</span>
+            <strong id="statFragsCount" class="tx-num text-xl sm:text-2xl font-extrabold text-white block mt-0.5 leading-none" data-no-translate>0</strong>
+          </div>
+        </div>
+
+        <div class="glass-surface rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex items-center gap-2.5 sm:gap-3.5">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#10B981]/16 border border-[#10B981]/40 flex items-center justify-center text-[#10B981] flex-shrink-0">
+            <i class="fa-solid fa-indian-rupee-sign text-base sm:text-lg"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <span class="font-mono text-[9.5px] sm:text-[10.5px] text-[#94A3B8] uppercase leading-tight block">Verified Won</span>
+            <strong id="statWonAmount" class="tx-num text-xl sm:text-2xl font-extrabold text-[#10B981] block mt-0.5 leading-none" data-no-translate>₹0</strong>
           </div>
         </div>
       </section>
@@ -919,7 +871,7 @@
       <!-- DYNAMIC PRIORITY LIVE / IMMINENT MATCH SPOTLIGHT HUD -->
       <section id="nextMatchSpotlight" class="hidden"></section>
 
-      <!-- STRICT PRIVATE GUEST GATE (ZERO PUBLIC MATCHES EVER SHOWN!) -->
+      <!-- STRICT PRIVATE GUEST GATE -->
       <section id="guestLoginState" class="hidden glass-surface rounded-3xl p-8 sm:p-12 max-w-xl mx-auto text-center space-y-5 border border-[#8B5CF6]/35">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-[#8B5CF6]/18 border border-[#8B5CF6]/45 flex items-center justify-center text-[#38BDF8] text-3xl">
           <i class="fa-solid fa-user-lock"></i>
@@ -945,36 +897,34 @@
            ========================================================= -->
       <div id="authenticatedVaultShell" class="space-y-5">
 
-        <!-- 4-TAB SWITCHER (Active | Live Rooms | Results | History) + Search & Filters -->
         <section class="glass-surface rounded-3xl p-4 space-y-3.5">
           <div role="tablist" class="p-1 rounded-2xl glass-inset grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <button id="tabBtnActive" onclick="switchVaultTab('tabActive', this)" role="tab" aria-selected="true" type="button"
-              class="vault-tab-btn min-h-[44px] px-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all">
+              class="vault-tab-btn min-h-[42px] px-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all">
               <span>Active</span>
-              <span id="cntActive" class="px-2 py-0.5 rounded-full bg-black/25 font-mono text-[11px] font-bold leading-none" data-no-translate>0</span>
+              <span id="cntActive" class="tx-num px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-bold leading-none" data-no-translate>0</span>
             </button>
 
             <button id="tabBtnLiveRooms" onclick="switchVaultTab('tabLiveRooms', this)" role="tab" aria-selected="false" type="button"
-              class="vault-tab-btn min-h-[44px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
+              class="vault-tab-btn min-h-[42px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
               <span class="w-2 h-2 rounded-full bg-[#10B981] pulse-dot"></span>
               <span>Live Rooms</span>
-              <span id="cntLiveRooms" class="px-2 py-0.5 rounded-full bg-[#10B981]/18 font-mono text-[11px] font-bold text-[#10B981] leading-none" data-no-translate>0</span>
+              <span id="cntLiveRooms" class="tx-num px-2 py-0.5 rounded-full bg-[#10B981]/18 text-[11px] font-bold text-[#10B981] leading-none" data-no-translate>0</span>
             </button>
 
             <button id="tabBtnResults" onclick="switchVaultTab('tabResults', this)" role="tab" aria-selected="false" type="button"
-              class="vault-tab-btn min-h-[44px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
+              class="vault-tab-btn min-h-[42px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
               <span>Results</span>
-              <span id="cntResults" class="px-2 py-0.5 rounded-full bg-white/10 font-mono text-[11px] font-bold text-[#FBBF24] leading-none" data-no-translate>0</span>
+              <span id="cntResults" class="tx-num px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-[#FBBF24] leading-none" data-no-translate>0</span>
             </button>
 
             <button id="tabBtnHistory" onclick="switchVaultTab('tabHistory', this)" role="tab" aria-selected="false" type="button"
-              class="vault-tab-btn min-h-[44px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
+              class="vault-tab-btn min-h-[42px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
               <span>History</span>
-              <span id="cntHistory" class="px-2 py-0.5 rounded-full bg-white/10 font-mono text-[11px] font-bold text-[#CBD5E1] leading-none" data-no-translate>0</span>
+              <span id="cntHistory" class="tx-num px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-[#CBD5E1] leading-none" data-no-translate>0</span>
             </button>
           </div>
 
-          <!-- Search + Event Type Switcher -->
           <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3">
             <div class="relative flex-1 min-w-0">
               <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] text-xs"></i>
@@ -991,7 +941,6 @@
             </div>
           </div>
 
-          <!-- Game Filter Pills -->
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-0.5">
             <button onclick="setGameFilter('ALL')" data-mgame="ALL" type="button"
               class="mgame-pill min-h-[36px] px-3.5 rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs font-extrabold inline-flex items-center gap-1.5 flex-shrink-0">
@@ -1034,17 +983,17 @@
           </div>
         </section>
 
-        <!-- TAB 2: LIVE ROOMS (ONLY REGISTERED MATCHES WITH UNLOCKED ROOM IDS!) -->
+        <!-- TAB 2: LIVE ROOMS -->
         <section id="tabLiveRooms" class="vault-panel hidden">
           <div id="liveRoomsContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
         </section>
 
-        <!-- TAB 3: OFFICIAL & PROVISIONAL RESULTS + PROOF & E-CERTIFICATES -->
+        <!-- TAB 3: RESULTS -->
         <section id="tabResults" class="vault-panel hidden">
           <div id="resultsMatchesContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
         </section>
 
-        <!-- TAB 4: COMPLETED HISTORY & REFUND ARCHIVE -->
+        <!-- TAB 4: HISTORY -->
         <section id="tabHistory" class="vault-panel hidden">
           <div id="historyMatchesContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
         </section>
@@ -1069,7 +1018,7 @@
         <div id="inlineWaGroupsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
       </section>
 
-      <!-- INSTITUTIONAL FOOTER -->
+      <!-- INSTITUTIONAL FOOTER (Auto-Hidden Inside Native App) -->
       <footer class="pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-center font-mono text-[11px] text-[#94A3B8] uppercase" data-no-translate>
         <span>© 2026 TOURNYX ESPORTS PVT LTD • PRIVATE REGISTERED MATCH VAULT</span>
         <span>POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES</span>
@@ -1078,32 +1027,21 @@
   </div>
 
   <!-- =========================================================
-       5. EXACT "AURORA EDGE" BOTTOM NAVIGATION
-          (Center "+" Orb Opens Quick-Action Popup Modal — Auto-Hidden in Native Apps!)
+       5. AURORA EDGE WEB BOTTOM NAVIGATION (AUTO-HIDDEN IN APP)
        ========================================================= -->
   <nav id="auroraWebNav" class="tx-aurora-web-nav" aria-label="Mobile Website Navigation">
-    <a href="index.html" class="tx-aurora-tab">
-      <i class="fa-solid fa-house"></i><span>Home</span>
-    </a>
-    <a href="explore.html" class="tx-aurora-tab">
-      <i class="fa-solid fa-compass"></i><span>Explore</span>
-    </a>
-    <button onclick="openQuickActionMenu()" type="button" aria-label="Quick Action Menu" class="tx-aurora-center-orb">
-      <i class="fa-solid fa-plus"></i>
-    </button>
-    <a href="matches.html" class="tx-aurora-tab is-active" aria-current="page">
-      <i class="fa-solid fa-trophy"></i><span>Matches</span>
-    </a>
-    <a href="tickets.html" onclick="return handleProtectedNav(event)" class="tx-aurora-tab">
-      <i class="fa-solid fa-ticket"></i><span>Tickets</span>
-    </a>
+    <a href="index.html" class="tx-aurora-tab"><i class="fa-solid fa-house"></i><span>Home</span></a>
+    <a href="explore.html" class="tx-aurora-tab"><i class="fa-solid fa-compass"></i><span>Explore</span></a>
+    <button onclick="openQuickActionMenu()" type="button" aria-label="Quick Action Menu" class="tx-aurora-center-orb"><i class="fa-solid fa-plus"></i></button>
+    <a href="matches.html" class="tx-aurora-tab is-active" aria-current="page"><i class="fa-solid fa-trophy"></i><span>Matches</span></a>
+    <a href="tickets.html" onclick="return handleProtectedNav(event)" class="tx-aurora-tab"><i class="fa-solid fa-ticket"></i><span>Tickets</span></a>
   </nav>
-<!-- === END PART 2 / PASTE PART 3 BELOW === -->
-    <!-- =========================================================
-       6. PURPOSE-BUILT MATCH VAULT COMMAND MODALS
+
+  <!-- =========================================================
+       6. ALL 11 PURPOSE-BUILT MATCH VAULT COMMAND MODALS
        ========================================================= -->
 
-  <!-- MODAL 1: PRO LAUNCH PROTOCOL HUD (Direct Game Intent + Auto-Copy ID + Click-Only 60s Password Alert) -->
+  <!-- MODAL 1: PRO LAUNCH PROTOCOL HUD -->
   <div id="proLaunchModal" class="sheet-overlay" style="z-index: 7200;" role="dialog" aria-modal="true" aria-label="Launch Game">
     <div class="sheet-card">
       <div class="h-1.5 w-full bg-gradient-to-r from-[#10B981] via-[#38BDF8] to-[#8B5CF6]"></div>
@@ -1121,18 +1059,17 @@
         <div class="p-4 rounded-2xl bg-[#10B981]/12 border border-[#10B981]/40 flex items-center justify-between gap-3">
           <div class="min-w-0">
             <span class="font-mono text-[10.5px] font-bold text-[#10B981] uppercase block"><i class="fa-solid fa-check mr-1"></i>Room ID Auto-Copied</span>
-            <strong id="plRoomIdVal" class="privacy-mask font-orbitron text-lg font-extrabold text-white tracking-wider block mt-0.5 truncate" data-no-translate>--</strong>
+            <strong id="plRoomIdVal" class="privacy-mask tx-num text-lg font-extrabold text-white tracking-wider block mt-0.5 truncate" data-no-translate>--</strong>
           </div>
           <button onclick="copyLaunchField('id')" type="button" class="liquid-btn min-h-[40px] px-3.5 rounded-xl font-mono text-xs font-bold">Copy</button>
         </div>
 
         <div class="p-5 rounded-2xl glass-inset text-center space-y-2 border border-white/10">
           <span class="font-mono text-[10.5px] font-semibold text-[#94A3B8] uppercase tracking-wider block">Room Password</span>
-          <div id="plRoomPassVal" class="privacy-mask font-orbitron text-3xl font-black text-[#FBBF24] tracking-[0.16em] break-all" data-no-translate>--</div>
+          <div id="plRoomPassVal" class="privacy-mask tx-num text-3xl font-extrabold text-[#FBBF24] tracking-[0.14em] break-all" data-no-translate>--</div>
           <p id="plNotifHint" class="font-body text-xs text-[#38BDF8] pt-1">60-second password notification pinned to your status bar.</p>
         </div>
 
-        <!-- Free Fire MAX / Classic Edition Switcher -->
         <div id="plFfEditionRow" class="hidden p-3.5 rounded-2xl glass-inset flex items-center justify-between gap-2">
           <span class="font-mono text-xs text-[#CBD5E1]">Installed App</span>
           <div class="flex items-center gap-1.5">
@@ -1157,7 +1094,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: DIGITAL MATCH ENTRY PASS (BOARDING PASS + QR + SAVE PNG) -->
+  <!-- MODAL 2: DIGITAL MATCH ENTRY PASS -->
   <div id="entryPassModal" class="sheet-overlay" style="z-index: 6800;" role="dialog" aria-modal="true" aria-label="Digital Match Entry Pass">
     <div class="sheet-card">
       <div class="h-1.5 w-full bg-gradient-to-r from-[#8B5CF6] via-[#38BDF8] to-[#F59E0B]"></div>
@@ -1172,7 +1109,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: SELF-SUBMIT SCOREBOARD PROOF (FOR REGISTERED MATCHES ONLY) -->
+  <!-- MODAL 3: SELF-SUBMIT SCOREBOARD PROOF -->
   <div id="submitProofModal" class="sheet-overlay" style="z-index: 6780;" role="dialog" aria-modal="true" aria-label="Submit Match Scoreboard Proof">
     <div class="sheet-card">
       <div class="px-5 py-4 border-b border-white/[0.08] bg-[#0A0C16] flex items-center justify-between gap-2">
@@ -1226,7 +1163,7 @@
     </div>
   </div>
 
-  <!-- MODAL 4: REGISTERED MATCH FAIR-PLAY DISPUTE REPORTER -->
+  <!-- MODAL 4: FAIR-PLAY DISPUTE REPORTER -->
   <div id="disputeModal" class="sheet-overlay" style="z-index: 6760;" role="dialog" aria-modal="true" aria-label="Fair Play Report">
     <div class="sheet-card narrow">
       <div class="px-5 py-4 border-b border-white/[0.08] bg-[#0A0C16] flex items-center justify-between gap-2">
@@ -1264,7 +1201,7 @@
     </div>
   </div>
 
-  <!-- MODAL 5: LIVE 4-PACKET PING & PRE-MATCH READINESS DIAGNOSTICS -->
+  <!-- MODAL 5: LIVE 4-PACKET PING & READINESS DIAGNOSTICS -->
   <div id="readinessModal" class="sheet-overlay" style="z-index: 6680;" role="dialog" aria-modal="true" aria-label="Ping and Readiness Check">
     <div class="sheet-card">
       <div class="px-5 py-4 border-b border-white/[0.08] bg-[#0A0C16] flex items-center justify-between gap-2">
@@ -1278,15 +1215,15 @@
         <div class="grid grid-cols-3 gap-2.5 text-center">
           <div class="p-3.5 rounded-2xl glass-inset">
             <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Avg Ping</span>
-            <strong id="diagAvgPing" class="font-orbitron text-lg font-black text-[#10B981] mt-1 block" data-no-translate>--</strong>
+            <strong id="diagAvgPing" class="tx-num text-lg font-extrabold text-[#10B981] mt-1 block" data-no-translate>--</strong>
           </div>
           <div class="p-3.5 rounded-2xl glass-inset">
             <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Jitter</span>
-            <strong id="diagJitter" class="font-orbitron text-lg font-black text-[#38BDF8] mt-1 block" data-no-translate>--</strong>
+            <strong id="diagJitter" class="tx-num text-lg font-extrabold text-[#38BDF8] mt-1 block" data-no-translate>--</strong>
           </div>
           <div class="p-3.5 rounded-2xl glass-inset">
             <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Grade</span>
-            <strong id="diagGrade" class="font-orbitron text-lg font-black text-[#FBBF24] mt-1 block" data-no-translate>--</strong>
+            <strong id="diagGrade" class="tx-num text-lg font-extrabold text-[#FBBF24] mt-1 block" data-no-translate>--</strong>
           </div>
         </div>
         <div id="diagChecklist" class="space-y-2.5"></div>
@@ -1320,24 +1257,20 @@
     </div>
   </div>
 
-  <!-- MODAL 7: UNIVERSAL APP (tournyx://) + WEBSITE SHARE & SQUAD RALLY MODAL -->
+  <!-- MODAL 7: UNIVERSAL HTTPS SHARE & SQUAD RALLY MODAL -->
   <div id="universalShareModal" class="sheet-overlay" style="z-index: 6920;" role="dialog" aria-modal="true" aria-label="Universal Share">
     <div class="sheet-card narrow">
       <div class="px-5 py-4 border-b border-white/[0.08] bg-[#0A0C16] flex items-center justify-between">
         <div>
           <h3 id="ushareHeading" class="font-display text-base font-extrabold text-[#38BDF8]">Share With Squad</h3>
-          <span id="ushareSub" class="font-mono text-xs text-[#94A3B8]">Works in Tournyx App &amp; Browser</span>
+          <span id="ushareSub" class="font-mono text-xs text-[#94A3B8]">Clickable Universal Link (Opens App Automatically)</span>
         </div>
         <button onclick="closeModal('universalShareModal')" type="button" aria-label="Close" class="liquid-btn w-9 h-9 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
       </div>
       <div class="sheet-body p-5 pb-safe space-y-4">
         <div class="p-3.5 rounded-2xl glass-inset space-y-1.5">
-          <div class="flex items-center justify-between"><span class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase"><i class="fa-solid fa-globe mr-1"></i>Website Link</span><button onclick="copyUniversalShareLink('web')" type="button" class="font-mono text-xs font-bold text-[#10B981] hover:underline">Copy</button></div>
+          <div class="flex items-center justify-between"><span class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase"><i class="fa-solid fa-globe mr-1"></i>Universal App &amp; Web Link</span><button onclick="copyUniversalShareLink('web')" type="button" class="font-mono text-xs font-bold text-[#10B981] hover:underline">Copy</button></div>
           <code id="ushareWebUrl" class="font-mono text-xs text-white break-all block" data-no-translate>https://tournyx.in/matches</code>
-        </div>
-        <div class="p-3.5 rounded-2xl glass-inset border border-[#8B5CF6]/40 space-y-1.5">
-          <div class="flex items-center justify-between"><span class="font-mono text-[10.5px] font-bold text-[#C4B5FD] uppercase"><i class="fa-solid fa-mobile-screen-button mr-1"></i>Tournyx App Deep Link</span><button onclick="copyUniversalShareLink('app')" type="button" class="font-mono text-xs font-bold text-[#10B981] hover:underline">Copy</button></div>
-          <code id="ushareAppUrl" class="font-mono text-xs text-[#C4B5FD] break-all block" data-no-translate>tournyx://matches</code>
         </div>
         <div class="grid grid-cols-2 gap-2.5 pt-1">
           <button onclick="shareViaWhatsAppUniversal()" type="button" class="btn-whatsapp min-h-[46px] rounded-xl font-display text-xs uppercase flex items-center justify-center gap-2">
@@ -1351,7 +1284,7 @@
     </div>
   </div>
 
-  <!-- MODAL 8: EXACT QUICK-ACTION "+" COMMAND POPUP MENU -->
+  <!-- MODAL 8: QUICK-ACTION "+" COMMAND POPUP MENU -->
   <div id="quickActionMenuModal" class="sheet-overlay" style="z-index: 6750;" role="dialog" aria-modal="true" aria-label="Quick Action Command Menu">
     <div class="sheet-card narrow">
       <div class="px-5 py-4 border-b border-white/[0.08] bg-[#0A0C16] flex items-center justify-between">
@@ -1401,7 +1334,7 @@
     </div>
   </div>
 
-  <!-- MODAL 9: GAME-SPECIFIC OFFICIAL WHATSAPP COMMUNITIES -->
+  <!-- MODAL 9: OFFICIAL WHATSAPP COMMUNITIES -->
   <div id="waGroupsModal" class="sheet-overlay" style="z-index: 6720;" role="dialog" aria-modal="true" aria-label="Official WhatsApp Groups">
     <div class="sheet-card wide">
       <div class="px-5 py-4 border-b border-white/[0.08] bg-[#0A0C16] flex items-center justify-between gap-3">
@@ -1462,9 +1395,13 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#CBD5E1] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 3 / PASTE PART 4 BELOW === -->
-    <!-- =========================================================
-       7. TOURNYX v10.0 PRIVATE REGISTERED MATCH VAULT ENGINE
+<!-- === END MATCHES PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+  <!-- =========================================================
+       7. TOURNYX v12.1 PRIVATE REGISTERED MATCH VAULT ENGINE
+          - Atomic Single-Frame Reveal (Zero Piecemeal Pop-In)
+          - Fixed Result Card Grid + Native Android 60s Password Launch
+          - Offline Vault Sync + Native Downloads/Tournyx PNG/PDF/ICS Export
+          - Universal Bottom-Dock Auto-Hide & Hardware Back Integration
        ========================================================= -->
   <script>
     (() => {
@@ -1475,7 +1412,6 @@
         DB_PUBLIC_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g",
         STORAGE_BUCKET: "tournyx-media",
         WEB_BASE: "https://tournyx.in",
-        APP_SCHEME: "tournyx://",
         CACHE_KEY: "tournyx_my_matches_v10",
         READINESS_KEY: "tournyx_match_readiness_v10",
         QUERY_TIMEOUT_MS: 11000,
@@ -1585,21 +1521,41 @@
       let passNotifCloseTimer = null;
       let proofCompressedDataUrl = "";
       let disputeCompressedDataUrl = "";
-      let activeSharePayload = { title: "", text: "", webUrl: "", appUrl: "" };
+      let activeSharePayload = { title: "", text: "", webUrl: "" };
 
-      const isDedicatedApp = () => Boolean(window.__TX_IS_DEDICATED_APP);
+      const isDedicatedApp = () => Boolean(
+        window.__TX_IS_DEDICATED_APP ||
+        window.TournyxNative?.isNative ||
+        window.TournyxNative?.isInShell ||
+        window.Capacitor?.isNativePlatform?.() ||
+        window.__TAURI__ ||
+        window.__TAURI_INTERNALS__
+      );
 
       // ============================================================================
-      // 1. UTILITIES, ADAPTIVE 3-TIER ENGINE, PRIVACY SHIELD & UNIVERSAL SHARE
+      // 1. UTILITIES, 60 FPS ENGINE, PRIVACY SHIELD & ATOMIC SINGLE-FRAME REVEAL
       // ============================================================================
+      function revealMatchesPageCleanly() {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove("tx-matches-booting");
+          if (window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage({ type: "TX_PAGE_READY", page: "matches.html" }, window.location.origin);
+            } catch (e) {}
+          }
+        });
+      }
+
       function doHaptic(style = "light") {
+        if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
+        if (localStorage.getItem("tournyx_haptics") === "false") return;
         try {
           if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
           if (window.Capacitor?.Plugins?.Haptics?.impact) {
             window.Capacitor.Plugins.Haptics.impact({ style: style === "heavy" ? "HEAVY" : "LIGHT" });
             return;
           }
-          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 26 : 12);
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 18 : 8);
         } catch (e) {}
       }
 
@@ -1648,13 +1604,6 @@
         return `${CONFIG.WEB_BASE}/matches?${q.toString()}`;
       }
 
-      function getAppMatchDeepLink(matchId, tab = "") {
-        const q = new URLSearchParams();
-        if (tab) q.set("tab", tab);
-        if (matchId) q.set("focus", matchId);
-        return `${CONFIG.APP_SCHEME}matches?${q.toString()}`;
-      }
-
       function formatIstShort(dateStr) {
         if (!dateStr) return "Scheduled";
         const d = new Date(dateStr);
@@ -1680,6 +1629,7 @@
       }
 
       function showPageSwitchLine() {
+        if (isDedicatedApp()) return;
         const line = document.getElementById("txPageSwitchLine");
         const fill = document.getElementById("txPageSwitchFill");
         line?.classList.add("is-active");
@@ -1687,6 +1637,7 @@
         clearTimeout(pageSwitchTimer);
         pageSwitchTimer = setTimeout(hidePageSwitchLine, 3200);
       }
+
       function hidePageSwitchLine() {
         clearTimeout(pageSwitchTimer);
         const line = document.getElementById("txPageSwitchLine");
@@ -1695,7 +1646,6 @@
         setTimeout(() => { line?.classList.remove("is-active"); if (fill) fill.style.width = "0%"; }, 180);
       }
 
-      // Streamer Privacy Shield (Blurs Room IDs, Passwords & Receipts on Screen)
       function syncPrivacyShieldUi() {
         const isOn = document.documentElement.classList.contains("privacy-shield-on");
         const btn = document.getElementById("privacyToggleBtn");
@@ -1717,26 +1667,27 @@
         showToast(isOn ? "Streamer Privacy Shield ON — Room IDs blurred (hover/hold to peek)" : "Streamer Privacy Shield OFF");
       }
 
-      // Bulletproof 3-Tier Adaptive Graphics Engine
+      // Smooth 60 FPS Default Across All Devices
       function detectHardwarePerfTier() {
+        const isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
         const saved = localStorage.getItem("tournyx_perf_tier");
-        if (saved === "ultra" || saved === "balanced" || saved === "lite") return saved;
+        if (!isAuto && (saved === "ultra" || saved === "balanced" || saved === "lite")) return saved;
         if (localStorage.getItem("tournyx_psm") === "true") return "lite";
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "lite";
         if (navigator.connection?.saveData) return "lite";
         const ram = navigator.deviceMemory || 4;
         const cores = navigator.hardwareConcurrency || 4;
         if (ram <= 2 || cores <= 4) return "lite";
-        if (ram >= 6 && cores >= 8) return "ultra";
         return "balanced";
       }
 
       function applyPerfTier(tier, notify = false) {
         document.documentElement.setAttribute("data-perf-tier", tier);
+        const text = tier === "balanced" ? "60 FPS" : tier.toUpperCase();
         const lbl = document.getElementById("perfTierLabel");
         const drLbl = document.getElementById("drawerPerfLabel");
-        if (lbl) lbl.textContent = tier.toUpperCase();
-        if (drLbl) drLbl.textContent = tier.toUpperCase();
+        if (lbl) lbl.textContent = text;
+        if (drLbl) drLbl.textContent = text;
         initAmbientParticles();
         if (notify) showToast(`Graphics mode set to ${tier.toUpperCase()}`);
       }
@@ -1744,9 +1695,10 @@
       function cyclePerfTier() {
         doHaptic();
         const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const next = cur === "ultra" ? "balanced" : cur === "balanced" ? "lite" : "ultra";
+        const next = cur === "balanced" ? "lite" : cur === "lite" ? "ultra" : "balanced";
+        localStorage.setItem("tournyx_perf_auto", "0");
         localStorage.setItem("tournyx_perf_tier", next);
-        window.TournyxNative?.setPerfTier?.(next);
+        window.TournyxNative?.setPerfTier?.(next, false);
         applyPerfTier(next, true);
       }
 
@@ -1755,11 +1707,11 @@
         if (!canvas) return;
         if (particleRafId) { cancelAnimationFrame(particleRafId); particleRafId = null; }
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        if (tier === "lite") { canvas.style.display = "none"; return; }
+        if (tier === "lite" || isDedicatedApp()) { canvas.style.display = "none"; return; }
         canvas.style.display = "block";
         const ctx = canvas.getContext("2d");
         let w = (canvas.width = window.innerWidth), h = (canvas.height = window.innerHeight);
-        const count = tier === "ultra" ? (w < 768 ? 14 : 24) : 10;
+        const count = tier === "ultra" ? (w < 768 ? 12 : 18) : 8;
         const palette = ["#8B5CF6", "#38BDF8", "#10B981", "#F59E0B"];
         const pts = Array.from({ length: count }, (_, i) => ({
           x: Math.random() * w, y: Math.random() * h,
@@ -1767,10 +1719,12 @@
           col: palette[i % palette.length]
         }));
         let lastTs = 0;
-        const minDelta = tier === "ultra" ? 16 : 33;
+        const minDelta = 33;
         function frame(ts) {
-          if (document.documentElement.getAttribute("data-perf-tier") === "lite") { canvas.style.display = "none"; particleRafId = null; return; }
-          if (ts - lastTs >= minDelta && !document.hidden) {
+          if (document.documentElement.getAttribute("data-perf-tier") === "lite" || isDedicatedApp()) {
+            canvas.style.display = "none"; particleRafId = null; return;
+          }
+          if (ts - lastTs >= minDelta && !document.hidden && !document.documentElement.classList.contains("tx-tab-frozen")) {
             lastTs = ts;
             if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
             ctx.clearRect(0, 0, w, h);
@@ -1779,7 +1733,7 @@
               if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
               if (p.x < 0) p.x = w; if (p.x > w) p.x = 0;
               ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-              ctx.fillStyle = p.col; ctx.globalAlpha = 0.30; ctx.fill();
+              ctx.fillStyle = p.col; ctx.globalAlpha = 0.26; ctx.fill();
             }
           }
           particleRafId = requestAnimationFrame(frame);
@@ -1851,6 +1805,13 @@
         } catch (e) { return false; }
       }
 
+      function syncNativeDockVisibility() {
+        const hasOverlay =
+          modalStack.length > 0 ||
+          Boolean(document.getElementById("commandDrawer")?.classList.contains("active"));
+        window.TournyxNative?.setDockHidden?.(hasOverlay);
+      }
+
       function pushViewHistory(tag) { try { window.history.pushState({ matchSheet: tag, ts: Date.now() }, "", ""); } catch (e) {} }
 
       function openModal(id) {
@@ -1861,6 +1822,7 @@
         el.classList.add("active");
         document.body.classList.add("modal-open");
         document.getElementById("auroraWebNav")?.classList.add("is-hidden");
+        syncNativeDockVisibility();
         pushViewHistory(id);
       }
 
@@ -1872,6 +1834,7 @@
           document.body.classList.remove("modal-open");
           document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
         }
+        syncNativeDockVisibility();
       }
 
       function openQuickActionMenu() { doHaptic("heavy"); openModal("quickActionMenuModal"); }
@@ -1899,10 +1862,10 @@
           document.body.classList.remove("modal-open");
           document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
         }
+        syncNativeDockVisibility();
       }
 
-      function handleUniversalBack(fromPopstate = false) {
-        doHaptic();
+      function handleIntraMatchesBack() {
         if (document.getElementById("commandDrawer")?.classList.contains("active")) { toggleCommandDrawer(false); return true; }
         if (modalStack.length > 0) {
           const topId = modalStack[modalStack.length - 1];
@@ -1915,7 +1878,17 @@
           switchVaultTab("tabActive", document.getElementById("tabBtnActive"), false);
           return true;
         }
+        return false;
+      }
+
+      function handleUniversalBack(fromPopstate = false) {
+        doHaptic();
+        if (handleIntraMatchesBack()) return true;
         if (!fromPopstate) {
+          if (window.parent && window.parent !== window && window.parent.TournyxShell?.navigate) {
+            window.parent.TournyxShell.navigate("explore.html");
+            return true;
+          }
           if (window.history.length > 1 && document.referrer.includes(window.location.hostname)) window.history.back();
           else window.location.href = "explore.html";
         }
@@ -1931,14 +1904,19 @@
       function handleProfileClick() {
         if (isGuestMode) { openModal("guestLoginModal"); return; }
         showPageSwitchLine();
-        window.location.href = "profile.html";
+        if (window.TournyxNative?.navigate) window.TournyxNative.navigate("profile.html");
+        else window.location.href = "profile.html";
       }
 
       function logoutUser() {
         if (!window.confirm("Log out of your Tournyx Esports account?")) return;
+        localStorage.removeItem(CONFIG.CACHE_KEY);
+        if (window.TournyxNative?.signOut) {
+          window.TournyxNative.signOut();
+          return;
+        }
         localStorage.removeItem("tournyx_user");
         localStorage.removeItem("tournyx_userData");
-        localStorage.removeItem(CONFIG.CACHE_KEY);
         window.location.href = "login.html";
       }
 
@@ -1969,18 +1947,18 @@
         const secVal = document.getElementById("hdrWalletPasses");
         if (ptsEl) ptsEl.textContent = pts.toLocaleString("en-IN");
         if (host) {
-          if (secWrap) secWrap.className = "font-mono text-xs font-bold text-[#10B981] inline-flex items-center gap-1";
+          if (secWrap) secWrap.className = "tx-num text-xs font-bold text-[#10B981] inline-flex items-center gap-1";
           if (secIcon) secIcon.className = "fa-solid fa-wallet text-[11px]";
           if (secVal) secVal.textContent = `₹${totalRs.toLocaleString("en-IN")}`;
         } else {
-          if (secWrap) secWrap.className = "font-mono text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1";
+          if (secWrap) secWrap.className = "tx-num text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1";
           if (secIcon) secIcon.className = "fa-solid fa-ticket text-[11px]";
           if (secVal) secVal.textContent = totalPasses.toLocaleString("en-IN");
         }
       }
 
       // ============================================================================
-      // 2. STRICT REGISTERED-ONLY DATABASE SYNC (CAPTAIN + LOCKED SQUADMATES!)
+      // 2. STRICT REGISTERED-ONLY DATABASE SYNC + OFFLINE VAULT MIRROR
       // ============================================================================
       function initDatabase() {
         if (window.supabase && CONFIG.DB_ENDPOINT && CONFIG.DB_PUBLIC_KEY) {
@@ -2114,7 +2092,6 @@
         };
       }
 
-      // Strict Private Registered-Only Fallback (Matches Both Captain AND Squadmates in playing_roster — ZERO Public Leaks!)
       async function fetchRegisteredMatchesFallback(myEmail) {
         const myIgn = normStr(currentUser?.ign);
         const myUid = normStr(currentUser?.uid);
@@ -2167,10 +2144,29 @@
         return { ok: true, matches: combined };
       }
 
+      function mirrorMatchesToNativeOfflineVault(list) {
+        try {
+          const vaultRows = (list || [])
+            .filter((m) => !m.isUnjoined && !m.isCompleted)
+            .slice(0, 20)
+            .map((m) => ({
+              match_id: m.matchId,
+              title: m.title,
+              game: m.game,
+              slot_number: m.slotNumber,
+              room_id: m.room?.roomId || "",
+              room_pass: m.room?.roomPass || "",
+              match_period: m.matchPeriod
+            }));
+          window.TournyxNative?.syncMatches?.(vaultRows);
+        } catch (e) {}
+      }
+
       async function syncRegisteredMatches(isManual = false) {
         if (isGuestMode || !currentUser?.email) {
           isInitialLoadDone = true;
           renderVaultPanels();
+          revealMatchesPageCleanly();
           return;
         }
         const spin = document.getElementById("syncSpinIcon");
@@ -2217,6 +2213,7 @@
             });
             registeredMatches = list;
             try { localStorage.setItem(CONFIG.CACHE_KEY, JSON.stringify({ ts: Date.now(), email: myEmail, matches: list })); } catch (e) {}
+            mirrorMatchesToNativeOfflineVault(list);
             if (isManual) showToast(list.length ? `Synced ${list.length} registered match${list.length === 1 ? "" : "es"}` : "Synced — no registered matches yet");
           } else {
             const restored = hydrateFromCache();
@@ -2229,6 +2226,7 @@
         } finally {
           isInitialLoadDone = true;
           renderVaultPanels();
+          revealMatchesPageCleanly();
           if (spin) setTimeout(() => spin.classList.remove("fa-spin"), 350);
         }
       }
@@ -2246,7 +2244,7 @@
 
       function setupRealtimeSync() {
         if (!isDbReady || !dbClient || realtimeChannel) return;
-        realtimeChannel = dbClient.channel("tournyx-my-matches-v10")
+        realtimeChannel = dbClient.channel("tournyx-my-matches-v121")
           .on("postgres_changes", { event: "UPDATE", schema: "public", table: "Tournaments" }, (payload) => {
             const id = payload.new?.match_id;
             if (id && registeredMatches.some((m) => m.matchId === id)) {
@@ -2286,7 +2284,7 @@
       function renderGameWaGroups() {
         const cardHtml = CONFIG.GAME_WA_GROUPS.map((g) => {
           const iconEl = g.iconImg
-            ? `<img src="${escapeHtml(g.iconImg)}" alt="${escapeHtml(g.game)}" class="w-12 h-12 rounded-xl object-cover border border-white/15 flex-shrink-0">`
+            ? `<img loading="lazy" decoding="async" src="${escapeHtml(g.iconImg)}" alt="${escapeHtml(g.game)}" class="w-12 h-12 rounded-xl object-cover border border-white/15 flex-shrink-0">`
             : `<div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl flex-shrink-0 border border-white/15" style="background: color-mix(in srgb, ${g.accent} 18%, #0A0B12); color: ${g.accent};"><i class="${g.iconFa}"></i></div>`;
           return `
             <a href="${escapeHtml(g.url)}" target="_blank" rel="noopener noreferrer" onclick="doHaptic()"
@@ -2353,7 +2351,7 @@
             <div class="flex items-center gap-2.5 flex-shrink-0 flex-wrap">
               ${isLive
                 ? `<button onclick="initiateProGameLaunch('${escapeHtml(priority.matchId)}')" type="button" class="btn-emerald min-h-[44px] px-5 rounded-xl font-display text-xs sm:text-sm uppercase inline-flex items-center gap-2"><i class="fa-solid fa-gamepad"></i> Launch ${escapeHtml(getGameLabel(priority.game))}</button>`
-                : `<div class="px-4 py-2.5 rounded-xl glass-inset font-mono text-sm font-black text-[#FBBF24]"><span class="live-countdown" data-target-ms="${unlockMs || priority.startMs || ""}">--:--</span></div>`
+                : `<div class="px-4 py-2.5 rounded-xl glass-inset tx-num text-sm font-extrabold text-[#FBBF24]"><span class="live-countdown" data-target-ms="${unlockMs || priority.startMs || ""}">--:--</span></div>`
               }
               <button onclick="openEntryPassModal('${escapeHtml(priority.matchId)}')" type="button" class="liquid-btn min-h-[44px] px-4 rounded-xl font-display text-xs font-bold inline-flex items-center gap-1.5">
                 <i class="fa-solid fa-qrcode text-[#38BDF8]"></i> Entry Pass
@@ -2364,7 +2362,7 @@
       }
 
       // ============================================================================
-      // 4. 4-TAB PRIVATE VAULT RENDERER (ACTIVE | LIVE ROOMS | RESULTS | HISTORY)
+      // 4. 4-TAB PRIVATE VAULT RENDERER
       // ============================================================================
       function switchVaultTab(tabId, btnEl, pushHist = true) {
         doHaptic();
@@ -2374,8 +2372,8 @@
           const active = b.id === btnEl?.id;
           b.setAttribute("aria-selected", active ? "true" : "false");
           b.className = active
-            ? "vault-tab-btn min-h-[44px] px-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all"
-            : "vault-tab-btn min-h-[44px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all";
+            ? "vault-tab-btn min-h-[42px] px-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] text-white font-display text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all"
+            : "vault-tab-btn min-h-[42px] px-2 rounded-xl text-[#94A3B8] hover:text-white font-display text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all";
         });
         document.querySelectorAll(".vault-panel").forEach((p) => {
           p.classList.toggle("hidden", p.id !== tabId);
@@ -2446,12 +2444,12 @@
                 <button onclick="copyText('${escapeHtml(m.room.roomId)}', 'Room ID')" type="button"
                   class="p-3.5 rounded-xl glass-inset hover:border-[#38BDF8]/50 text-left transition-colors">
                   <span class="font-mono text-[10px] text-[#94A3B8] uppercase flex items-center justify-between">Room ID <i class="fa-regular fa-copy text-[#38BDF8]"></i></span>
-                  <strong class="privacy-mask font-orbitron text-base sm:text-lg font-extrabold text-white tracking-wider block mt-1 truncate" data-no-translate>${escapeHtml(m.room.roomId)}</strong>
+                  <strong class="privacy-mask tx-num text-base sm:text-lg font-extrabold text-white tracking-wider block mt-1 truncate" data-no-translate>${escapeHtml(m.room.roomId)}</strong>
                 </button>
                 <button onclick="copyText('${escapeHtml(m.room.roomPass)}', 'Password')" type="button"
                   class="p-3.5 rounded-xl glass-inset hover:border-[#FBBF24]/50 text-left transition-colors">
                   <span class="font-mono text-[10px] text-[#94A3B8] uppercase flex items-center justify-between">Password <i class="fa-regular fa-copy text-[#FBBF24]"></i></span>
-                  <strong class="privacy-mask font-orbitron text-base sm:text-lg font-extrabold text-[#FBBF24] tracking-wider block mt-1 truncate" data-no-translate>${escapeHtml(m.room.roomPass)}</strong>
+                  <strong class="privacy-mask tx-num text-base sm:text-lg font-extrabold text-[#FBBF24] tracking-wider block mt-1 truncate" data-no-translate>${escapeHtml(m.room.roomPass)}</strong>
                 </button>
               </div>
 
@@ -2481,7 +2479,7 @@
                   </p>
                 </div>
                 <div class="inline-flex items-center gap-2 self-start sm:self-auto flex-shrink-0">
-                  <div class="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.10] font-mono text-xs font-bold text-[#FBBF24]">
+                  <div class="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.10] tx-num text-xs font-bold text-[#FBBF24]">
                     <span class="live-countdown" data-target-ms="${unlockMs || m.startMs || ""}">--:--</span>
                   </div>
                   <button onclick="downloadMatchIcs('${escapeHtml(m.matchId)}')" type="button" title="Save Phone Calendar Alarm"
@@ -2494,9 +2492,8 @@
 
         return `
           <article class="match-vault-card glass-surface glass-surface-hover rounded-3xl overflow-hidden flex flex-col ${isFocused ? "focused-match-card" : isLive ? "live-room-card" : ""}">
-            <!-- Header Banner -->
             <div class="relative h-36 sm:h-40 bg-[#080A14]">
-              <img src="${escapeHtml(m.banner)}" alt="" class="w-full h-full object-cover opacity-82">
+              <img loading="lazy" decoding="async" src="${escapeHtml(m.banner)}" alt="" class="w-full h-full object-cover opacity-82">
               <div class="absolute inset-0 bg-gradient-to-t from-[#0C0E18] via-[#0C0E18]/45 to-transparent"></div>
               <div class="absolute top-3.5 left-4 flex items-center gap-2 flex-wrap">
                 <span class="px-3 py-1 rounded-full font-mono text-[10.5px] font-bold uppercase ${isLive ? "bg-[#10B981] text-[#050508]" : "bg-black/75 border border-white/15 text-white"}">
@@ -2511,7 +2508,6 @@
               </button>
             </div>
 
-            <!-- Body -->
             <div class="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
               <div class="space-y-4">
                 <div>
@@ -2525,7 +2521,6 @@
 
                 ${roomSection}
 
-                <!-- Interactive Per-Match Readiness Checklist -->
                 <div class="space-y-2">
                   <div class="flex items-center justify-between font-mono text-[11px]">
                     <span class="text-[#94A3B8] uppercase font-bold">Squad Readiness</span>
@@ -2539,7 +2534,6 @@
                   </div>
                 </div>
 
-                <!-- Locked Squad Roster -->
                 <div class="space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-display text-xs sm:text-sm font-bold text-[#CBD5E1] truncate">${escapeHtml(m.clanName)} • ${m.roster.length} Locked</span>
@@ -2556,7 +2550,6 @@
                 </div>
               </div>
 
-              <!-- Action Controls + Submit Proof + Bracket Jump + Report -->
               <div class="space-y-3 pt-1">
                 <div class="grid grid-cols-3 gap-2">
                   <button onclick="executeSquadCheckIn('${escapeHtml(m.matchId)}', this)" type="button" ${m.isCheckedIn ? "disabled" : ""}
@@ -2571,9 +2564,9 @@
                   </button>
 
                   ${isLive
-                    ? `<button onclick="openEntryPassModal('${escapeHtml(m.matchId)}')" type="button"
-                         class="liquid-btn min-h-[44px] px-2.5 rounded-xl font-display text-xs font-bold text-[#FBBF24] flex items-center justify-center gap-1.5">
-                         <i class="fa-solid fa-qrcode text-xs"></i><span>Pass</span>
+                    ? `<button onclick="openSubmitProofModal('${escapeHtml(m.matchId)}')" type="button"
+                         class="liquid-btn min-h-[44px] px-2.5 rounded-xl font-display text-xs font-bold text-[#38BDF8] flex items-center justify-center gap-1.5">
+                         <i class="fa-solid fa-cloud-arrow-up text-xs"></i><span>Proof</span>
                        </button>`
                     : (m.isCaptain
                         ? `<button onclick="openUnjoinModal('${escapeHtml(m.matchId)}')" type="button" class="btn-danger-soft min-h-[44px] px-2.5 rounded-xl font-display text-xs flex items-center justify-center">Leave</button>`
@@ -2619,7 +2612,7 @@
           standingsHtml = `
             <div class="p-4 rounded-2xl glass-inset flex items-center justify-between gap-3">
               <div class="min-w-0 flex-1"><span class="font-display text-sm font-bold text-white block truncate">${escapeHtml(sb.teamA || m.clanName)}</span><span class="font-mono text-xs text-[#94A3B8]">vs ${escapeHtml(sb.teamB || "Opponent")}</span></div>
-              <div class="px-4 py-2 rounded-xl bg-white/[0.06] font-orbitron text-base font-black text-[#38BDF8] flex-shrink-0" data-no-translate>${safeNum(sb.scoreA, 0)} - ${safeNum(sb.scoreB, 0)}</div>
+              <div class="px-4 py-2 rounded-xl bg-white/[0.06] tx-num text-base font-extrabold text-[#38BDF8] flex-shrink-0" data-no-translate>${safeNum(sb.scoreA, 0)} - ${safeNum(sb.scoreB, 0)}</div>
             </div>
           `;
         } else if (standings.length > 0) {
@@ -2631,7 +2624,7 @@
               <div class="divide-y divide-white/[0.05]">
                 ${standings.slice(0, 4).map((row, idx) => {
                   const isMine = normStr(row.team).includes(normStr(m.clanName)) && normStr(m.clanName).length > 2;
-                  return `<div class="px-4 py-2.5 grid grid-cols-12 items-center text-xs ${isMine ? "bg-[#8B5CF6]/18" : ""}"><span class="col-span-2 font-mono font-bold ${idx === 0 ? "text-[#FBBF24]" : "text-[#94A3B8]"}">#${safeNum(row.rank, idx + 1)}</span><span class="col-span-6 font-display font-semibold ${isMine ? "text-[#38BDF8]" : "text-white"} truncate pr-1">${escapeHtml(row.team)}</span><span class="col-span-2 text-center font-mono text-[#38BDF8]">${safeNum(row.kills, 0)}</span><span class="col-span-2 text-right font-mono font-bold text-[#10B981]">${safeNum(row.total_pts, 0)}</span></div>`;
+                  return `<div class="px-4 py-2.5 grid grid-cols-12 items-center text-xs ${isMine ? "bg-[#8B5CF6]/18" : ""}"><span class="col-span-2 tx-num font-bold ${idx === 0 ? "text-[#FBBF24]" : "text-[#94A3B8]"}">#${safeNum(row.rank, idx + 1)}</span><span class="col-span-6 font-display font-semibold ${isMine ? "text-[#38BDF8]" : "text-white"} truncate pr-1">${escapeHtml(row.team)}</span><span class="col-span-2 text-center tx-num text-[#38BDF8]">${safeNum(row.kills, 0)}</span><span class="col-span-2 text-right tx-num font-bold text-[#10B981]">${safeNum(row.total_pts, 0)}</span></div>`;
                 }).join("")}
               </div>
             </div>
@@ -2647,23 +2640,30 @@
                   <h3 class="font-display text-lg sm:text-xl font-extrabold text-white leading-snug break-words">${escapeHtml(m.title)}</h3>
                   <p class="font-mono text-xs text-[#94A3B8] mt-1">${escapeHtml(m.clanName)} • ${escapeHtml(m.game)}</p>
                 </div>
-                ${m.finalRank > 0 ? `<div class="px-3.5 py-2 rounded-2xl bg-[#F59E0B]/16 border border-[#FBBF24]/45 text-center flex-shrink-0"><span class="font-mono text-[9.5px] text-[#CBD5E1] uppercase block">Rank</span><strong class="font-orbitron text-lg font-black text-[#FBBF24]" data-no-translate>#${m.finalRank}</strong></div>` : ""}
+                ${m.finalRank > 0 ? `<div class="px-3.5 py-2 rounded-2xl bg-[#F59E0B]/16 border border-[#FBBF24]/45 text-center flex-shrink-0"><span class="font-mono text-[9.5px] text-[#CBD5E1] uppercase block">Rank</span><strong class="tx-num text-lg font-extrabold text-[#FBBF24]" data-no-translate>#${m.finalRank}</strong></div>` : ""}
               </div>
 
               <div class="grid grid-cols-3 gap-2.5">
-                <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Frags</span><strong class="font-orbitron text-base font-bold text-white mt-0.5 block" data-no-translate>${m.finalKills}</strong></div>
-                <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Points</span><strong class="font-orbitron text-base font-bold text-[#38BDF8] mt-0.5 block" data-no-translate>${m.finalPoints}</strong></div>
-               <!-- 3rd Stat Tile -->
+                <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Frags</span><strong class="tx-num text-base font-extrabold text-white mt-0.5 block" data-no-translate>${m.finalKills}</strong></div>
+                <div class="p-3.5 rounded-2xl glass-inset text-center"><span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Points</span><strong class="tx-num text-base font-extrabold text-[#38BDF8] mt-0.5 block" data-no-translate>${m.finalPoints}</strong></div>
                 <div class="p-3.5 rounded-2xl glass-inset text-center">
                   <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">${hasPayout ? (m.payoutStatus === "SETTLED" ? "Credited" : "Prize") : "Status"}</span>
-                  <strong class="font-orbitron text-xs sm:text-sm font-bold ${hasPayout ? "text-[#10B981]" : "text-[#CBD5E1]"} mt-1 block truncate">${hasPayout ? escapeHtml(prizeParts.join(" + ")) : (isVerified ? "Verified ✓" : "Verifying")}</strong>
+                  <strong class="tx-num text-xs sm:text-sm font-extrabold ${hasPayout ? "text-[#10B981]" : "text-[#CBD5E1]"} mt-1 block truncate">${hasPayout ? escapeHtml(prizeParts.join(" + ")) : (isVerified ? "Verified ✓" : "Verifying")}</strong>
                 </div>
+              </div>
 
               ${standingsHtml}
             </div>
 
             <div class="space-y-2.5 pt-1">
-             ${canDownloadCert ? `
+              ${!isVerified ? `
+                <button onclick="openSubmitProofModal('${escapeHtml(m.matchId)}')" type="button"
+                  class="btn-primary w-full min-h-[44px] px-4 rounded-2xl font-display text-xs uppercase flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-cloud-arrow-up"></i><span>${m.proofUrl ? "Update Scoreboard Proof" : "Submit Scoreboard Proof"}</span>
+                </button>
+              ` : ""}
+
+              ${canDownloadCert ? `
                 <button onclick="downloadEventCertificate('${escapeHtml(m.matchId)}')" type="button"
                   class="btn-gold w-full min-h-[48px] px-4 rounded-2xl font-display text-sm uppercase flex items-center justify-center gap-2">
                   <i class="fa-solid fa-award"></i><span>Download Official E-Certificate</span>
@@ -2704,7 +2704,7 @@
                 <h3 class="font-display text-base sm:text-lg font-extrabold text-white truncate">${escapeHtml(m.title)}</h3>
                 <p class="font-mono text-xs text-[#94A3B8] truncate">${escapeHtml(m.clanName)} • ${escapeHtml(m.game)} • ${escapeHtml(m.matchPeriod)}</p>
               </div>
-              ${m.payoutAmount > 0 ? `<span class="font-orbitron text-base font-extrabold text-[#10B981] flex-shrink-0" data-no-translate>+₹${m.payoutAmount.toLocaleString("en-IN")}</span>` : ""}
+              ${m.payoutAmount > 0 ? `<span class="tx-num text-base font-extrabold text-[#10B981] flex-shrink-0" data-no-translate>+₹${m.payoutAmount.toLocaleString("en-IN")}</span>` : ""}
             </div>
             <div class="flex items-center justify-between gap-2 pt-3.5 border-t border-white/[0.08] font-mono text-xs flex-wrap">
               <span class="privacy-mask text-[#64748B]" data-no-translate>Receipt #${escapeHtml(m.receiptId)}</span>
@@ -2766,6 +2766,7 @@
       }
 
       function tickCountdowns() {
+        if (document.hidden || document.documentElement.classList.contains("tx-tab-frozen")) return;
         const now = Date.now();
         document.querySelectorAll(".live-countdown").forEach((el) => {
           const t = Number(el.dataset.targetMs || 0);
@@ -2776,7 +2777,7 @@
       }
 
       // ============================================================================
-      // 5. PRO 1-TAP GAME LAUNCH PROTOCOL + 60s CLICK-ONLY PASSWORD NOTIFICATION
+      // 5. PRO 1-TAP GAME LAUNCH PROTOCOL + NATIVE 60s PINNED PASSWORD ALERT
       // ============================================================================
       function resolveLauncherKey(gameName) {
         const g = normStr(gameName);
@@ -2788,12 +2789,18 @@
       }
 
       async function showClickOnly60sPasswordNotification(m) {
+        const slotTxt = m.slotNumber ? `Slot #${String(m.slotNumber).padStart(2, "0")}` : "";
+        if (window.TournyxAndroidBridge?.pinRoomPassword) {
+          try {
+            window.TournyxAndroidBridge.pinRoomPassword(getGameLabel(m.game), m.room.roomId, m.room.roomPass, slotTxt);
+            return true;
+          } catch (e) {}
+        }
         if (!("Notification" in window)) return false;
         let perm = Notification.permission;
         if (perm === "default") { try { perm = await Notification.requestPermission(); } catch (e) {} }
         if (perm !== "granted") return false;
-        const slotTxt = m.slotNumber ? ` • Slot #${String(m.slotNumber).padStart(2, "0")}` : "";
-        const title = `Password: ${m.room.roomPass}${slotTxt}`;
+        const title = `Password: ${m.room.roomPass}${slotTxt ? ` • ${slotTxt}` : ""}`;
         const body = `Room ID (${m.room.roomId}) is copied. Paste ID in ${getGameLabel(m.game)} and enter Pass: ${m.room.roomPass}.`;
         const tag = "tournyx-launch-pass";
         try {
@@ -2859,17 +2866,30 @@
       function fireDirectGameIntent() {
         clearInterval(launchCountdownTimer);
         if (!launchCtx) return;
+        const m = launchCtx.match;
         const cfg = GAME_LAUNCHERS[launchCtx.key] || GAME_LAUNCHERS["free fire"];
-        const ua = navigator.userAgent || "";
         const txt = document.getElementById("plLaunchBtnText");
         if (txt) txt.textContent = `Opening ${cfg.label}...`;
+
+        if (window.TournyxNative?.launchGame) {
+          window.TournyxNative.launchGame({
+            game: m.game,
+            roomId: m.room.roomId,
+            roomPass: m.room.roomPass,
+            slotLabel: m.slotNumber ? `SLOT #${String(m.slotNumber).padStart(2, "0")}` : "",
+            ffEdition: launchCtx.ffEdition
+          });
+          return;
+        }
+
+        const ua = navigator.userAgent || "";
         if (launchCtx.key === "valorant") { window.location.href = cfg.desktopScheme; showToast("Room ID copied — paste inside Valorant"); return; }
         if (/Android/i.test(ua)) {
           window.location.href = launchCtx.key === "free fire" ? (launchCtx.ffEdition === "std" ? cfg.androidIntentStd : cfg.androidIntentMax) : cfg.androidIntent;
         } else if (/iPhone|iPad|iPod/i.test(ua) && cfg.iosScheme) {
           window.location.href = cfg.iosScheme;
         } else {
-          showToast(`Room ID (${launchCtx.match.room.roomId}) copied — open ${cfg.label}`);
+          showToast(`Room ID (${m.room.roomId}) copied — open ${cfg.label}`);
         }
       }
 
@@ -2877,8 +2897,22 @@
       function copyLaunchField(which) { if (!launchCtx) return; copyText(which === "pass" ? launchCtx.match.room.roomPass : launchCtx.match.room.roomId, which === "pass" ? "Password" : "Room ID"); }
 
       // ============================================================================
-      // 6. DIGITAL ENTRY PASS + PNG EXPORT, SELF-SUBMIT PROOF, DISPUTES & PDFS
+      // 6. DIGITAL ENTRY PASS + NATIVE FILE SAVER, PROOF, DISPUTES & PDFS
       // ============================================================================
+      function saveDataUrlSmart(filename, dataUrl, mimeType, successMsg) {
+        if (window.TournyxNative?.platform === "android" && window.TournyxNative?.saveFile) {
+          const ok = window.TournyxNative.saveFile(filename, dataUrl, mimeType);
+          if (ok) return;
+        }
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(successMsg);
+      }
+
       function openEntryPassModal(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
@@ -2894,7 +2928,7 @@
                 <h4 class="font-display text-lg font-extrabold text-white mt-0.5 leading-snug break-words">${escapeHtml(m.title)}</h4>
                 <p class="font-mono text-xs text-[#94A3B8] mt-1">${escapeHtml(m.matchPeriod)}</p>
               </div>
-              <div class="px-3 py-1.5 rounded-xl bg-[#F59E0B]/18 border border-[#FBBF24]/50 font-orbitron text-xs font-black text-[#FBBF24] flex-shrink-0" data-no-translate>${escapeHtml(slotTxt)}</div>
+              <div class="px-3 py-1.5 rounded-xl bg-[#F59E0B]/18 border border-[#FBBF24]/50 tx-num text-xs font-extrabold text-[#FBBF24] flex-shrink-0" data-no-translate>${escapeHtml(slotTxt)}</div>
             </div>
 
             <div class="grid grid-cols-2 gap-3 text-xs">
@@ -2925,7 +2959,6 @@
         openModal("entryPassModal");
       }
 
-      // High-Res Branded Boarding Pass PNG Generator (Pure Canvas)
       function downloadEntryPassPng(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
@@ -2972,14 +3005,9 @@
         ctx.fillStyle = "#64748B"; ctx.font = "500 14px monospace";
         ctx.fillText("Verify at https://tournyx.in/matches  •  Powered by QUVA Technologies", 48, 412);
 
-        const a = document.createElement("a");
-        a.href = c.toDataURL("image/png");
-        a.download = `Tournyx_EntryPass_${m.matchId}.png`;
-        document.body.appendChild(a); a.click(); a.remove();
-        showToast("Entry Pass PNG downloaded!");
+        saveDataUrlSmart(`Tournyx_EntryPass_${m.matchId}.png`, c.toDataURL("image/png"), "image/png", "Entry Pass PNG downloaded!");
       }
 
-      // Self-Submit Scoreboard Proof
       function openSubmitProofModal(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
@@ -3060,7 +3088,6 @@
         }
       }
 
-      // Registered Match Fair-Play Dispute Reporter
       function openDisputeModal(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
@@ -3117,7 +3144,6 @@
         finally { btn.disabled = false; }
       }
 
-      // Ping & Readiness Diagnostics
       function openReadinessModal() { openModal("readinessModal"); runLiveReadinessDiagnostics(); }
       async function runLiveReadinessDiagnostics() {
         if (inFlight.has("diag")) return;
@@ -3141,7 +3167,7 @@
           const checks = [
             { label: "Supabase Live Room Socket", ok: Boolean(realtimeChannel), note: realtimeChannel ? "Connected" : "Standby" },
             { label: "Streamer Privacy Shield", ok: true, note: document.documentElement.classList.contains("privacy-shield-on") ? "ACTIVE" : "OFF" },
-            { label: "60s Password Status Notification", ok: notifOk, note: notifOk ? "Enabled" : "Prompts on Launch" },
+            { label: "60s Password Status Notification", ok: notifOk || Boolean(window.TournyxAndroidBridge), note: (notifOk || window.TournyxAndroidBridge) ? "Enabled" : "Prompts on Launch" },
             { label: "Graphics Performance Tier", ok: true, note: (document.documentElement.getAttribute("data-perf-tier") || "balanced").toUpperCase() }
           ];
           document.getElementById("diagChecklist").innerHTML = checks.map((c) => `
@@ -3161,7 +3187,6 @@
         }
       }
 
-      // Offline Native Phone Calendar Alarm (.ics)
       function downloadMatchIcs(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
@@ -3180,6 +3205,10 @@
           "END:VEVENT", "END:VCALENDAR"
         ].join("\r\n");
 
+        if (window.TournyxNative?.platform === "android" && window.TournyxNative?.saveFile) {
+          const b64 = btoa(unescape(encodeURIComponent(ics)));
+          if (window.TournyxNative.saveFile(`Tournyx_${m.matchId}_Alarm.ics`, `data:text/calendar;base64,${b64}`, "text/calendar")) return;
+        }
         const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -3189,12 +3218,15 @@
         showToast("Phone Calendar Alarm (.ics) saved");
       }
 
-      // Branded Obsidian + Violet + Gold + Cyan Landscape E-Certificate PDF
       function downloadEventCertificate(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
         doHaptic("heavy");
-        if (m.certificateUrl) { window.open(m.certificateUrl, "_blank", "noopener,noreferrer"); return; }
+        if (m.certificateUrl) {
+          if (window.TournyxNative?.openExternal) window.TournyxNative.openExternal(m.certificateUrl);
+          else window.open(m.certificateUrl, "_blank", "noopener,noreferrer");
+          return;
+        }
         if (!window.jspdf?.jsPDF) { showToast("Certificate engine loading — tap again in a second", true); return; }
 
         const { jsPDF } = window.jspdf;
@@ -3246,11 +3278,14 @@
         doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(148, 163, 184);
         doc.text("Issue Date (IST)", W - 90, H - 76, { align: "right" });
 
-        doc.save(`Tournyx_Certificate_${m.matchId}.pdf`);
+        const fname = `Tournyx_Certificate_${m.matchId}.pdf`;
+        if (window.TournyxNative?.platform === "android" && window.TournyxNative?.saveFile) {
+          if (window.TournyxNative.saveFile(fname, doc.output("datauristring"), "application/pdf")) return;
+        }
+        doc.save(fname);
         showToast("Official E-Certificate downloaded!");
       }
 
-      // Executive A4 Match Result & Payout Summary PDF
       function downloadMatchSummaryPdf(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
@@ -3293,12 +3328,16 @@
         doc.text(`Verify online: ${CONFIG.WEB_BASE}/explore?tab=brackets&bracket=${encodeURIComponent(m.matchId)}`, 40, y);
         doc.text("Tournyx Esports Pvt Ltd • Powered by Quva Technologies", 40, y + 16);
 
-        doc.save(`Tournyx_Result_${m.matchId}.pdf`);
+        const fname = `Tournyx_Result_${m.matchId}.pdf`;
+        if (window.TournyxNative?.platform === "android" && window.TournyxNative?.saveFile) {
+          if (window.TournyxNative.saveFile(fname, doc.output("datauristring"), "application/pdf")) return;
+        }
+        doc.save(fname);
         showToast("Match Result PDF downloaded");
       }
 
       // ============================================================================
-      // 7. CHECK-IN, ATOMIC UNJOIN + DUAL REFUND & UNIVERSAL APP/WEB SHARE
+      // 7. CHECK-IN, ATOMIC UNJOIN + DUAL REFUND & UNIVERSAL HTTPS SHARE
       // ============================================================================
       async function executeSquadCheckIn(matchId, btnEl) {
         if (!currentUser?.email || inFlight.has(`ci_${matchId}`)) return;
@@ -3349,44 +3388,54 @@
         if (!m) return;
         const slotTxt = m.slotNumber ? `Slot #${String(m.slotNumber).padStart(2, "0")}` : "Confirmed";
         const webUrl = getCleanMatchShareUrl(m.matchId);
-        const appUrl = getAppMatchDeepLink(m.matchId);
         const msg = [
           `🚨 *${m.title}* (${m.game} • ${slotTxt})`,
           m.room.isUnlocked ? `🆔 *Room ID:* ${m.room.roomId}` : `⏰ *Time:* ${m.matchPeriod}`,
           m.room.isUnlocked ? `🔑 *Password:* ${m.room.roomPass}` : "",
           ``,
-          `🌐 Web Vault: ${webUrl}`,
-          `📱 Tournyx App: ${appUrl}`
+          `👉 Open Match Vault: ${webUrl}`
         ].filter(Boolean).join("\n");
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        if (window.TournyxNative?.openExternal) window.TournyxNative.openExternal(waUrl);
+        else window.open(waUrl, "_blank", "noopener,noreferrer");
       }
 
       function openUniversalShareForMatch(matchId) {
         const m = registeredMatches.find((x) => x.matchId === matchId);
         if (!m) return;
         const webUrl = getCleanMatchShareUrl(m.matchId);
-        const appUrl = getAppMatchDeepLink(m.matchId);
         activeSharePayload = {
           title: `Squad Link • ${m.title}`,
           text: `🚨 ${m.title} (${m.game} • Slot #${m.slotNumber || "TBA"}) on Tournyx Esports!`,
-          webUrl, appUrl
+          webUrl
         };
         document.getElementById("ushareHeading").textContent = `Share ${m.title}`;
-        document.getElementById("ushareSub").textContent = "Private Match Vault Link (App & Web)";
+        document.getElementById("ushareSub").textContent = "Clickable Universal Link (Opens App Automatically)";
         document.getElementById("ushareWebUrl").textContent = webUrl;
-        document.getElementById("ushareAppUrl").textContent = appUrl;
         openModal("universalShareModal");
       }
 
-      function copyUniversalShareLink(kind) { copyText(kind === "app" ? activeSharePayload.appUrl : activeSharePayload.webUrl, kind === "app" ? "App Deep Link" : "Website Link"); }
+      function copyUniversalShareLink() { copyText(activeSharePayload.webUrl, "Match Link"); }
+
       function shareViaWhatsAppUniversal() {
         doHaptic();
-        window.open(`https://wa.me/?text=${encodeURIComponent(`${activeSharePayload.text}\n\n🌐 Web: ${activeSharePayload.webUrl}\n📱 App: ${activeSharePayload.appUrl}`)}`, "_blank", "noopener,noreferrer");
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(`${activeSharePayload.text}\n\n👉 ${activeSharePayload.webUrl}`)}`;
+        if (window.TournyxNative?.openExternal) window.TournyxNative.openExternal(waUrl);
+        else window.open(waUrl, "_blank", "noopener,noreferrer");
       }
+
       function triggerNativeUniversalShare() {
         doHaptic();
-        if (navigator.share) navigator.share({ title: activeSharePayload.title, text: `${activeSharePayload.text}\nApp: ${activeSharePayload.appUrl}`, url: activeSharePayload.webUrl }).catch(() => {});
-        else copyText(`${activeSharePayload.text}\n${activeSharePayload.webUrl}\n${activeSharePayload.appUrl}`, "Squad Link");
+        if (window.TournyxNative?.shareUniversal) {
+          window.TournyxNative.shareUniversal({
+            title: activeSharePayload.title,
+            text: activeSharePayload.text,
+            url: activeSharePayload.webUrl
+          });
+          return;
+        }
+        if (navigator.share) navigator.share({ title: activeSharePayload.title, text: activeSharePayload.text, url: activeSharePayload.webUrl }).catch(() => {});
+        else copyText(`${activeSharePayload.text}\n\n👉 ${activeSharePayload.webUrl}`, "Squad Link");
       }
 
       function copySquadUids(matchId) {
@@ -3398,7 +3447,9 @@
       function openSquadVoiceOrChat(matchId) {
         doHaptic();
         if (window.TournyxVoice?.openPanel) { window.TournyxVoice.openPanel(); return; }
-        window.location.href = `clans.html?match=${encodeURIComponent(matchId)}`;
+        const dest = `clans.html?match=${encodeURIComponent(matchId)}`;
+        if (window.TournyxNative?.navigate) window.TournyxNative.navigate(dest);
+        else window.location.href = dest;
       }
 
       function openSpectatorModal(matchId) {
@@ -3415,7 +3466,7 @@
       function closeSpectatorModal() { const box = document.getElementById("specEmbedBox"); if (box) box.innerHTML = ""; closeModal("spectatorModal"); }
 
       // ============================================================================
-      // 8. AURORA EDGE SCROLL NAV, HARDWARE BACK STACK & BOOT SEQUENCE
+      // 8. AURORA EDGE SCROLL NAV, HARDWARE BACK STACK & INSTANT BOOT SEQUENCE
       // ============================================================================
       function initAuroraWebNavAndSwitchLoader() {
         document.addEventListener("click", (e) => {
@@ -3444,6 +3495,11 @@
 
       window.addEventListener("offline", () => document.getElementById("offlineBanner")?.classList.remove("hidden"));
       window.addEventListener("online", () => { document.getElementById("offlineBanner")?.classList.add("hidden"); syncRegisteredMatches(false); });
+      window.addEventListener("message", (e) => {
+        if (e?.data?.type === "TX_TAB_ACTIVATED" && !isGuestMode) {
+          syncRegisteredMatches(false);
+        }
+      });
       document.addEventListener("click", (e) => {
         if (e.target.classList.contains("sheet-overlay") && e.target.id) {
           if (e.target.id === "proLaunchModal") cancelProLaunch();
@@ -3460,7 +3516,9 @@
         if (realtimeChannel && dbClient) try { dbClient.removeChannel(realtimeChannel); } catch (e) {}
       });
 
-      window.__txHandleMatchesBack = () => handleUniversalBack(false);
+      window.__txHandleMatchesBack = handleIntraMatchesBack;
+      window.__txHandlePageBack = handleIntraMatchesBack;
+
       Object.assign(window, {
         doHaptic, copyText, openModal, closeModal, hideToast, openQuickActionMenu,
         toggleDesktopSidebar, toggleCommandDrawer, handleUniversalBack, handleProtectedNav,
@@ -3519,6 +3577,7 @@
           guestEl?.classList.remove("hidden");
           vaultEl?.classList.add("hidden");
           statsEl?.classList.add("hidden");
+          revealMatchesPageCleanly();
           return;
         }
 
@@ -3529,6 +3588,10 @@
         if (hydrateFromCache()) {
           isInitialLoadDone = true;
           renderVaultPanels();
+          revealMatchesPageCleanly();
+        } else {
+          // Reveal cleanly on first frame after static layout + pre-compiled CSS are ready
+          revealMatchesPageCleanly();
         }
 
         countdownTimerId = setInterval(tickCountdowns, 1000);
