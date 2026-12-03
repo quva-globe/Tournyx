@@ -2855,60 +2855,167 @@
     setTimeout(sweep, 80);
     setTimeout(sweep, 260);
   }
-
-  function initPullToRefresh() {
+function initPullToRefresh() {
     if (!isMobileNative) return;
     const page = currentPageFile();
     if (page === "reels.html" || page === "login.html") return;
+    if (document.getElementById("tx-ptr-pill")) return;
 
     const pill = document.createElement("div");
     pill.id = "tx-ptr-pill";
-    pill.innerHTML = '<i class="fa-solid fa-rotate-right" style="color:#38BDF8;"></i><span>Pull to refresh</span>';
+    pill.innerHTML = '<i id="txPtrIcon" class="fa-solid fa-arrow-down" style="color:#38BDF8;transition:transform 0.16s ease;"></i><span id="txPtrText">Pull to refresh</span>';
     document.body.appendChild(pill);
 
-    let startY = 0, startX = 0, pullDist = 0, tracking = false;
+    const THRESHOLD = 74;
+    let startY = 0, startX = 0, pullDist = 0, tracking = false, refreshing = false, detentFired = false;
+
+    const getTrueScrollTop = (target) => {
+      let top = Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
+      let el = target;
+      while (el && el !== document.body && el !== document.documentElement) {
+        if (el.scrollTop > 2) return el.scrollTop;
+        el = el.parentElement;
+      }
+      return top;
+    };
+
+    const isBlockedStartTarget = (target) => {
+      if (!target) return true;
+      return Boolean(target.closest(
+        'input, textarea, select, [data-tx-voice-draggable="1"], #tx-festival-spotlight, #tx-gaming-hero-stage, .sheet-overlay.active, .modal.active'
+      ));
+    };
+
+    async function executeSmartPageRefresh() {
+      const iconEl = pill.querySelector("#txPtrIcon");
+      const textEl = pill.querySelector("#txPtrText");
+      if (iconEl) {
+        iconEl.style.transform = "";
+        iconEl.className = "fa-solid fa-rotate-right fa-spin";
+      }
+      if (textEl) textEl.textContent = "Refreshing...";
+      pill.style.transform = "translate3d(-50%, 10px, 0)";
+      pill.classList.add("is-visible");
+
+      let ranHandler = false;
+      try {
+        // 1. Call page-specific live sync functions directly (zero white flash!)
+        const directSyncFns = [
+          window.__txPullRefresh,
+          window.syncRegisteredMatches ? () => window.syncRegisteredMatches(true) : null,
+          window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
+          window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null,
+          window.loadAllTournaments ? () => window.loadAllTournaments(true) : null,
+          window.fetchTournaments ? () => window.fetchTournaments(true) : null,
+          window.syncClansData ? () => window.syncClansData(true) : null,
+          window.loadProfileData ? () => window.loadProfileData(true) : null,
+          window.TournyxCache?.softRefresh ? () => window.TournyxCache.softRefresh() : null
+        ].filter((fn) => typeof fn === "function");
+
+        if (directSyncFns.length > 0) {
+          ranHandler = true;
+          await Promise.race([
+            Promise.resolve().then(() => directSyncFns[0]()),
+            new Promise((r) => setTimeout(r, 2500))
+          ]);
+        } else {
+          // 2. Tap page's own live sync icon button if present
+          const syncBtn = document.querySelector("#syncSpinIcon")?.closest("button");
+          if (syncBtn && !syncBtn.disabled) {
+            ranHandler = true;
+            syncBtn.click();
+            await new Promise((r) => setTimeout(r, 700));
+          } else {
+            // 3. Dispatch custom refresh event; if unhandled, perform smooth shell reload
+            const ev = new CustomEvent("tournyx:pull-refresh", { cancelable: true });
+            window.dispatchEvent(ev);
+            window.dispatchEvent(new Event("online"));
+            if (!ev.defaultPrevented && isInShell) {
+              window.parent.postMessage({ type: "TX_SOFT_RELOAD_TAB", page }, window.location.origin);
+            }
+            await new Promise((r) => setTimeout(r, 650));
+          }
+        }
+      } catch (e) {}
+
+      if (textEl) textEl.textContent = ranHandler ? "Updated ✓" : "Synced ✓";
+      if (iconEl) iconEl.className = "fa-solid fa-check";
+      setTimeout(() => {
+        pill.classList.remove("is-visible");
+        pill.style.transform = "translate3d(-50%, -68px, 0)";
+        if (iconEl) iconEl.className = "fa-solid fa-arrow-down";
+        if (textEl) textEl.textContent = "Pull to refresh";
+        refreshing = false;
+      }, 420);
+    }
+
     window.addEventListener("touchstart", (e) => {
-      if (window.scrollY > 1 || document.body.classList.contains("modal-open") || findVisibleFixedOverlays().length > 0) {
+      if (refreshing || e.touches.length !== 1) return;
+      if (document.body.classList.contains("modal-open") || findVisibleFixedOverlays().length > 0) {
         tracking = false;
         return;
       }
-      startY = e.touches[0]?.clientY || 0;
-      startX = e.touches[0]?.clientX || 0;
+      if (isBlockedStartTarget(e.target) || getTrueScrollTop(e.target) > 2) {
+        tracking = false;
+        return;
+      }
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
       pullDist = 0;
+      detentFired = false;
       tracking = true;
     }, { passive: true });
 
     window.addEventListener("touchmove", (e) => {
-      if (!tracking) return;
-      const dy = (e.touches[0]?.clientY || 0) - startY;
-      const dx = Math.abs((e.touches[0]?.clientX || 0) - startX);
-      if (dx > dy || dy <= 18 || window.scrollY > 1) {
-        if (pullDist > 0) { pill.classList.remove("is-visible"); pill.style.transform = "translate3d(-50%, -68px, 0)"; }
+      if (!tracking || refreshing || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+
+      if (dy <= 6 || dx > dy * 1.15 || getTrueScrollTop(e.target) > 2) {
+        if (pullDist > 0) {
+          pill.classList.remove("is-visible");
+          pill.style.transform = "translate3d(-50%, -68px, 0)";
+        }
         pullDist = 0;
         if (dx > dy) tracking = false;
         return;
       }
-      pullDist = Math.min(120, (dy - 18) * 0.55);
-      pill.classList.add("is-visible");
-      pill.style.transform = `translate3d(-50%, ${Math.round(pullDist - 54)}px, 0)`;
-      const span = pill.querySelector("span");
-      if (span) span.textContent = pullDist >= 84 ? "Release to refresh" : "Pull to refresh";
-    }, { passive: true });
 
-    window.addEventListener("touchend", () => {
-      if (!tracking) return;
+      // Prevent Android WebView from swallowing downward pull gesture
+      if (dy > 14 && e.cancelable) e.preventDefault();
+
+      pullDist = Math.min(110, Math.pow(Math.max(0, dy - 10), 0.88));
+      const ready = pullDist >= THRESHOLD;
+      const iconEl = pill.querySelector("#txPtrIcon");
+      const textEl = pill.querySelector("#txPtrText");
+
+      pill.classList.add("is-visible");
+      pill.style.transform = `translate3d(-50%, ${Math.round(pullDist - 52)}px, 0)`;
+      if (iconEl) iconEl.style.transform = ready ? "rotate(180deg)" : "rotate(0deg)";
+      if (textEl) textEl.textContent = ready ? "Release to refresh" : "Pull to refresh";
+
+      if (ready && !detentFired) {
+        detentFired = true;
+        doNativeHaptic("light");
+      }
+    }, { passive: false });
+
+    const finishPull = () => {
+      if (!tracking || refreshing) return;
       tracking = false;
-      pill.classList.remove("is-visible");
-      pill.style.transform = "translate3d(-50%, -68px, 0)";
-      if (pullDist >= 84) {
-        if (window.TournyxCache?.softRefresh) {
-          window.TournyxCache.softRefresh();
-        } else {
-          window.dispatchEvent(new Event("online"));
-        }
+      if (pullDist >= THRESHOLD) {
+        refreshing = true;
+        doNativeHaptic("heavy");
+        executeSmartPageRefresh();
+      } else {
+        pill.classList.remove("is-visible");
+        pill.style.transform = "translate3d(-50%, -68px, 0)";
       }
       pullDist = 0;
-    }, { passive: true });
+    };
+
+    window.addEventListener("touchend", finishPull, { passive: true });
+    window.addEventListener("touchcancel", finishPull, { passive: true });
   }
 
   async function checkAppUpdateSoft() {
@@ -2946,10 +3053,18 @@
     const pageSlug = page.replace(/\.html$/i, "").replace(/[^a-z0-9_-]/gi, "");
     document.body.classList.add("is-native-app", `platform-${platform}`, `tx-page-${pageSlug}`, "tx-page-entering");
 
+    // Notify shell ONLY after stylesheet + initial layout paint have settled (zero raw DOM flash!)
     if (isInShell) {
-      try { window.parent.postMessage({ type: "TX_PAGE_READY", page }, window.location.origin); } catch (e) {}
+      const notifyPainted = () => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            try { window.parent.postMessage({ type: "TX_PAGE_READY", page }, window.location.origin); } catch (e) {}
+          });
+        });
+      };
+      if (document.readyState === "complete") notifyPainted();
+      else window.addEventListener("load", notifyPainted, { once: true });
     }
-
     const isPrimary = PRIMARY_DOCK_PAGES.has(page);
     if (isMobileNative && isPrimary) {
       document.body.classList.add("tx-has-dock");
