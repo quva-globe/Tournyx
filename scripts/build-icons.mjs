@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 const ROOT = process.cwd();
 const ASSETS_DIR = path.join(ROOT, "assets");
+const TAURI_ICONS_DIR = path.join(ROOT, "src-tauri", "icons");
 const MODE = (process.argv[2] || "source").toLowerCase();
 
 const FALLBACK_LOGO_URL =
@@ -17,12 +18,14 @@ async function resolveMasterLogo() {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
   // PRIORITY 1: Always prefer the manually uploaded clean transparent logo at repo root
-  const rootTransparent = path.join(ROOT, "logo-transparent.png");
-  if (fs.existsSync(rootTransparent) && fs.statSync(rootTransparent).size > 2000) {
-    const meta = await sharp(rootTransparent).metadata();
-    if ((meta.width || 0) >= 128) {
-      console.log(`🎨 Using verified root transparent logo: logo-transparent.png (${meta.width}x${meta.height})`);
-      return { filePath: rootTransparent, isRootTransparent: true };
+  for (const fname of ["logo-transparent.png", "logo-transpernt.png"]) {
+    const candidate = path.join(ROOT, fname);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).size > 2000) {
+      const meta = await sharp(candidate).metadata();
+      if ((meta.width || 0) >= 128) {
+        console.log(`🎨 Using verified root transparent logo: ${fname} (${meta.width}x${meta.height})`);
+        return { filePath: candidate, isRootTransparent: true };
+      }
     }
   }
 
@@ -60,7 +63,7 @@ async function resolveMasterLogo() {
 }
 
 /**
- * Clean 512x512 frameless crest builder:
+ * Clean 1024x1024 frameless transparent crest builder:
  * - Preserves 100% of original alpha pixels untouched when clean transparency exists.
  * - Only runs backdrop removal on opaque square images.
  */
@@ -91,16 +94,16 @@ async function prepareTransparentMaster(sourcePath, outPath, isManualTransparent
     } catch (e) {}
 
     const centeredLogo = await sharp(trimmedBuf)
-      .resize(476, 476, { fit: "contain", background: BG_TRANS })
+      .resize(960, 960, { fit: "contain", background: BG_TRANS })
       .png()
       .toBuffer();
 
-    await sharp({ create: { width: 512, height: 512, channels: 4, background: BG_TRANS } })
+    await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG_TRANS } })
       .composite([{ input: centeredLogo, gravity: "center" }])
       .png()
       .toFile(outPath);
 
-    console.log("✅ Preserved crisp original alpha transparency without destructive cutout.");
+    console.log("✅ Preserved crisp 1024px transparent crest without destructive cutout.");
     return outPath;
   }
 
@@ -163,12 +166,12 @@ async function prepareTransparentMaster(sourcePath, outPath, isManualTransparent
   } catch (e) {}
 
   const centeredLogo = await sharp(trimmedBuf)
-    .resize(476, 476, { fit: "contain", background: BG_TRANS })
+    .resize(960, 960, { fit: "contain", background: BG_TRANS })
     .png()
     .toBuffer();
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  await sharp({ create: { width: 512, height: 512, channels: 4, background: BG_TRANS } })
+  await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG_TRANS } })
     .composite([{ input: centeredLogo, gravity: "center" }])
     .png()
     .toFile(outPath);
@@ -218,23 +221,30 @@ async function renderLauncherBadgeIcon(logoPath, size, innerRatio, outPath) {
     .toFile(outPath);
 }
 
-function buildPngIcoBuffer(pngBuf, size = 48) {
+function buildMultiSizeIcoBuffer(entries) {
+  const count = entries.length;
   const header = Buffer.alloc(6);
   header.writeUInt16LE(0, 0);
   header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(1, 4);
+  header.writeUInt16LE(count, 4);
 
-  const entry = Buffer.alloc(16);
-  entry.writeUInt8(size >= 256 ? 0 : size, 0);
-  entry.writeUInt8(size >= 256 ? 0 : size, 1);
-  entry.writeUInt8(0, 2);
-  entry.writeUInt8(0, 3);
-  entry.writeUInt16LE(1, 4);
-  entry.writeUInt16LE(32, 6);
-  entry.writeUInt32LE(pngBuf.length, 8);
-  entry.writeUInt32LE(22, 12);
+  const dir = Buffer.alloc(16 * count);
+  let offset = 6 + 16 * count;
 
-  return Buffer.concat([header, entry, pngBuf]);
+  entries.forEach(({ size, pngBuf }, idx) => {
+    const base = idx * 16;
+    dir.writeUInt8(size >= 256 ? 0 : size, base);
+    dir.writeUInt8(size >= 256 ? 0 : size, base + 1);
+    dir.writeUInt8(0, base + 2);
+    dir.writeUInt8(0, base + 3);
+    dir.writeUInt16LE(1, base + 4);
+    dir.writeUInt16LE(32, base + 6);
+    dir.writeUInt32LE(pngBuf.length, base + 8);
+    dir.writeUInt32LE(offset, base + 12);
+    offset += pngBuf.length;
+  });
+
+  return Buffer.concat([header, dir, ...entries.map((e) => e.pngBuf)]);
 }
 
 async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent) {
@@ -247,8 +257,16 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
   await renderLauncherBadgeIcon(cleanTransparentPath, 512, 0.84, path.join(ROOT, "favicon.png"));
   await renderLauncherBadgeIcon(cleanTransparentPath, 180, 0.84, path.join(ROOT, "apple-touch-icon.png"));
 
-  const icoPng = await sharp(path.join(ROOT, "favicon.png")).resize(48, 48).png().toBuffer();
-  fs.writeFileSync(path.join(ROOT, "favicon.ico"), buildPngIcoBuffer(icoPng, 48));
+  const webIcoSizes = [16, 32, 48];
+  const webIcoEntries = [];
+  for (const s of webIcoSizes) {
+    const pngBuf = await sharp(cleanTransparentPath)
+      .resize(s, s, { fit: "contain", background: BG_TRANS })
+      .png()
+      .toBuffer();
+    webIcoEntries.push({ size: s, pngBuf });
+  }
+  fs.writeFileSync(path.join(ROOT, "favicon.ico"), buildMultiSizeIcoBuffer(webIcoEntries));
 
   const glowSvg = Buffer.from(`
     <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
@@ -279,13 +297,45 @@ async function generateWebsiteRootIcons(cleanTransparentPath, hadRootTransparent
 }
 
 async function generateSourceAssets(cleanTransparentPath) {
+  // Opaque 1024px icon for mobile badges/stores
   await renderLauncherBadgeIcon(cleanTransparentPath, 1024, 0.82, path.join(ASSETS_DIR, "icon-only.png"));
+  // Pure transparent 1024px crest for Windows/macOS/Linux Desktop Apps (ZERO black box!)
+  await renderSquareIcon(cleanTransparentPath, 1024, 0.94, BG_TRANS, path.join(ASSETS_DIR, "desktop-icon.png"));
   await renderSquareIcon(cleanTransparentPath, 1024, 0.64, BG_TRANS, path.join(ASSETS_DIR, "icon-foreground.png"));
   await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG_OBS } })
     .png()
     .toFile(path.join(ASSETS_DIR, "icon-background.png"));
   await renderSquareIcon(cleanTransparentPath, 2732, 0.24, BG_PURE_BLACK, path.join(ASSETS_DIR, "splash.png"), "#000000");
-  console.log("✅ Clean 1024px icons & pure-black splash built in assets/.");
+  console.log("✅ Clean 1024px mobile icons, transparent desktop-icon.png & pure-black splash built in assets/.");
+}
+
+async function writeDesktopTransparentIcons(cleanTransparentPath) {
+  if (!fs.existsSync(path.join(ROOT, "src-tauri"))) return;
+  fs.mkdirSync(TAURI_ICONS_DIR, { recursive: true });
+
+  // Transparent PNG icons for Tauri Window, Tray, macOS & Linux
+  await renderSquareIcon(cleanTransparentPath, 32, 0.94, BG_TRANS, path.join(TAURI_ICONS_DIR, "32x32.png"));
+  await renderSquareIcon(cleanTransparentPath, 128, 0.94, BG_TRANS, path.join(TAURI_ICONS_DIR, "128x128.png"));
+  await renderSquareIcon(cleanTransparentPath, 256, 0.94, BG_TRANS, path.join(TAURI_ICONS_DIR, "128x128@2x.png"));
+  await renderSquareIcon(cleanTransparentPath, 512, 0.94, BG_TRANS, path.join(TAURI_ICONS_DIR, "icon.png"));
+
+  // Multi-resolution 100% transparent Windows .ico (16 -> 256px — ZERO black box on Desktop shortcuts!)
+  const icoSizes = [16, 24, 32, 48, 64, 128, 256];
+  const entries = [];
+  for (const s of icoSizes) {
+    const inner = Math.max(12, Math.round(s * 0.94));
+    const crest = await sharp(cleanTransparentPath)
+      .resize(inner, inner, { fit: "contain", background: BG_TRANS })
+      .png()
+      .toBuffer();
+    const pngBuf = await sharp({ create: { width: s, height: s, channels: 4, background: BG_TRANS } })
+      .composite([{ input: crest, gravity: "center" }])
+      .png()
+      .toBuffer();
+    entries.push({ size: s, pngBuf });
+  }
+  fs.writeFileSync(path.join(TAURI_ICONS_DIR, "icon.ico"), buildMultiSizeIcoBuffer(entries));
+  console.log("✅ Transparent Windows icon.ico & Tauri PNG icons written to src-tauri/icons/.");
 }
 
 async function writeAndroidIcons(cleanTransparentPath) {
@@ -331,7 +381,6 @@ async function writeAndroidIcons(cleanTransparentPath) {
   fs.writeFileSync(path.join(anydpiDir, "ic_launcher.xml"), adaptiveXml, "utf8");
   fs.writeFileSync(path.join(anydpiDir, "ic_launcher_round.xml"), adaptiveXml, "utf8");
 
-  // Android 12+ SplashScreen API icon (transparent with circular safe-zone inset)
   await renderSquareIcon(
     cleanTransparentPath,
     512,
@@ -340,7 +389,6 @@ async function writeAndroidIcons(cleanTransparentPath) {
     path.join(resDir, "drawable", "splash_icon.png")
   );
 
-  // Legacy Android <=11 pure-black splash drawables
   const splashTargets = [
     path.join(resDir, "drawable", "splash.png"),
     path.join(resDir, "drawable-port-xxhdpi", "splash.png"),
@@ -381,6 +429,9 @@ async function main() {
   await generateSourceAssets(cleanTransparentPath);
   if (MODE === "web" || MODE === "all" || MODE === "source") {
     await generateWebsiteRootIcons(cleanTransparentPath, isRootTransparent);
+  }
+  if (MODE === "desktop" || MODE === "all" || MODE === "source") {
+    await writeDesktopTransparentIcons(cleanTransparentPath);
   }
   if (MODE === "android" || MODE === "all") await writeAndroidIcons(cleanTransparentPath);
   if (MODE === "ios" || MODE === "all") await writeIOSIcons(cleanTransparentPath);
