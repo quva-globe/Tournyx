@@ -1304,22 +1304,37 @@
         miniLoaderEl?.classList.remove("is-active");
       }
 
+      // Silently pre-warm top tabs one-by-one while idle (0ms first tap, zero black screen!)
+      let prewarmStarted = false;
       function prefetchPrimaryPagesIdle() {
-        if (!navigator.onLine || isLowDataActive()) return;
-        const run = () => {
-          ["explore.html", "matches.html", "reels.html", "clans.html", "profile.html"].forEach((href) => {
-            if (loadedFrameKeys.has(href)) return;
-            try {
-              const link = document.createElement("link");
-              link.rel = "prefetch";
-              link.as = "document";
-              link.href = href;
-              document.head.appendChild(link);
-            } catch (e) {}
-          });
+        if (prewarmStarted || !navigator.onLine || isLowDataActive() || isAuthMode) return;
+        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+        if (tier === "lite") return;
+        prewarmStarted = true;
+
+        const queue = ["explore.html", "matches.html", "profile.html"];
+        let idx = 0;
+
+        const warmNext = () => {
+          if (idx >= queue.length || isAuthMode || document.hidden) return;
+          const key = queue[idx++];
+          const frame = POOL_FRAMES[key];
+          if (frame && !loadedFrameKeys.has(key) && activeFrameKey !== key) {
+            frame.setAttribute("data-loaded-url", key);
+            loadedFrameKeys.add(key);
+            frameUsageOrder.push(key);
+            frame.src = key;
+          }
+          setTimeout(() => {
+            if ("requestIdleCallback" in window) requestIdleCallback(warmNext, { timeout: 2200 });
+            else warmNext();
+          }, 1300);
         };
-        if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 2600 });
-        else setTimeout(run, 1800);
+
+        setTimeout(() => {
+          if ("requestIdleCallback" in window) requestIdleCallback(warmNext, { timeout: 2500 });
+          else warmNext();
+        }, 1600);
       }
 
       function syncKeepAliveTabFreeze(activeKey) {
@@ -1359,7 +1374,7 @@
         if (isDesk) return;
 
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const maxAlive = tier === "lite" ? 3 : 5;
+        const maxAlive = tier === "lite" ? 3 : 6;
         while (frameUsageOrder.length > maxAlive) {
           const victim = frameUsageOrder.find(
             (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active)
@@ -1374,6 +1389,20 @@
           const idx = frameUsageOrder.indexOf(victim);
           if (idx >= 0) frameUsageOrder.splice(idx, 1);
         }
+      }
+
+      // Double-Buffered Swap: reveals target frame ONLY when painted (zero black flash!)
+      function commitVisibleFrame(targetKey, resolved) {
+        const targetFrame = POOL_FRAMES[targetKey];
+        if (!targetFrame) return;
+        ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+        syncKeepAliveTabFreeze(targetKey);
+        syncSecureScreen();
+        updateDockAndPillVisibility();
+        hideTabBootSkeleton();
+        try {
+          targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, window.location.origin);
+        } catch (e) {}
       }
 
       function resetKeepAliveUserFrames() {
@@ -2440,7 +2469,7 @@
         navigate(targetUrl, { fromBack: true });
       }
 
-      function navigate(rawHref, options = {}) {
+     function navigate(rawHref, options = {}) {
         const resolved = resolvePageUrl(rawHref) || "index.html";
         const fileOnly = normalizeHtmlFileName(resolved);
 
@@ -2473,9 +2502,11 @@
         scrollHidesDock = false;
         exitConfirmEl?.classList.remove("is-active");
 
-        ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
         activeFrameKey = targetKey;
         currentPage = resolved;
+
+        // Instant dock & sidebar highlight (0ms tactile response)
+        updateDockAndPillVisibility();
 
         const ordIdx = frameUsageOrder.indexOf(targetKey);
         if (ordIdx >= 0) frameUsageOrder.splice(ordIdx, 1);
@@ -2492,9 +2523,13 @@
           (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
 
         clearTimeout(window.__txNavLoadDebounce);
+
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
+          // Keep the PREVIOUS frame painted underneath while the new frame loads off-screen!
           if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
-          const loadDelay = enteringAuth || options.force === true ? 0 : 90;
+          if (enteringAuth) ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+
+          const loadDelay = enteringAuth || options.force === true ? 0 : 75;
           window.__txNavLoadDebounce = setTimeout(() => {
             if (activeFrameKey !== targetKey || currentPage !== resolved) return;
             targetFrame.setAttribute("data-loaded-url", resolved);
@@ -2503,13 +2538,63 @@
             armFrameSelfHealWatchdog(targetFrame, resolved);
           }, loadDelay);
         } else {
-          hideTabBootSkeleton();
+          // Already warm & painted -> 0ms instant swap!
           attachUniversalFrameEnhancer(targetFrame, fileOnly);
           try {
             overlayHidesDock = detectFrameHasOpenOverlay(targetFrame.contentDocument);
-            targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, window.location.origin);
           } catch (e) {}
+          commitVisibleFrame(targetKey, resolved);
         }
+      }
+
+      ALL_FRAMES.forEach((frame) => {
+        frame.addEventListener("load", () => {
+          if (frame.src === "about:blank") return;
+          const poolKey = frame.dataset.poolKey;
+
+          try {
+            const rawSeg = frame.contentWindow?.location?.pathname?.split("/").pop() || "";
+            const s = frame.contentWindow?.location?.search || "";
+            const p = rawSeg ? normalizeHtmlFileName(rawSeg) : (poolKey && poolKey !== "__sub__" ? poolKey : normalizeHtmlFileName(currentPage));
+            const loaded = `${p}${s}`;
+
+            if (poolKey && poolKey !== "__sub__" && p !== poolKey) {
+              frame.setAttribute("data-loaded-url", poolKey);
+              frame.src = poolKey;
+              if (p === "reels.html") {
+                const rid = new URLSearchParams(s).get("id");
+                if (rid) openReel(rid);
+                else navigate("reels.html");
+              } else {
+                navigate(loaded, { force: p === "login.html", silent: p === "login.html" });
+              }
+              return;
+            }
+
+            // Wait for CSS + 2 paint frames BEFORE swapping visibility (guarantees zero black/raw flash!)
+            attachUniversalFrameEnhancer(frame, p, () => {
+              // If this was a background pre-warmed frame, freeze it quietly without showing it
+              if (frame !== getActiveFrame()) {
+                syncKeepAliveTabFreeze(activeFrameKey);
+                return;
+              }
+              clearTimeout(frameWatchdogTimer);
+              clearTimeout(windowsBlankRecoveryTimer);
+              overlayHidesDock = detectFrameHasOpenOverlay(frame.contentDocument);
+              scrollHidesDock = false;
+              frame.setAttribute("data-loaded-url", loaded);
+              currentPage = loaded;
+              if (p === "login.html") isAuthMode = true;
+              commitVisibleFrame(activeFrameKey, loaded);
+            });
+          } catch (e) {
+            if (frame === getActiveFrame()) {
+              clearTimeout(frameWatchdogTimer);
+              commitVisibleFrame(activeFrameKey, currentPage);
+            }
+          }
+        });
+      });
 
         syncKeepAliveTabFreeze(targetKey);
         syncSecureScreen();
@@ -2729,8 +2814,21 @@
         const msg = e?.data;
         if (!msg || typeof msg !== "object") return;
 
-        if (msg.type === "TX_PAGE_READY") {
-          if (e.source === getActiveFrame()?.contentWindow) hideTabBootSkeleton();
+       if (msg.type === "TX_PAGE_READY") {
+          // Only reveal once the active frame has actually finished loading (prevents raw DOM flash!)
+          const activeF = getActiveFrame();
+          if (e.source === activeF?.contentWindow && activeF?.contentDocument?.readyState === "complete") {
+            commitVisibleFrame(activeFrameKey, currentPage);
+          }
+          return;
+        }
+
+        if (msg.type === "TX_SOFT_RELOAD_TAB") {
+          const activeF = getActiveFrame();
+          if (activeF && currentPage) {
+            showMiniLoader("Refreshing...");
+            activeF.src = currentPage;
+          }
           return;
         }
 
