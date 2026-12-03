@@ -1,8 +1,10 @@
 /**
- * Tournyx Esports — Universal All-India + Combo Whole-App Language Engine (v9.1)
+ * Tournyx Esports — Universal All-India + Combo Whole-App Language Engine (v12.2)
  * 24 Languages: English + 9 Indian-English Combos (Tanglish, Hinglish, Tenglish,
  * Manglish, Kanglish, Bonglish, Marathlish, Gujlish, Punglish) + 14 Official Indian Scripts.
- * Stored strictly on-device (localStorage) — zero DB writes, bundled in native app assets.
+ * - Zero overhead on default English ("en"): skips TreeWalker & disconnects MutationObserver.
+ * - Targeted addedNodes translation when a non-English language is active (never re-scans whole DOM).
+ * - Stored strictly on-device (localStorage) — zero DB writes, bundled in native app assets.
  */
 (() => {
   "use strict";
@@ -43,7 +45,6 @@
   ];
 
   // Bundled Zero-Latency Offline Phrasebooks (Lowercase Normalized English -> Localized Phrase)
-  // Ships inside Android/iOS/Desktop/PWA assets so core app UI translates in < 2ms offline!
   const BUILTIN = {
     "ta-en": {
       "login": "Login Pannu",
@@ -298,7 +299,6 @@
       "next": "Agge →",
       "skip": "Skip Karo"
     },
-    // Core Native Script Instant Seed Phrases (Full Page Auto-Downloads & Caches Automatically!)
     "hi": {
       "login": "लॉगिन", "organizer": "आयोजक", "create id": "नया खाता", "help": "सहायता", "lang": "भाषा", "accounts": "खाते",
       "home": "होम", "explore": "एक्सप्लोर", "matches": "मैच", "reels": "रील्स", "clans": "क्लैन", "profile": "प्रोफ़ाइल",
@@ -327,7 +327,7 @@
     },
     "kn": {
       "login": "ಲಾಗಿನ್", "organizer": "ಆಯೋಜಕರು", "create id": "ಹೊಸ ಖಾತೆ", "help": "ಸಹಾಯ", "lang": "ಭಾಷೆ", "accounts": "ಖಾತೆಗಳು",
-      "home": "ಹೋಮ್", "explore": "ಅನ್ವೇಷಿಸಿ", "matches": "ಪಂದ್ಯಗಳು", "reels": "ರೀಲ್ಸ್", "clans": "ಕ್ಲಾನ್ಸ್", "profile": "ಪ್ರೊಫೈಲ್",
+      "home": "ಹೋಮ್", "explore": "ಅನ್ವೇಷಿಸಿ", "matches": "ಪಂದ್ಯಗಳು", "reels": "ರೀಲ್ಸ್", "clans": "ಕ್ലാൻಸ್", "profile": "ಪ್ರೊಫైಲ್",
       "enter battleground": "ಕಣಕ್ಕೆ ಇಳಿಯಿರಿ", "entering the arena": "ಅರೇನಾ ಪ್ರವೇಶಿಸಲಾಗುತ್ತಿದೆ",
       "resume": "ಮುಂದುವರಿಸಿ", "logout": "ಲಾಗ್ ಔಟ್", "next": "ಮುಂದೆ →", "skip": "ಬಿಟ್ಟುಬಿಡಿ"
     },
@@ -363,9 +363,13 @@
   const origNodeText = new WeakMap();
   const origPlaceholder = new WeakMap();
   const memPacks = {};
+  const fetchInFlight = new Set();
+  const pendingMutNodes = new Set();
+
   let observer = null;
   let mutTimer = null;
-  let fetchInFlight = new Set();
+  let hasTranslatedDom = false;
+  let appliedLangCode = "en";
 
   function getLangMeta(code) {
     return LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
@@ -442,7 +446,9 @@
           if (tr) pack[normKey(orig)] = tr;
         });
         saveDevicePack(langCode, pack);
-        translateSubtree(document.body, langCode, false);
+        if (getLang() === langCode && document.body) {
+          translateSubtree(document.body, langCode, false);
+        }
       }
     } catch (e) {
       // Offline-safe silent fallback: bundled pack remains active
@@ -451,58 +457,71 @@
     }
   }
 
-  // Millisecond DOM Subtree Translator (Runs in < 3ms From On-Device Pack)
+  function translateSingleTextNode(node, langCode, meta, pack, allowOnlineWarmup, missing) {
+    const parent = node.parentElement;
+    if (!parent || isSkippedElement(parent)) return;
+
+    if (!origNodeText.has(node)) {
+      origNodeText.set(node, node.nodeValue || "");
+    }
+    const rawOrig = origNodeText.get(node);
+    if (langCode === "en") {
+      if (node.nodeValue !== rawOrig) node.nodeValue = rawOrig;
+      return;
+    }
+
+    const trimmed = rawOrig.trim();
+    if (shouldSkipString(trimmed)) return;
+
+    const lead = rawOrig.slice(0, rawOrig.indexOf(trimmed));
+    const trail = rawOrig.slice(rawOrig.indexOf(trimmed) + trimmed.length);
+    const key = normKey(trimmed);
+
+    if (pack && pack[key]) {
+      const nextVal = lead + pack[key] + trail;
+      if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
+    } else if (allowOnlineWarmup && meta.script !== "combo") {
+      missing.push(trimmed);
+    }
+  }
+
+  // Targeted DOM Subtree Translator (Runs ONLY on changed subtrees during mutations)
   function translateSubtree(root, langCode, allowOnlineWarmup = true) {
     if (!root) return;
     const meta = getLangMeta(langCode);
     const pack = langCode === "en" ? null : loadDevicePack(langCode);
     const missing = [];
 
-    // 1. Walk Text Nodes
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    let node;
-    while ((node = walker.nextNode())) {
-      const parent = node.parentElement;
-      if (!parent || isSkippedElement(parent)) continue;
+    if (root.nodeType === 3) {
+      translateSingleTextNode(root, langCode, meta, pack, allowOnlineWarmup, missing);
+    } else if (root.nodeType === 1) {
+      if (isSkippedElement(root)) return;
 
-      if (!origNodeText.has(node)) {
-        origNodeText.set(node, node.nodeValue || "");
-      }
-      const rawOrig = origNodeText.get(node);
-      if (langCode === "en") {
-        if (node.nodeValue !== rawOrig) node.nodeValue = rawOrig;
-        continue;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        translateSingleTextNode(node, langCode, meta, pack, allowOnlineWarmup, missing);
       }
 
-      const trimmed = rawOrig.trim();
-      if (shouldSkipString(trimmed)) continue;
-
-      const lead = rawOrig.slice(0, rawOrig.indexOf(trimmed));
-      const trail = rawOrig.slice(rawOrig.indexOf(trimmed) + trimmed.length);
-      const key = normKey(trimmed);
-
-      if (pack && pack[key]) {
-        const nextVal = lead + pack[key] + trail;
-        if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
-      } else if (allowOnlineWarmup && meta.script !== "combo") {
-        missing.push(trimmed);
+      const inputs = [];
+      if (root.matches?.("input[placeholder], textarea[placeholder]")) inputs.push(root);
+      if (root.querySelectorAll) {
+        root.querySelectorAll("input[placeholder], textarea[placeholder]").forEach((el) => inputs.push(el));
       }
-    }
 
-    // 2. Translate Input Placeholders
-    if (root.querySelectorAll) {
-      root.querySelectorAll("input[placeholder], textarea[placeholder]").forEach((el) => {
-        if (el.closest?.("[data-no-translate]")) return;
+      for (let i = 0; i < inputs.length; i++) {
+        const el = inputs[i];
+        if (el.closest?.("[data-no-translate]")) continue;
         if (!origPlaceholder.has(el)) origPlaceholder.set(el, el.getAttribute("placeholder") || "");
         const orig = origPlaceholder.get(el);
         if (langCode === "en") {
           if (el.getAttribute("placeholder") !== orig) el.setAttribute("placeholder", orig);
-          return;
+          continue;
         }
         const key = normKey(orig);
         if (pack && pack[key]) el.setAttribute("placeholder", pack[key]);
         else if (allowOnlineWarmup && meta.script !== "combo" && !shouldSkipString(orig)) missing.push(orig);
-      });
+      }
     }
 
     if (allowOnlineWarmup && missing.length > 0) {
@@ -510,11 +529,78 @@
     }
   }
 
+  function stopObserver() {
+    clearTimeout(mutTimer);
+    mutTimer = null;
+    pendingMutNodes.clear();
+    if (observer) {
+      try { observer.disconnect(); } catch (e) {}
+      observer = null;
+    }
+  }
+
+  // Starts ONLY when active language !== "en" and translates ONLY newly added nodes
+  function startObserver() {
+    if (observer || !document.body || typeof MutationObserver === "undefined") return;
+    if (getLang() === "en") return;
+
+    observer = new MutationObserver((mutations) => {
+      const code = getLang();
+      if (code === "en") {
+        stopObserver();
+        return;
+      }
+      if (document.documentElement.classList.contains("tx-tab-frozen")) return;
+
+      for (let i = 0; i < mutations.length; i++) {
+        const added = mutations[i].addedNodes;
+        for (let j = 0; j < added.length; j++) {
+          const n = added[j];
+          if (n && (n.nodeType === 1 || n.nodeType === 3)) {
+            pendingMutNodes.add(n);
+          }
+        }
+      }
+
+      if (!pendingMutNodes.size || mutTimer) return;
+      mutTimer = setTimeout(() => {
+        mutTimer = null;
+        const activeCode = getLang();
+        if (activeCode === "en" || document.documentElement.classList.contains("tx-tab-frozen")) {
+          pendingMutNodes.clear();
+          return;
+        }
+        const batch = Array.from(pendingMutNodes);
+        pendingMutNodes.clear();
+        for (let k = 0; k < batch.length; k++) {
+          if (batch[k].isConnected) translateSubtree(batch[k], activeCode, true);
+        }
+      }, 120);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
   function applyLanguage(code = getLang()) {
     const meta = getLangMeta(code);
     document.documentElement.lang = meta.script === "combo" ? "en-IN" : `${meta.code}-IN`;
     document.documentElement.dir = meta.dir || "ltr";
-    if (document.body) translateSubtree(document.body, meta.code, true);
+    appliedLangCode = meta.code;
+
+    if (meta.code === "en") {
+      stopObserver();
+      // Only walk the DOM if we previously translated it away from English (0ms cold boot!)
+      if (hasTranslatedDom && document.body) {
+        translateSubtree(document.body, "en", false);
+        hasTranslatedDom = false;
+      }
+    } else {
+      if (document.body) {
+        hasTranslatedDom = true;
+        translateSubtree(document.body, meta.code, true);
+        startObserver();
+      }
+    }
+
     window.dispatchEvent(new CustomEvent("tournyx:lang-change", { detail: meta }));
     return meta;
   }
@@ -532,16 +618,22 @@
     return pack[normKey(englishText)] || englishText;
   }
 
-  function startObserver() {
-    if (observer || !document.body || typeof MutationObserver === "undefined") return;
-    observer = new MutationObserver(() => {
-      const code = getLang();
-      if (code === "en") return;
-      clearTimeout(mutTimer);
-      mutTimer = setTimeout(() => translateSubtree(document.body, code, true), 90);
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
+  // Keep language synced across keep-alive iframes when changed in Settings
+  window.addEventListener("storage", (e) => {
+    if (e.key === LANG_KEY) {
+      const next = getLang();
+      if (next !== appliedLangCode) applyLanguage(next);
+    }
+  });
+
+  window.addEventListener("message", (e) => {
+    if (e?.data?.type === "TX_TAB_ACTIVATED") {
+      const cur = getLang();
+      if (cur !== appliedLangCode) applyLanguage(cur);
+    }
+  });
+
+  window.addEventListener("pagehide", stopObserver);
 
   window.TournyxI18n = {
     LANGUAGES,
@@ -552,13 +644,19 @@
     t
   };
 
+  function bootI18n() {
+    const code = getLang();
+    if (code === "en") {
+      // Zero-cost fast path for default English: no TreeWalker, no MutationObserver!
+      appliedLangCode = "en";
+      return;
+    }
+    applyLanguage(code);
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      applyLanguage(getLang());
-      startObserver();
-    });
+    document.addEventListener("DOMContentLoaded", bootI18n, { once: true });
   } else {
-    applyLanguage(getLang());
-    startObserver();
+    bootI18n();
   }
 })();
