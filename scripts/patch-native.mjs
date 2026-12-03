@@ -146,7 +146,7 @@ function patchAndroid() {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v12.2: Social Category — No Game-Mode Kills + Unrestricted Battery).");
+  console.log("✅ Patched AndroidManifest.xml (v12.2: Social Category + Unrestricted Battery + Verified App Links).");
 
   // 1B. Add Google Play In-App Flexible Update dependency cleanly to android/app/build.gradle
   const appGradlePath = path.join(ROOT, "android", "app", "build.gradle");
@@ -165,7 +165,7 @@ function patchAndroid() {
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v12.2: Immediate Foreground + AudioDeviceInfo + Notification Game Audio Toggle)
+  // 2. Write TournyxVoiceService.java (v12.2: Immediate FGS + AudioDeviceInfo + Notification Game Audio Toggle)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -561,7 +561,7 @@ public class TournyxVoiceService extends Service {
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
   console.log("✅ Generated TournyxVoiceService.java (v12.2: Immediate FGS + Notification Game Audio Toggle).");
 // === END PATCH-NATIVE v12.2 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
-// 3. Patch MainActivity.java (v12.2: Clean Native Hardware Compositing + Background WebView Survival + Echo-Free Internal Game Audio)
+// 3. Patch MainActivity.java (v12.2: Native WebView GPU Pipeline + Idempotent Refresh-Rate Lock + Zero-Queue Frame Pacing)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -685,8 +685,11 @@ public class MainActivity extends BridgeActivity {
     private WebChromeClient.CustomViewCallback customVideoCallback;
     private FrameLayout customVideoContainer;
 
+    // Idempotent display refresh-rate tracking (eliminates SurfaceFlinger 60/120Hz jitter!)
     private float activeRefreshRateHz = 60.0f;
-    private String activeGameModeLabel = "60FPS_SMOOTH";
+    private String activeGameModeLabel = "HIGH_REFRESH";
+    private int currentPreferredModeId = -1;
+    private Boolean lastRequestedHighHz = null;
 
     private boolean permissionDialogShowing = false;
     private boolean pendingAllPermsAfterCurrent = false;
@@ -758,7 +761,7 @@ public class MainActivity extends BridgeActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         }
 
-        // Smooth native display refresh rate (no Android Game Mode classification!)
+        // Lock once at startup to highest native refresh rate (idempotent — zero mode ping-pong!)
         activateNativeRefreshRate(true);
         ensureRoomAlertChannel();
         if (isInstalledFromPlayStore()) {
@@ -779,16 +782,18 @@ public class MainActivity extends BridgeActivity {
             WebView webView = this.bridge.getWebView();
             webView.setBackgroundColor(PURE_BLACK_BG);
             webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-            // NOTE: Do NOT call webView.setLayerType(View.LAYER_TYPE_HARDWARE, null) here.
-            // Window FLAG_HARDWARE_ACCELERATED already accelerates Chromium; forcing an extra
-            // View hardware layer causes VRAM pressure and black tile flashes on tab switches.
+            webView.setVerticalScrollBarEnabled(false);
+            webView.setHorizontalScrollBarEnabled(false);
+            // NOTE: Intentionally do NOT call webView.setLayerType(LAYER_TYPE_HARDWARE, null).
+            // Chromium manages hardware GPU compositing natively via Window FLAG_HARDWARE_ACCELERATED;
+            // forcing LAYER_TYPE_HARDWARE wraps WebView in a second offscreen texture and causes scroll/touch lag.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 try {
                     webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
                 } catch (Exception ignored) {}
             }
 
-            // One-time WebView HTTP cache clear whenever APK version upgrades (guarantees fresh banners & UI)
+            // One-time WebView HTTP cache clear whenever APK version upgrades
             try {
                 SharedPreferences prefs = getSharedPreferences("tournyx_native_prefs", Context.MODE_PRIVATE);
                 long curVer = getCurrentVersionCodeInternal();
@@ -1083,6 +1088,9 @@ public class MainActivity extends BridgeActivity {
 
     @SuppressWarnings("deprecation")
     private void activateNativeRefreshRate(boolean preferHighestHz) {
+        if (lastRequestedHighHz != null && lastRequestedHighHz == preferHighestHz && currentPreferredModeId != -1) {
+            return;
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && getWindow() != null) {
                 Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -1110,14 +1118,19 @@ public class MainActivity extends BridgeActivity {
                         }
                     }
 
-                    WindowManager.LayoutParams lp = getWindow().getAttributes();
-                    lp.preferredDisplayModeId = targetMode.getModeId();
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        lp.preferredRefreshRate = preferHighestHz ? targetMode.getRefreshRate() : 60.0f;
-                    }
-                    getWindow().setAttributes(lp);
+                    lastRequestedHighHz = preferHighestHz;
                     activeRefreshRateHz = preferHighestHz ? targetMode.getRefreshRate() : 60.0f;
                     activeGameModeLabel = preferHighestHz ? "HIGH_REFRESH" : "60FPS_SMOOTH";
+
+                    if (targetMode.getModeId() != currentPreferredModeId) {
+                        currentPreferredModeId = targetMode.getModeId();
+                        WindowManager.LayoutParams lp = getWindow().getAttributes();
+                        lp.preferredDisplayModeId = targetMode.getModeId();
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            lp.preferredRefreshRate = activeRefreshRateHz;
+                        }
+                        getWindow().setAttributes(lp);
+                    }
                 }
             }
         } catch (Exception ignored) {}
@@ -1463,6 +1476,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setHighRefreshRate(boolean enable) {
+            if (lastRequestedHighHz != null && lastRequestedHighHz == enable) return;
             mainHandler.post(() -> activateNativeRefreshRate(enable));
         }
 
@@ -1987,7 +2001,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v12.2: Clean Native Compositing + Background WebView Survival + Echo-Free Internal Game Audio).");
+  console.log("✅ Patched MainActivity.java (v12.2: Native WebView GPU Pipeline + Idempotent Refresh-Rate Lock).");
 
   // 4. Patch Pure-Black #000000 Cold Launch Theme for Android <= 11 AND Android 12+ (API 31+)
   const resDir = path.join(ROOT, "android", "app", "src", "main", "res");
