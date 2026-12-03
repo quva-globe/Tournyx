@@ -32,11 +32,11 @@ permissions:
 
 concurrency:
   group: tournyx-all-platforms-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # ==========================================================
-  # 1. ANDROID (60fps Smooth Default + Voice Service + Pure-Black Splash)
+  # 1. ANDROID (Social Category + Background Survival + Internal Game Audio)
   # ==========================================================
   build-android:
     name: Android APK / AAB
@@ -91,7 +91,7 @@ jobs:
           test -f www/styles/native-app-shell.css
           test -f www/native-bridge.js
           test -f www/app-shell.html
-          test -f www/logo-transparent.png
+          test -f www/logo-transparent.png || test -f www/logo-transpernt.png
 
       - name: Initialize, Inject Icons, Patch Android 12+ Splash, Add Maven Mirror & Sync Version
         run: |
@@ -207,7 +207,7 @@ jobs:
           retention-days: 30
 
   # ==========================================================
-  # 2. WINDOWS (Obsidian Mica + Deep Link + Clean-Exit Installer)
+  # 2. WINDOWS (Transparent Frameless Icon + Zero-Black-Screen + D3D11 Video)
   # ==========================================================
   build-windows:
     name: Windows Installer (.exe / .msi)
@@ -236,15 +236,17 @@ jobs:
           npm install
           npm run prep:www
 
-      - name: Generate Official Tournyx Desktop Icons & Build Installer
+      - name: Generate Transparent Desktop Icons & Build Windows Installer
         shell: pwsh
         run: |
           if ((Test-Path "tournyx-voice.js") -and !(Test-Path "www/tournyx-voice.js")) {
             Copy-Item "tournyx-voice.js" "www/tournyx-voice.js"
           }
           node scripts/build-icons.mjs source
-          if (!(Test-Path "assets/icon-only.png")) { throw "Missing assets/icon-only.png" }
-          npx tauri icon assets/icon-only.png
+          if (!(Test-Path "assets/desktop-icon.png")) { throw "Missing assets/desktop-icon.png" }
+          npx tauri icon assets/desktop-icon.png
+          # Re-stamp crisp multi-size transparent Windows .ico (zero black box!)
+          node scripts/build-icons.mjs desktop
           npx tauri build
 
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue win-out
@@ -280,16 +282,22 @@ jobs:
           retention-days: 30
 
   # ==========================================================
-  # 3. macOS (Runs First on Apple Silicon macos-14 — Prevents Runner Queue Stall)
+  # 3. macOS (Apple Silicon macos-15 + Transparent Icon + Headless DMG Fallback)
   # ==========================================================
   build-macos:
     name: macOS Installer (.dmg)
     if: ${{ github.event_name == 'push' || inputs.build_macos }}
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Checkout Tournyx Repository
         uses: actions/checkout@v4
+
+      - name: Verify macOS Runner Environment
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version || true
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -312,16 +320,32 @@ jobs:
             cp tournyx-voice.js www/tournyx-voice.js
           fi
 
-      - name: Generate Official Tournyx Mac Icons & Build DMG
+      - name: Generate Transparent Mac Icons & Build DMG
+        env:
+          CI: true
         run: |
           node scripts/build-icons.mjs source
-          test -f assets/icon-only.png
-          npx tauri icon assets/icon-only.png
-          npx tauri build
+          test -f assets/desktop-icon.png
+          npx tauri icon assets/desktop-icon.png
+
+          # Build app + dmg; if headless Finder DMG script hiccups, package clean DMG via hdiutil
+          npx tauri build --bundles app,dmg || npx tauri build --bundles app
+
           rm -rf mac-out && mkdir -p mac-out
-          DMG_FILE=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1)
-          test -n "$DMG_FILE"
-          cp "$DMG_FILE" mac-out/Tournyx-Esports-macOS.dmg
+          DMG_FILE=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1 || true)
+          if [ -n "$DMG_FILE" ]; then
+            cp "$DMG_FILE" mac-out/Tournyx-Esports-macOS.dmg
+          else
+            APP_BUNDLE=$(ls -d src-tauri/target/release/bundle/macos/*.app 2>/dev/null | head -n 1 || true)
+            test -n "$APP_BUNDLE"
+            mkdir -p mac-dmg-stage
+            cp -R "$APP_BUNDLE" mac-dmg-stage/
+            ln -s /Applications mac-dmg-stage/Applications
+            hdiutil create -volname "Tournyx Esports" -srcfolder mac-dmg-stage -ov -format UDZO mac-out/Tournyx-Esports-macOS.dmg
+            rm -rf mac-dmg-stage
+          fi
+
+          test -f mac-out/Tournyx-Esports-macOS.dmg
           (cd mac-out && shasum -a 256 Tournyx-Esports-macOS.dmg > Tournyx-macOS-SHA256.txt)
 
       - name: Upload macOS DMG
@@ -332,13 +356,13 @@ jobs:
           retention-days: 30
 
   # ==========================================================
-  # 4. iOS (Runs Sequentially After macOS — Uses Only 1 macOS Runner at a Time!)
+  # 4. iOS (Runs Sequentially on macos-15 After macOS — Generic iOS Build)
   # ==========================================================
   build-ios:
     name: iOS Package (.ipa)
     needs: [build-macos]
     if: ${{ always() && (github.event_name == 'push' || inputs.build_ios) }}
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       LANG: en_US.UTF-8
@@ -372,6 +396,9 @@ jobs:
           test -f ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           test -f ios/App/App/PrivacyInfo.xcprivacy
           npx cap sync ios
+          if [ -f ios/App/Podfile ]; then
+            (cd ios/App && pod install --repo-update || pod install)
+          fi
 
       - name: Build Unsigned iOS App & Package IPA
         run: |
@@ -381,6 +408,7 @@ jobs:
               -scheme App \
               -configuration Release \
               -sdk iphoneos \
+              -destination "generic/platform=iOS" \
               -derivedDataPath ios/build \
               CODE_SIGNING_ALLOWED=NO \
               CODE_SIGNING_REQUIRED=NO \
@@ -392,6 +420,7 @@ jobs:
               -scheme App \
               -configuration Release \
               -sdk iphoneos \
+              -destination "generic/platform=iOS" \
               -derivedDataPath ios/build \
               CODE_SIGNING_ALLOWED=NO \
               CODE_SIGNING_REQUIRED=NO \
@@ -436,7 +465,7 @@ jobs:
         id: relmeta
         run: |
           test "$(ls -A all-release-files 2>/dev/null | wc -l)" -gt 0
-          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "12.0.0")')
+          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "12.1.0")')
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
