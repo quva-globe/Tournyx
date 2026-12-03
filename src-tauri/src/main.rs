@@ -1,9 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use std::time::Duration;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager, WebviewUrl, WebviewWindowBuilder,
+    webview::PageLoadEvent,
+    Manager, Theme, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -54,6 +60,9 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            let shown_once = Arc::new(AtomicBool::new(false));
+            let shown_on_load = Arc::clone(&shown_once);
+
             let mut win_builder = WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -64,14 +73,24 @@ fn main() {
             .min_inner_size(960.0, 640.0)
             .resizable(true)
             .center()
-            .visible(false);
+            .theme(Some(Theme::Dark))
+            .visible(false)
+            .on_page_load(move |window, payload| {
+                if matches!(payload.event(), PageLoadEvent::Finished)
+                    && !shown_on_load.swap(true, Ordering::SeqCst)
+                {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            });
 
-            // Windows: Unlock Hardware HEVC/H.265 + MediaFoundation Video Decode, Autoplay & Low-Latency Audio
-            // Fixes mobile-recorded reels freezing on poster logo while progress bar moves on Windows PCs
+            // Windows WebView2:
+            // - Disables MediaFoundationClearPlayback & DirectCompositionVideoOverlays (fixes audio-only black videos on hybrid GPUs!)
+            // - Uses stable D3D11 ANGLE compositing + hardware HEVC decode + autoplay + zero background throttling during voice/screen share
             #[cfg(target_os = "windows")]
             {
                 win_builder = win_builder.additional_browser_args(
-                    "--autoplay-policy=no-user-gesture-required --enable-accelerated-video-decode --enable-gpu-rasterization --enable-features=PlatformHEVCDecoderSupport,MediaFoundationD3D11VideoCapture,MediaFoundationClearPlayback,HardwareMediaKeyHandling --disable-features=AudioServiceOutOfProcess",
+                    "--autoplay-policy=no-user-gesture-required --use-angle=d3d11 --enable-features=PlatformHEVCDecoderSupport,HardwareMediaKeyHandling --disable-features=MediaFoundationClearPlayback,DirectCompositionVideoOverlays,AudioServiceOutOfProcess --disable-background-timer-throttling --disable-renderer-backgrounding",
                 );
             }
 
@@ -84,7 +103,7 @@ fn main() {
                     .hidden_title(true);
             }
 
-            // Windows & Linux: Pure Black #000000 Zero-Flash Surface Matching Metallic Splash
+            // Windows & Linux: Solid Pure Black #000000 Surface (Zero Mica/WebView2 cold-boot black screen conflict)
             #[cfg(not(target_os = "macos"))]
             {
                 win_builder = win_builder.background_color(tauri::window::Color(0, 0, 0, 255));
@@ -98,14 +117,15 @@ fn main() {
                 let _ = apply_vibrancy(&window, NSVisualEffectMaterial::HudWindow, None, None);
             }
 
-            #[cfg(target_os = "windows")]
-            {
-                use window_vibrancy::apply_mica;
-                let _ = apply_mica(&window, Some(true));
-            }
-
-            // Show window only after OS dark/vibrancy styling is locked (zero white boot flash)
-            let _ = window.show();
+            // Safety Reveal Watchdog: guarantees window appears cleanly even if cold boot takes >1.5s
+            let app_handle_reveal = app.handle().clone();
+            let shown_fallback = Arc::clone(&shown_once);
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1600));
+                if !shown_fallback.swap(true, Ordering::SeqCst) {
+                    restore_main_window(&app_handle_reveal);
+                }
+            });
 
             // Forward cold-start deep links (e.g. OAuth callback or tournament invite link)
             if let Ok(Some(start_urls)) = app.deep_link().get_current() {
