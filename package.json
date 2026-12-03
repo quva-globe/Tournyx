@@ -1,20 +1,21 @@
 {
   "name": "tournyx-esports-app",
-  "version": "11.3.0",
+  "version": "12.2.0",
   "private": true,
   "description": "Tournyx Esports Cross-Platform App (Android, iOS, Windows, macOS)",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
+    "verify:native": "node --check scripts/prep-www.mjs && node --check scripts/patch-native.mjs && node --check native-bridge.js && node --check js/tournyx-cache-shield.js && node --check js/tournyx-festival-banner.js && node --check js/tournyx-guide.js && node --check js/tournyx-i18n.js",
     "build:icons": "node scripts/build-icons.mjs",
     "prep:www": "node scripts/prep-www.mjs",
-    "cap:sync": "npm run prep:www && npx cap sync",
-    "cap:android": "npm run prep:www && node scripts/patch-native.mjs android && node scripts/build-icons.mjs android && npx cap sync android && npx cap open android",
-    "cap:ios": "npm run prep:www && node scripts/patch-native.mjs ios && node scripts/build-icons.mjs ios && npx cap sync ios && npx cap open ios",
-    "tauri:icons": "node scripts/build-icons.mjs source && npx tauri icon assets/icon-only.png",
-    "tauri:dev": "npm run prep:www && npx tauri dev",
-    "tauri:build": "npm run prep:www && npx tauri build"
+    "cap:sync": "npm run verify:native && npm run prep:www && npx cap sync",
+    "cap:android": "npm run verify:native && npm run prep:www && node scripts/build-icons.mjs android && node scripts/patch-native.mjs android && npx cap sync android && npx cap open android",
+    "cap:ios": "npm run verify:native && npm run prep:www && node scripts/build-icons.mjs ios && node scripts/patch-native.mjs ios && npx cap sync ios && npx cap open ios",
+    "tauri:icons": "node scripts/build-icons.mjs source && npx tauri icon assets/desktop-icon.png && node scripts/build-icons.mjs desktop",
+    "tauri:dev": "npm run verify:native && npm run prep:www && npx tauri dev",
+    "tauri:build": "npm run verify:native && npm run prep:www && npx tauri build"
   },
   "dependencies": {
     "@capacitor/app": "^6.0.1",
@@ -22,8 +23,10 @@
     "@capacitor/core": "^6.1.2",
     "@capacitor/geolocation": "^6.0.1",
     "@capacitor/haptics": "^6.0.1",
+    "@capacitor/keyboard": "^6.0.0",
     "@capacitor/network": "^6.0.2",
     "@capacitor/preferences": "^6.0.2",
+    "@capacitor/share": "^6.0.0",
     "@capacitor/splash-screen": "^6.0.2",
     "@capacitor/status-bar": "^6.0.1"
   },
