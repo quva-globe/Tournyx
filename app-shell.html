@@ -2491,12 +2491,17 @@
           targetKey === "__sub__" ||
           (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
 
+        clearTimeout(window.__txNavLoadDebounce);
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
           if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
-          targetFrame.setAttribute("data-loaded-url", resolved);
-          loadedFrameKeys.add(targetKey);
-          targetFrame.src = resolved;
-          armFrameSelfHealWatchdog(targetFrame, resolved);
+          const loadDelay = enteringAuth || options.force === true ? 0 : 90;
+          window.__txNavLoadDebounce = setTimeout(() => {
+            if (activeFrameKey !== targetKey || currentPage !== resolved) return;
+            targetFrame.setAttribute("data-loaded-url", resolved);
+            loadedFrameKeys.add(targetKey);
+            targetFrame.src = resolved;
+            armFrameSelfHealWatchdog(targetFrame, resolved);
+          }, loadDelay);
         } else {
           hideTabBootSkeleton();
           attachUniversalFrameEnhancer(targetFrame, fileOnly);
