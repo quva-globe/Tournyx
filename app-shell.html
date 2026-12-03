@@ -979,12 +979,12 @@
         btn.textContent = highHzOn ? `${tier} • MAX HZ` : `${tier} • 60 FPS`;
       }
 
-      function requestNativeRefreshRate(tier) {
-        try {
-          const explicitHighHz = localStorage.getItem("tournyx_game_mode_120hz") === "true" && tier !== "lite";
-          window.TournyxAndroidBridge?.setHighRefreshRate?.(explicitHighHz);
-        } catch (e) {}
-      }
+     function requestNativeRefreshRate(tier) {
+  try {
+    const allowAdaptiveHighHz = tier !== "lite" && localStorage.getItem("tournyx_psm") !== "true";
+    window.TournyxAndroidBridge?.setHighRefreshRate?.(allowAdaptiveHighHz);
+  } catch (e) {}
+}
 
       function applyAdaptivePerfTier(manualTier) {
         const isManual = localStorage.getItem("tournyx_perf_auto") === "0";
@@ -2491,12 +2491,17 @@
           targetKey === "__sub__" ||
           (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
 
+        clearTimeout(window.__txNavLoadDebounce);
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
           if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
-          targetFrame.setAttribute("data-loaded-url", resolved);
-          loadedFrameKeys.add(targetKey);
-          targetFrame.src = resolved;
-          armFrameSelfHealWatchdog(targetFrame, resolved);
+          const loadDelay = enteringAuth || options.force === true ? 0 : 90;
+          window.__txNavLoadDebounce = setTimeout(() => {
+            if (activeFrameKey !== targetKey || currentPage !== resolved) return;
+            targetFrame.setAttribute("data-loaded-url", resolved);
+            loadedFrameKeys.add(targetKey);
+            targetFrame.src = resolved;
+            armFrameSelfHealWatchdog(targetFrame, resolved);
+          }, loadDelay);
         } else {
           hideTabBootSkeleton();
           attachUniversalFrameEnhancer(targetFrame, fileOnly);
