@@ -4,7 +4,7 @@
   const initialPathLower = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
   if (initialPathLower.endsWith("app-shell.html") || initialPathLower.endsWith("/app-shell")) return;
 
-  const APP_VERSION = "12.1.0";
+  const APP_VERSION = "12.2.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -151,7 +151,6 @@
     document.documentElement.dataset.txDedicatedApp = "1";
   }
 
-  // Desktop Shell Sidebar Coordination: hides duplicate in-page sidebars
   if (isInShell) {
     const syncDesktopShellClass = () => {
       const isDeskViewport = (topWin?.innerWidth || window.innerWidth) >= 1024;
@@ -173,7 +172,7 @@
         return JSON.parse(androidBridge.getGameEngineBoostInfo() || "{}");
       }
     } catch (e) {}
-    return { refreshRate: 60, gameMode: "60FPS_SMOOTH", hardwareAccelerated: true };
+    return { refreshRate: 60, gameMode: "SMOOTH_FLUID", hardwareAccelerated: true };
   }
 
   try {
@@ -189,7 +188,7 @@
   }
 
   // =========================================================================
-  // 0. BULLETPROOF TRUSTED-TAP-ONLY HAPTICS GATE
+  // 0. TRUSTED-TAP-ONLY HAPTICS GATE
   // =========================================================================
   let lastTrustedTapAt = 0;
   let lastHapticFiredAt = 0;
@@ -241,7 +240,7 @@
   }
 
   // =========================================================================
-  // 1. SMOOTH 60 FPS POWER-EFFICIENT ENGINE + DRAGGABLE VOICE STYLES
+  // 1. FLUID TOUCH & SCROLL ENGINE + DRAGGABLE VOICE STYLES
   // =========================================================================
   function injectTurboSmoothnessStyles() {
     if (document.getElementById("tx-turbo-smooth-css")) return;
@@ -261,26 +260,13 @@
       html.tx-scrolling #gamerParticlesCanvas,
       html.tx-scrolling #ambientParticlesCanvas,
       html.tx-scrolling #txParticlesCanvas {
-        opacity: 0.12 !important;
+        opacity: 0.10 !important;
       }
       html.tx-scrolling .glass-surface-hover:hover,
       html.tx-scrolling .clan-card:hover,
       html.tx-scrolling .tournament-card:hover,
       html.tx-scrolling .tourney-card:hover {
         transform: none !important;
-      }
-
-      .clan-card,
-      .tournament-card,
-      .tourney-card,
-      .feed-card,
-      .reward-sku-card,
-      [data-clan-card],
-      [data-tournament-card],
-      [data-feed-card] {
-        content-visibility: auto;
-        contain-intrinsic-size: auto 190px;
-        contain: layout style paint;
       }
 
       @media (max-width: 1023px) {
@@ -296,12 +282,12 @@
         }
       }
 
-      /* Universal Draggable Voice Dock Cursor & Anti-Select */
       [data-tx-voice-draggable="1"] {
         touch-action: none !important;
         user-select: none !important;
         -webkit-user-select: none !important;
         cursor: grab !important;
+        will-change: transform;
       }
       [data-tx-voice-draggable="1"].tx-is-dragging {
         cursor: grabbing !important;
@@ -311,7 +297,7 @@
 
       main, .sheet-scroll-body, .sheet-body, .overflow-y-auto {
         -webkit-overflow-scrolling: touch;
-        overscroll-behavior-y: contain;
+        overscroll-behavior-y: auto;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -327,10 +313,10 @@
       clearTimeout(scrollEndTimer);
       scrollEndTimer = setTimeout(() => {
         document.documentElement.classList.remove("tx-scrolling");
-      }, 140);
+      }, 120);
     };
     window.addEventListener("scroll", onScrollStart, { passive: true });
-    window.addEventListener("touchmove", onScrollStart, { passive: true });
+    window.addEventListener("touchstart", onScrollStart, { passive: true });
 
     window.addEventListener("message", (e) => {
       if (!isTrustedOrigin(e.origin)) return;
@@ -394,8 +380,8 @@
     }
     document.documentElement.setAttribute("data-perf-tier", t);
     try {
-      const explicitHighHz = localStorage.getItem("tournyx_game_mode_120hz") === "true" && t !== "lite";
-      androidBridge?.setHighRefreshRate?.(explicitHighHz);
+      const allowHighHz = t !== "lite" && localStorage.getItem("tournyx_psm") !== "true";
+      androidBridge?.setHighRefreshRate?.(allowHighHz);
     } catch (e) {}
     updateGraphicsLabelsInDom();
     return t;
@@ -403,8 +389,7 @@
 
   function getGraphicsBadgeText() {
     const t = (document.documentElement.getAttribute("data-perf-tier") || "balanced").toUpperCase();
-    const highHz = localStorage.getItem("tournyx_game_mode_120hz") === "true";
-    return highHz ? `${t} • MAX HZ` : `${t} • 60 FPS`;
+    return t === "LITE" ? "LITE • SAVER" : `${t} • FLUID`;
   }
 
   function updateGraphicsLabelsInDom() {
@@ -422,47 +407,13 @@
     syncPerfTier(nextTier, false);
     shellApi?.setPerfTier?.(nextTier, false);
     emitShellToast(
-      `Graphics set to ${nextTier.toUpperCase()} (Smooth 60 FPS)`,
+      `Graphics mode: ${nextTier.toUpperCase()}`,
       { tag: "GRAPHICS ENGINE", icon: "fa-gauge-high", key: "gfx_mode" }
     );
   }
 
-  let fpsWatchRaf = null;
-  function runStartupFpsWatchdog() {
-    if (!isAutoPerfEnabled() || sessionStorage.getItem("tx_fps_checked") === "1") return;
-    const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-    if (curTier === "lite") return;
-    sessionStorage.setItem("tx_fps_checked", "1");
-
-    let frames = 0;
-    let startTs = 0;
-    const sample = (ts) => {
-      if (document.hidden || document.documentElement.classList.contains("tx-tab-frozen")) {
-        fpsWatchRaf = null;
-        return;
-      }
-      if (!startTs) startTs = ts;
-      frames++;
-      const elapsed = ts - startTs;
-      if (elapsed >= 1200) {
-        fpsWatchRaf = null;
-        const fps = (frames * 1000) / Math.max(1, elapsed);
-        if (fps < 36 && isAutoPerfEnabled()) {
-          const stepped = curTier === "ultra" ? "balanced" : "lite";
-          localStorage.setItem("tournyx_perf_tier", stepped);
-          syncPerfTier(stepped, true);
-          shellApi?.setPerfTier?.(stepped, true);
-        }
-        return;
-      }
-      fpsWatchRaf = requestAnimationFrame(sample);
-    };
-    setTimeout(() => { fpsWatchRaf = requestAnimationFrame(sample); }, 1800);
-  }
-
   syncPerfTier();
   window.addEventListener("tournyx:perf-tier-change", (e) => syncPerfTier(e?.detail?.tier, e?.detail?.auto));
-  window.addEventListener("pagehide", () => { if (fpsWatchRaf) cancelAnimationFrame(fpsWatchRaf); });
 
   function escapeHtml(str) {
     return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
@@ -591,7 +542,7 @@
   // =========================================================================
   function buildDrawerMetaCardElement() {
     const highHz = localStorage.getItem("tournyx_game_mode_120hz") === "true";
-    const platLabel = platform.toUpperCase() + (highHz ? " • MAX HZ" : " • 60 FPS");
+    const platLabel = platform.toUpperCase() + (highHz ? " • MAX HZ" : " • FLUID");
     const lowDataOn = localStorage.getItem("tournyx_low_data") === "1";
 
     const card = document.createElement("div");
@@ -897,10 +848,10 @@
   let screenCtx = null;
   let screenStream = null;
   let screenDrawBusy = false;
+  let reusableFrameImg = null;
   let isScreenSharingNow = false;
   let streamDeviceAudioEnabled = localStorage.getItem("tournyx_stream_device_audio") !== "false";
 
-  // Web Audio Pipeline for Android Internal Game Audio (Zero Echo, Low Latency)
   let screenAudioCtx = null;
   let screenAudioGain = null;
   let screenAudioDest = null;
@@ -927,11 +878,9 @@
       screenAudioGain = screenAudioCtx.createGain();
       screenAudioGain.gain.value = streamDeviceAudioEnabled ? 1.0 : 0.0;
 
-      // Feed ONLY into MediaStreamDestination (never ctx.destination, preventing local echo!)
       screenAudioDest = screenAudioCtx.createMediaStreamDestination();
       screenAudioGain.connect(screenAudioDest);
 
-      // Keep the audio track continuously alive with an inaudible carrier pulse so WebRTC never stalls audio RTP
       const keepAliveOsc = screenAudioCtx.createOscillator();
       const keepAliveGain = screenAudioCtx.createGain();
       keepAliveOsc.frequency.value = 180;
@@ -1224,6 +1173,7 @@
     }
     screenCanvas = null;
     screenCtx = null;
+    reusableFrameImg = null;
     screenDrawBusy = false;
     applyAutoPrivacyShield(false);
     try { androidBridge?.stopScreenShare?.(); } catch (err) {}
@@ -1237,7 +1187,6 @@
     if ((!isNative && !isInShell) || !navigator.mediaDevices) return;
     if (currentPageFile() === "login.html") return;
 
-    // 1. ALL-PAGE Mic Audio Guard (Clans, Explore, Matches, Home — Mic Always Audible & Synced!)
     if (typeof navigator.mediaDevices.getUserMedia === "function" && !navigator.mediaDevices.__txGumWrapped) {
       const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.__txGumWrapped = true;
@@ -1269,7 +1218,6 @@
       };
     }
 
-    // 2. Desktop Screen Share + System/Device Audio Capture (Works Across ALL Pages!)
     if (isDesktopNative && typeof navigator.mediaDevices.getDisplayMedia === "function" && !navigator.mediaDevices.__txGdmWrapped) {
       const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.__txGdmWrapped = true;
@@ -1306,7 +1254,6 @@
       };
     }
 
-    // 3. Android Native Screen Share + Internal Game/Device Audio Capture (Works Across ALL Pages!)
     if (platform === "android" && androidBridge?.requestScreenShare) {
       navigator.mediaDevices.getDisplayMedia = function(constraints) {
         return new Promise((resolve, reject) => {
@@ -1345,9 +1292,19 @@
           screenCtx.fillStyle = "#050508";
           screenCtx.fillRect(0, 0, w, h);
 
+          reusableFrameImg = new Image();
+          reusableFrameImg.onload = () => {
+            try {
+              if (screenCtx && screenCanvas) {
+                screenCtx.drawImage(reusableFrameImg, 0, 0, screenCanvas.width, screenCanvas.height);
+              }
+            } catch (err) {}
+            screenDrawBusy = false;
+          };
+          reusableFrameImg.onerror = () => { screenDrawBusy = false; };
+
           screenStream = screenCanvas.captureStream(qos.maxFps || 28);
 
-          // Attach live Android Internal Game/Device Audio track into screenStream so teammates hear it!
           const gameAudioTrack = createAndroidScreenAudioTrack();
           if (gameAudioTrack) {
             screenStream.addTrack(gameAudioTrack);
@@ -1367,7 +1324,7 @@
               teardownAndroidScreenAudioPipeline();
               applyAutoPrivacyShield(false);
               try { androidBridge.stopScreenShare(); } catch (err) {}
-              screenStream = null; screenCanvas = null; screenCtx = null; screenDrawBusy = false;
+              screenStream = null; screenCanvas = null; screenCtx = null; reusableFrameImg = null; screenDrawBusy = false;
             };
           });
           resolve(screenStream);
@@ -1391,32 +1348,12 @@
       });
 
       window.addEventListener("tournyx:screen-frame", (e) => {
-        if (screenDrawBusy || !screenCtx || !screenCanvas || !e?.detail?.jpg) return;
+        if (screenDrawBusy || !screenCtx || !screenCanvas || !reusableFrameImg || !e?.detail?.jpg) return;
         screenDrawBusy = true;
-        const dataUrl = "data:image/jpeg;base64," + e.detail.jpg;
-        if (typeof window.createImageBitmap === "function") {
-          fetch(dataUrl)
-            .then((r) => r.blob())
-            .then((b) => createImageBitmap(b))
-            .then((bmp) => {
-              try { screenCtx.drawImage(bmp, 0, 0, screenCanvas.width, screenCanvas.height); } catch (err) {}
-              try { bmp.close(); } catch (err) {}
-              screenDrawBusy = false;
-            })
-            .catch(() => { screenDrawBusy = false; });
-        } else {
-          const img = new Image();
-          img.onload = () => {
-            try { screenCtx.drawImage(img, 0, 0, screenCanvas.width, screenCanvas.height); } catch (err) {}
-            screenDrawBusy = false;
-          };
-          img.onerror = () => { screenDrawBusy = false; };
-          img.src = dataUrl;
-        }
+        reusableFrameImg.src = "data:image/jpeg;base64," + e.detail.jpg;
       });
     }
 
-    // 4. All-Page Voice Control Sync (Mic + Speaker + Device Audio + Leave)
     document.addEventListener("click", (e) => {
       if (applyingNativeVoiceSync) return;
       const btn = e.target?.closest?.("button");
@@ -1469,11 +1406,8 @@
     });
   }
   installNativeMediaAndVoiceBridge();
-// === END NATIVE-BRIDGE PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
- // =========================================================================
+  // =========================================================================
   // 6B. UNIVERSAL DRAGGABLE VOICE LAYOUT ENGINE (WORKS ON EVERY PAGE!)
-  //     Makes #miniVoiceDock, #tx-voice-bar, #tournyx-voice-bar & any
-  //     [data-tx-voice-dock] smoothly draggable with persisted viewport clamp.
   // =========================================================================
   const VOICE_DOCK_POS_KEY = "tx_voice_dock_pos_v12";
 
@@ -1588,41 +1522,20 @@
       document.querySelectorAll(VOICE_DOCK_SELECTOR).forEach(makeVoiceElementDraggable);
     };
     bindAll();
-    setTimeout(bindAll, 500);
-    setTimeout(bindAll, 1400);
-
-    let dragObsTimer = null;
-    const dragObs = new MutationObserver(() => {
-      if (dragObsTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
-      dragObsTimer = setTimeout(() => {
-        dragObsTimer = null;
-        bindAll();
-      }, 400);
-    });
-    if (document.body) dragObs.observe(document.body, { childList: true });
+    setTimeout(bindAll, 600);
   }
 
   function optimizeOffscreenImages() {
-    const apply = (root) => {
+    const apply = () => {
       try {
-        root.querySelectorAll?.("img").forEach((img) => {
+        document.querySelectorAll("img").forEach((img) => {
           if (img.closest("header") || img.classList.contains("tx-splash-emblem-img")) return;
           if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
-          if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
         });
       } catch (e) {}
     };
-    apply(document);
-
-    let batchTimer = null;
-    const imgObs = new MutationObserver(() => {
-      if (batchTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
-      batchTimer = setTimeout(() => {
-        batchTimer = null;
-        apply(document);
-      }, 420);
-    });
-    if (document.body) imgObs.observe(document.body, { childList: true, subtree: true });
+    apply();
+    setTimeout(apply, 900);
   }
 
   // =========================================================================
@@ -1731,7 +1644,6 @@
       v.setAttribute("webkit-playsinline", "");
       v.playsInline = true;
 
-      // Force clean hardware layer compositing on Windows WebView2 (prevents black video + sound-only!)
       if (isDesktopNative && !v.style.transform) {
         v.style.transform = "translateZ(0)";
         v.style.backfaceVisibility = "hidden";
@@ -1788,7 +1700,6 @@
             const resumeAt = Math.max(0, v.currentTime || 0);
             const curSrc = v.currentSrc || v.getAttribute("src") || "";
             if (curSrc && /^https?:\/\//i.test(curSrc)) {
-              // Nudge WebView2 compositor layer before reload
               v.style.transform = "translate3d(0,0,0.01px)";
               v.load();
               v.addEventListener("canplay", () => {
@@ -1851,22 +1762,11 @@
     };
 
     sweep();
-    setTimeout(sweep, 600);
-    setTimeout(sweep, 1500);
-
-    let vBatchTimer = null;
-    const vObs = new MutationObserver(() => {
-      if (vBatchTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
-      vBatchTimer = setTimeout(() => {
-        vBatchTimer = null;
-        sweep();
-      }, 360);
-    });
-    vObs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(sweep, 750);
 
     window.addEventListener("message", (e) => {
       if (e?.data?.type === "TX_TAB_ACTIVATED") {
-        setTimeout(sweep, 140);
+        setTimeout(sweep, 120);
       }
     });
   }
@@ -2095,8 +1995,7 @@
   }
 
   // =========================================================================
-  // 11. ANTI-FREEZE UNIVERSAL OVERLAY, BACK HANDLER & DOCK SYNC
-  //     (ZERO subtree style observation -> Eliminates Desktop & Mobile Freezes!)
+  // 11. UNIVERSAL OVERLAY, BACK HANDLER & DOCK SYNC
   // =========================================================================
   function isTrulyOnScreenOverlay(el) {
     if (!el || el.classList.contains("hidden")) return false;
@@ -2308,7 +2207,6 @@
       }
     }, true);
 
-    // Mobile Dock Overlay Sync ONLY (Desktop has no mobile dock -> zero wasted observer CPU!)
     if (!isInShell || !isMobileNative || page === "login.html") return;
 
     let lastOverlayHidden = null;
@@ -2341,7 +2239,6 @@
       scanTimer = setTimeout(runOverlayScan, 60);
     };
 
-    // Watch ONLY body class (NO subtree, NO style attribute!)
     const bodyObs = new MutationObserver(scheduleOverlayScan);
     bodyObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
@@ -2546,7 +2443,7 @@
       eligible = false;
       const dx = (e.changedTouches[0]?.clientX || 0) - sx;
       const dy = Math.abs((e.changedTouches[0]?.clientY || 0) - sy);
-      if (Math.abs(dx) >= 88 && dy < 42) {
+      if (Math.abs(dx) >= 96 && dy < 38) {
         window.parent.postMessage({ type: "TX_STEP_TAB", delta: dx < 0 ? 1 : -1 }, window.location.origin);
       }
     }, { passive: true });
@@ -2799,7 +2696,6 @@
       initUniversalDraggableVoiceDocks();
       mountDesktopPersistentSidebar();
       injectSidebarVersionAndGraphics();
-      runStartupFpsWatchdog();
       document.addEventListener("keydown", (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCommandPalette(); }
         else if (e.key === "Escape" && document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
@@ -2852,10 +2748,10 @@
       });
     };
     sweep();
-    setTimeout(sweep, 80);
-    setTimeout(sweep, 260);
+    setTimeout(sweep, 120);
   }
-function initPullToRefresh() {
+
+  function initPullToRefresh() {
     if (!isMobileNative) return;
     const page = currentPageFile();
     if (page === "reels.html" || page === "login.html") return;
@@ -2899,7 +2795,6 @@ function initPullToRefresh() {
 
       let ranHandler = false;
       try {
-        // 1. Call page-specific live sync functions directly (zero white flash!)
         const directSyncFns = [
           window.__txPullRefresh,
           window.syncRegisteredMatches ? () => window.syncRegisteredMatches(true) : null,
@@ -2916,24 +2811,22 @@ function initPullToRefresh() {
           ranHandler = true;
           await Promise.race([
             Promise.resolve().then(() => directSyncFns[0]()),
-            new Promise((r) => setTimeout(r, 2500))
+            new Promise((r) => setTimeout(r, 2000))
           ]);
         } else {
-          // 2. Tap page's own live sync icon button if present
           const syncBtn = document.querySelector("#syncSpinIcon")?.closest("button");
           if (syncBtn && !syncBtn.disabled) {
             ranHandler = true;
             syncBtn.click();
-            await new Promise((r) => setTimeout(r, 700));
+            await new Promise((r) => setTimeout(r, 500));
           } else {
-            // 3. Dispatch custom refresh event; if unhandled, perform smooth shell reload
             const ev = new CustomEvent("tournyx:pull-refresh", { cancelable: true });
             window.dispatchEvent(ev);
             window.dispatchEvent(new Event("online"));
             if (!ev.defaultPrevented && isInShell) {
               window.parent.postMessage({ type: "TX_SOFT_RELOAD_TAB", page }, window.location.origin);
             }
-            await new Promise((r) => setTimeout(r, 650));
+            await new Promise((r) => setTimeout(r, 450));
           }
         }
       } catch (e) {}
@@ -2946,7 +2839,7 @@ function initPullToRefresh() {
         if (iconEl) iconEl.className = "fa-solid fa-arrow-down";
         if (textEl) textEl.textContent = "Pull to refresh";
         refreshing = false;
-      }, 420);
+      }, 260);
     }
 
     window.addEventListener("touchstart", (e) => {
@@ -2955,7 +2848,7 @@ function initPullToRefresh() {
         tracking = false;
         return;
       }
-      if (isBlockedStartTarget(e.target) || getTrueScrollTop(e.target) > 2) {
+      if (isBlockedStartTarget(e.target) || getTrueScrollTop(e.target) > 1) {
         tracking = false;
         return;
       }
@@ -2971,7 +2864,7 @@ function initPullToRefresh() {
       const dy = e.touches[0].clientY - startY;
       const dx = Math.abs(e.touches[0].clientX - startX);
 
-      if (dy <= 6 || dx > dy * 1.15 || getTrueScrollTop(e.target) > 2) {
+      if (dy <= 10 || dx > dy * 1.15 || getTrueScrollTop(e.target) > 1) {
         if (pullDist > 0) {
           pill.classList.remove("is-visible");
           pill.style.transform = "translate3d(-50%, -68px, 0)";
@@ -2981,10 +2874,9 @@ function initPullToRefresh() {
         return;
       }
 
-      // Prevent Android WebView from swallowing downward pull gesture
-      if (dy > 14 && e.cancelable) e.preventDefault();
+      if (dy > 24 && e.cancelable) e.preventDefault();
 
-      pullDist = Math.min(110, Math.pow(Math.max(0, dy - 10), 0.88));
+      pullDist = Math.min(110, Math.pow(Math.max(0, dy - 14), 0.88));
       const ready = pullDist >= THRESHOLD;
       const iconEl = pill.querySelector("#txPtrIcon");
       const textEl = pill.querySelector("#txPtrText");
@@ -3053,7 +2945,6 @@ function initPullToRefresh() {
     const pageSlug = page.replace(/\.html$/i, "").replace(/[^a-z0-9_-]/gi, "");
     document.body.classList.add("is-native-app", `platform-${platform}`, `tx-page-${pageSlug}`, "tx-page-entering");
 
-    // Notify shell ONLY after stylesheet + initial layout paint have settled (zero raw DOM flash!)
     if (isInShell) {
       const notifyPainted = () => {
         requestAnimationFrame(() => {
@@ -3062,16 +2953,19 @@ function initPullToRefresh() {
           });
         });
       };
-      if (document.readyState === "complete") notifyPainted();
-      else window.addEventListener("load", notifyPainted, { once: true });
+      notifyPainted();
+      if (document.readyState !== "complete") {
+        window.addEventListener("load", notifyPainted, { once: true });
+      }
     }
+
     const isPrimary = PRIMARY_DOCK_PAGES.has(page);
     if (isMobileNative && isPrimary) {
       document.body.classList.add("tx-has-dock");
     } else if (isMobileNative && page !== "login.html") {
       document.body.classList.add("tx-subpage-locked");
     }
-    setTimeout(() => document.body.classList.remove("tx-page-entering"), 140);
+    setTimeout(() => document.body.classList.remove("tx-page-entering"), 120);
 
     initScrollBoostAccelerator();
     optimizeOffscreenImages();
@@ -3087,7 +2981,6 @@ function initPullToRefresh() {
     initCrossPlatformVideoHeal();
     initPullToRefresh();
     initEdgeSwipeTabs();
-    runStartupFpsWatchdog();
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && !hasActiveLocalVoiceOrScreen()) {
@@ -3106,8 +2999,8 @@ function initPullToRefresh() {
       });
     }
 
-    setTimeout(maybeDispatchWelcomeAndWelcomeBack, 1400);
-    setTimeout(checkAppUpdateSoft, 3600);
+    setTimeout(maybeDispatchWelcomeAndWelcomeBack, 2200);
+    setTimeout(checkAppUpdateSoft, 5500);
   }
 
   if (document.readyState === "loading") {
