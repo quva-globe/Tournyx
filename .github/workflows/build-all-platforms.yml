@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   # ==========================================================
-  # 1. ANDROID (Social Category + Background Survival + Internal Game Audio)
+  # 1. ANDROID (Local Bundle + Native GPU Pipeline + Voice/Game Audio)
   # ==========================================================
   build-android:
     name: Android APK / AAB
@@ -64,7 +64,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('package-lock.json', 'scripts/patch-native.mjs') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json', 'package-lock.json', 'scripts/patch-native.mjs') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
@@ -78,19 +78,28 @@ jobs:
             (yes || true) | "$SDKMGR" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Install Dependencies & Compile Local Bundle (www/)
+      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
         run: |
           npm install
+          npm run verify:native
           npm run prep:www
           if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
             cp tournyx-voice.js www/tournyx-voice.js
           fi
+          # Verify local-bundle integrity (never ship web sw.js or remote server.url!)
+          test ! -f www/sw.js
+          grep -q '"hostname": "app.tournyx.in"' capacitor.config.json
+          ! grep -q '"url":' capacitor.config.json
           test -f www/vendor/tournyx.min.css
           test -f www/vendor/tournyx-theme.css
           test -f www/vendor/native-app-shell.css
           test -f www/styles/native-app-shell.css
           test -f www/native-bridge.js
           test -f www/app-shell.html
+          test -f www/js/tournyx-cache-shield.js
+          test -f www/js/tournyx-festival-banner.js
+          test -f www/js/tournyx-guide.js
+          test -f www/js/tournyx-i18n.js
           test -f www/logo-transparent.png || test -f www/logo-transpernt.png
 
       - name: Initialize, Inject Icons, Patch Android 12+ Splash, Add Maven Mirror & Sync Version
@@ -207,7 +216,7 @@ jobs:
           retention-days: 30
 
   # ==========================================================
-  # 2. WINDOWS (Transparent Frameless Icon + Zero-Black-Screen + D3D11 Video)
+  # 2. WINDOWS (Transparent Frameless Icon + Zero-Black-Screen First Boot)
   # ==========================================================
   build-windows:
     name: Windows Installer (.exe / .msi)
@@ -231,14 +240,16 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Install Dependencies & Compile Local Bundle (www/)
+      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
         run: |
           npm install
+          npm run verify:native
           npm run prep:www
 
       - name: Generate Transparent Desktop Icons & Build Windows Installer
         shell: pwsh
         run: |
+          if (Test-Path "www/sw.js") { throw "www/sw.js must not be bundled in Tauri!" }
           if ((Test-Path "tournyx-voice.js") -and !(Test-Path "www/tournyx-voice.js")) {
             Copy-Item "tournyx-voice.js" "www/tournyx-voice.js"
           }
@@ -312,10 +323,12 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Install Dependencies & Compile Local Bundle (www/)
+      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
         run: |
           npm install
+          npm run verify:native
           npm run prep:www
+          test ! -f www/sw.js
           if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
             cp tournyx-voice.js www/tournyx-voice.js
           fi
@@ -328,7 +341,6 @@ jobs:
           test -f assets/desktop-icon.png
           npx tauri icon assets/desktop-icon.png
 
-          # Build app + dmg; if headless Finder DMG script hiccups, package clean DMG via hdiutil
           npx tauri build --bundles app,dmg || npx tauri build --bundles app
 
           rm -rf mac-out && mkdir -p mac-out
@@ -375,10 +387,12 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Dependencies & Compile Local Bundle (www/)
+      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
         run: |
           npm install
+          npm run verify:native
           npm run prep:www
+          test ! -f www/sw.js
           if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
             cp tournyx-voice.js www/tournyx-voice.js
           fi
@@ -465,7 +479,7 @@ jobs:
         id: relmeta
         run: |
           test "$(ls -A all-release-files 2>/dev/null | wc -l)" -gt 0
-          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "12.1.0")')
+          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "12.2.0")')
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
@@ -481,8 +495,7 @@ jobs:
           name: "Tournyx Esports v${{ steps.relmeta.outputs.ver }}"
           body: |
             Automated multi-platform build of **Tournyx Esports v${{ steps.relmeta.outputs.ver }}**.
-            - Android APK / Signed APK / Play Store AAB
-            - Windows Setup `.exe` & `.msi`
-            - macOS `.dmg` & iOS `.ipa`
+            - Local-bundled zero-lag Capacitor 6 engine (Android APK / Signed APK / Play Store AAB & iOS IPA)
+            - Windows Tauri 2 first-launch cold-paint fix (`.exe` & `.msi`) & macOS `.dmg`
             - SHA-256 checksums included for every platform.
           files: all-release-files/*
