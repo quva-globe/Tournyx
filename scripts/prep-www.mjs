@@ -209,10 +209,15 @@ function patchHtmlForNative(html, flags, fileName) {
   // 1. Remove Web-Only AdSense & Service Worker registration inside local Native Apps
   out = out.replace(/<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi, "");
   out = out.replace(/<meta[^>]*name=["']google-adsense-account["'][^>]*>\s*/gi, "");
+  // Strip web-only OneSignal SDK & web redirect scripts inside Native Apps
+out = out.replace(/<script[^>]*cdn\.onesignal\.com[^>]*><\/script>\s*/gi, "");
+out = out.replace(/<script>\s*window\.OneSignalDeferred[\s\S]*?<\/script>\s*/gi, "");
+out = out.replace(/<script[^>]*app-redirect\.js[^>]*><\/script>\s*/gi, "");
   out = out.replace(
     /<script>\s*if\s*\(\s*["']serviceWorker["']\s+in\s+navigator\s*\)[\s\S]*?<\/script>\s*/gi,
     ""
   );
+  
 
   // 2. Make Google Fonts non-blocking so slow/offline cold starts never stall first paint
   out = out.replace(
