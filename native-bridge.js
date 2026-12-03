@@ -4,7 +4,7 @@
   const initialPathLower = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
   if (initialPathLower.endsWith("app-shell.html") || initialPathLower.endsWith("/app-shell")) return;
 
-  const APP_VERSION = "12.0.0";
+  const APP_VERSION = "12.1.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -40,6 +40,7 @@
     "tournyx_game_mode_120hz",
     "tournyx_flag_secure",
     "tournyx_offline_matches_v10",
+    "tournyx_stream_device_audio",
     "tx_onboard_v6_done",
     "tx_app_tour_v1_done",
     "tx_perms_boot_v2"
@@ -89,6 +90,8 @@
     "bgVideo",
     "auroraWebNav",
     "miniVoiceDock",
+    "tx-voice-bar",
+    "tournyx-voice-bar",
     "tx-floating-voice-pill"
   ]);
 
@@ -143,9 +146,12 @@
 
   document.documentElement.dataset.txPlatform = platform;
   document.documentElement.dataset.txNative = isNative ? "true" : "false";
-  if (isNative || isInShell) document.documentElement.classList.add("is-native-app");
+  if (isNative || isInShell) {
+    document.documentElement.classList.add("is-native-app");
+    document.documentElement.dataset.txDedicatedApp = "1";
+  }
 
-  // Desktop Shell Sidebar Coordination: hides duplicate in-page sidebars (e.g. withdraw.html, settings.html)
+  // Desktop Shell Sidebar Coordination: hides duplicate in-page sidebars
   if (isInShell) {
     const syncDesktopShellClass = () => {
       const isDeskViewport = (topWin?.innerWidth || window.innerWidth) >= 1024;
@@ -155,7 +161,6 @@
     window.addEventListener("resize", syncDesktopShellClass, { passive: true });
   }
 
-  // Hard Auth Lock Signal: immediately notify app-shell.html if login.html is loaded
   if (isInShell && currentPageFile() === "login.html") {
     try {
       window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin);
@@ -168,7 +173,7 @@
         return JSON.parse(androidBridge.getGameEngineBoostInfo() || "{}");
       }
     } catch (e) {}
-    return { refreshRate: 60, gameMode: "STANDARD", hardwareAccelerated: true };
+    return { refreshRate: 60, gameMode: "60FPS_SMOOTH", hardwareAccelerated: true };
   }
 
   try {
@@ -236,7 +241,7 @@
   }
 
   // =========================================================================
-  // 1. SMOOTH 60 FPS POWER-EFFICIENT ENGINE + HIGH-SPEC DEVICE DETECTOR
+  // 1. SMOOTH 60 FPS POWER-EFFICIENT ENGINE + DRAGGABLE VOICE STYLES
   // =========================================================================
   function injectTurboSmoothnessStyles() {
     if (document.getElementById("tx-turbo-smooth-css")) return;
@@ -291,6 +296,19 @@
         }
       }
 
+      /* Universal Draggable Voice Dock Cursor & Anti-Select */
+      [data-tx-voice-draggable="1"] {
+        touch-action: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        cursor: grab !important;
+      }
+      [data-tx-voice-draggable="1"].tx-is-dragging {
+        cursor: grabbing !important;
+        transition: none !important;
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.90), 0 0 0 1.5px rgba(56, 189, 248, 0.65) !important;
+      }
+
       main, .sheet-scroll-body, .sheet-body, .overflow-y-auto {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-y: contain;
@@ -319,40 +337,17 @@
       if (e?.data?.type === "TX_TAB_STATE") {
         const frozen = Boolean(e.data.frozen);
         document.documentElement.classList.toggle("tx-tab-frozen", frozen);
-        if (frozen && currentPageFile() !== "clans.html") {
+        if (frozen && !hasActiveLocalVoiceOrScreen()) {
           document.querySelectorAll("video").forEach((v) => {
             try { if (!v.paused) v.pause(); } catch (err) {}
           });
         }
-      } else if (e?.data?.type === "TX_TAB_HIDDEN" && currentPageFile() !== "clans.html") {
+      } else if (e?.data?.type === "TX_TAB_HIDDEN" && !hasActiveLocalVoiceOrScreen()) {
         document.querySelectorAll("video").forEach((v) => {
           try { if (!v.paused) v.pause(); } catch (err) {}
         });
       }
     });
-  }
-
-  function optimizeOffscreenImages() {
-    const apply = (root) => {
-      try {
-        root.querySelectorAll?.("img").forEach((img) => {
-          if (img.closest("header") || img.classList.contains("tx-splash-emblem-img")) return;
-          if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
-          if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
-        });
-      } catch (e) {}
-    };
-    apply(document);
-
-    let batchTimer = null;
-    const imgObs = new MutationObserver(() => {
-      if (batchTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
-      batchTimer = setTimeout(() => {
-        batchTimer = null;
-        apply(document);
-      }, 320);
-    });
-    if (document.body) imgObs.observe(document.body, { childList: true, subtree: true });
   }
 
   function isHighSpecDevice() {
@@ -377,11 +372,9 @@
     const reduce = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
     const saveData = Boolean(navigator.connection?.saveData);
     if (reduce || saveData || localStorage.getItem("tournyx_psm") === "true") return "lite";
-
     const mem = Number(navigator.deviceMemory) || 4;
     const cores = Number(navigator.hardwareConcurrency) || 4;
     if (mem <= 2 || cores <= 4) return "lite";
-    // Always default to smooth, battery-friendly "balanced" (60 FPS)
     return "balanced";
   }
 
@@ -401,7 +394,6 @@
     }
     document.documentElement.setAttribute("data-perf-tier", t);
     try {
-      // Strictly stay at smooth 60 FPS unless the user explicitly enabled high-refresh
       const explicitHighHz = localStorage.getItem("tournyx_game_mode_120hz") === "true" && t !== "lite";
       androidBridge?.setHighRefreshRate?.(explicitHighHz);
     } catch (e) {}
@@ -587,7 +579,11 @@
   }
   initRuntimeSelfHealer();
 
-  const TournyxLoader = { bar() {}, show() {}, hide() {} };
+  const TournyxLoader = {
+    bar() {},
+    show(lbl) { try { shellApi?.showLoader?.(lbl); } catch (e) {} },
+    hide() { try { shellApi?.hideLoader?.(); } catch (e) {} }
+  };
   window.TournyxLoader = TournyxLoader;
 
   // =========================================================================
@@ -604,7 +600,7 @@
     card.innerHTML = `
       <div class="tx-drawer-meta-row">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx" style="width:24px;height:24px;object-fit:contain;flex-shrink:0;">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx" style="width:24px;height:24px;object-fit:contain;flex-shrink:0;">
           <div style="min-width:0;">
             <div style="font-size:11.5px;font-weight:800;color:#FFFFFF;line-height:1.15;">Tournyx Esports</div>
             <div style="font-family:JetBrains Mono,monospace;font-size:9.5px;color:#38BDF8;font-weight:700;">v${escapeHtml(APP_VERSION)} • ${escapeHtml(platLabel)}</div>
@@ -674,7 +670,7 @@
     aside.setAttribute("aria-label", "Tournyx Desktop Navigation");
     aside.innerHTML = `
       <a href="index.html" class="tx-sb-brand">
-        <img src="logo-transparent.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx">
+        <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx">
         <div>
           <div class="tx-sb-brand-name">TOURNYX</div>
           <div style="font-size:9px;letter-spacing:0.18em;color:#38BDF8;font-family:JetBrains Mono,monospace;">v${escapeHtml(APP_VERSION)} • ARENA</div>
@@ -889,7 +885,8 @@
   installSupabaseOAuthHook();
 
   // =========================================================================
-  // 6. HIGH-BITRATE 720p–1080p HD SCREEN SHARE QoS, CLAN VOICE & UNFREEZE GUARD
+  // 6. ALL-PAGE VOICE + ADAPTIVE LOW-LATENCY SCREEN SHARE + ANDROID INTERNAL
+  //    GAME AUDIO (PCM16 -> LIVE WEBRTC AUDIO TRACK) + SIMULTANEOUS MIC AUDIO
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
@@ -901,19 +898,135 @@
   let screenStream = null;
   let screenDrawBusy = false;
   let isScreenSharingNow = false;
+  let streamDeviceAudioEnabled = localStorage.getItem("tournyx_stream_device_audio") !== "false";
+
+  // Web Audio Pipeline for Android Internal Game Audio (Zero Echo, Low Latency)
+  let screenAudioCtx = null;
+  let screenAudioGain = null;
+  let screenAudioDest = null;
+  let screenAudioNextPlayTime = 0;
+  let screenAudioTrack = null;
+
+  function hasActiveLocalVoiceOrScreen() {
+    if (isScreenSharingNow) return true;
+    for (const t of liveMicTracks) {
+      if (t && t.readyState === "live") return true;
+    }
+    return false;
+  }
+
+  function createAndroidScreenAudioTrack() {
+    teardownAndroidScreenAudioPipeline();
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      screenAudioCtx = new Ctx({ sampleRate: 48000, latencyHint: "interactive" });
+      if (screenAudioCtx.state === "suspended") {
+        screenAudioCtx.resume().catch(() => {});
+      }
+      screenAudioGain = screenAudioCtx.createGain();
+      screenAudioGain.gain.value = streamDeviceAudioEnabled ? 1.0 : 0.0;
+
+      // Feed ONLY into MediaStreamDestination (never ctx.destination, preventing local echo!)
+      screenAudioDest = screenAudioCtx.createMediaStreamDestination();
+      screenAudioGain.connect(screenAudioDest);
+
+      // Keep the audio track continuously alive with an inaudible carrier pulse so WebRTC never stalls audio RTP
+      const keepAliveOsc = screenAudioCtx.createOscillator();
+      const keepAliveGain = screenAudioCtx.createGain();
+      keepAliveOsc.frequency.value = 180;
+      keepAliveGain.gain.value = 0.00001;
+      keepAliveOsc.connect(keepAliveGain);
+      keepAliveGain.connect(screenAudioGain);
+      keepAliveOsc.start();
+      screenAudioCtx.__txKeepAliveOsc = keepAliveOsc;
+
+      screenAudioNextPlayTime = screenAudioCtx.currentTime + 0.03;
+      screenAudioTrack = screenAudioDest.stream.getAudioTracks()[0] || null;
+      if (screenAudioTrack) {
+        screenAudioTrack.enabled = Boolean(streamDeviceAudioEnabled);
+      }
+      return screenAudioTrack;
+    } catch (e) {
+      teardownAndroidScreenAudioPipeline();
+      return null;
+    }
+  }
+
+  function teardownAndroidScreenAudioPipeline() {
+    try { screenAudioCtx?.__txKeepAliveOsc?.stop?.(); } catch (e) {}
+    try { screenAudioTrack?.stop?.(); } catch (e) {}
+    try { screenAudioCtx?.close?.(); } catch (e) {}
+    screenAudioTrack = null;
+    screenAudioDest = null;
+    screenAudioGain = null;
+    screenAudioCtx = null;
+    screenAudioNextPlayTime = 0;
+  }
+
+  function feedAndroidPcm16Chunk(detail) {
+    if (!detail?.pcm || !screenAudioCtx || !screenAudioGain || !streamDeviceAudioEnabled) return;
+    try {
+      if (screenAudioCtx.state === "suspended") {
+        screenAudioCtx.resume().catch(() => {});
+      }
+      const bin = atob(detail.pcm);
+      const byteLen = bin.length;
+      const sampleCount = Math.floor(byteLen / 2);
+      if (sampleCount <= 0) return;
+
+      const sr = Number(detail.sampleRate) || 48000;
+      const audioBuf = screenAudioCtx.createBuffer(1, sampleCount, sr);
+      const chData = audioBuf.getChannelData(0);
+
+      for (let i = 0; i < sampleCount; i++) {
+        const lo = bin.charCodeAt(i * 2) & 0xff;
+        const hi = bin.charCodeAt(i * 2 + 1) & 0xff;
+        let sample = (hi << 8) | lo;
+        if (sample >= 0x8000) sample -= 0x10000;
+        chData[i] = sample / 32768.0;
+      }
+
+      const src = screenAudioCtx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(screenAudioGain);
+
+      const now = screenAudioCtx.currentTime;
+      if (screenAudioNextPlayTime < now + 0.01 || screenAudioNextPlayTime > now + 0.22) {
+        screenAudioNextPlayTime = now + 0.025;
+      }
+      src.start(screenAudioNextPlayTime);
+      screenAudioNextPlayTime += audioBuf.duration;
+    } catch (e) {}
+  }
+
+  function setLocalStreamDeviceAudio(enabled) {
+    streamDeviceAudioEnabled = Boolean(enabled);
+    try { localStorage.setItem("tournyx_stream_device_audio", streamDeviceAudioEnabled ? "true" : "false"); } catch (e) {}
+    if (screenAudioGain && screenAudioCtx) {
+      try { screenAudioGain.gain.setValueAtTime(streamDeviceAudioEnabled ? 1.0 : 0.0, screenAudioCtx.currentTime); } catch (e) {}
+    }
+    if (screenAudioTrack) {
+      screenAudioTrack.enabled = streamDeviceAudioEnabled;
+    }
+    if (screenStream) {
+      screenStream.getAudioTracks().forEach((t) => { t.enabled = streamDeviceAudioEnabled; });
+    }
+    try { androidBridge?.setStreamDeviceAudio?.(streamDeviceAudioEnabled); } catch (e) {}
+  }
 
   function computeAdaptiveQoSConfig() {
     const conn = navigator.connection || {};
     const eff = String(conn.effectiveType || "4g").toLowerCase();
     const downlink = Number(conn.downlink) || 10;
     const isWifi = conn.type === "wifi" || conn.type === "ethernet" || downlink >= 12;
-    const low = isLowDataMode() || eff === "2g" || eff === "slow-2g";
+    const low = isLowDataMode() || eff === "2g" || eff === "slow-2g" || eff === "3g" || downlink < 3.5;
 
     const profile = low
-      ? { maxShortSide: 720, frameIntervalMs: 66, jpegQuality: 74, maxBitrateKbps: 1500, maxFps: 15, label: "720p HD" }
+      ? { maxShortSide: 480, frameIntervalMs: 56, jpegQuality: 68, maxBitrateKbps: 900, maxFps: 20, label: "AUTO 480P" }
       : (isWifi
-        ? { maxShortSide: 1080, frameIntervalMs: 33, jpegQuality: 85, maxBitrateKbps: 3800, maxFps: 30, label: "1080p ULTRA" }
-        : { maxShortSide: 720, frameIntervalMs: 36, jpegQuality: 82, maxBitrateKbps: 2600, maxFps: 28, label: "720p+ HD" });
+        ? { maxShortSide: 1080, frameIntervalMs: 33, jpegQuality: 82, maxBitrateKbps: 3200, maxFps: 30, label: "1080P HD" }
+        : { maxShortSide: 720, frameIntervalMs: 36, jpegQuality: 78, maxBitrateKbps: 2000, maxFps: 28, label: "720P HD" });
 
     return {
       dscp: true,
@@ -936,23 +1049,23 @@
     const qos = computeAdaptiveQoSConfig().screenShare;
     try {
       if (videoTrack) {
-        try { videoTrack.contentHint = "detail"; } catch (e) {}
+        try { videoTrack.contentHint = "motion"; } catch (e) {}
       }
       const senders = pc.getSenders();
       for (const sender of senders) {
         if (!sender.track || sender.track.kind !== "video") continue;
         if (videoTrack && sender.track !== videoTrack) continue;
-        try { sender.track.contentHint = "detail"; } catch (e) {}
+        try { sender.track.contentHint = "motion"; } catch (e) {}
         const params = sender.getParameters ? sender.getParameters() : {};
         if (!Array.isArray(params.encodings) || !params.encodings.length) {
           params.encodings = [{}];
         }
-        params.encodings[0].maxBitrate = (qos.maxBitrateKbps || 2600) * 1000;
+        params.encodings[0].maxBitrate = (qos.maxBitrateKbps || 2000) * 1000;
         params.encodings[0].maxFramerate = qos.maxFps || 30;
         params.encodings[0].scaleResolutionDownBy = 1.0;
         params.encodings[0].priority = "high";
         params.encodings[0].networkPriority = "high";
-        params.degradationPreference = "maintain-resolution";
+        params.degradationPreference = "balanced";
         if (typeof sender.setParameters === "function") {
           await sender.setParameters(params).catch(() => {});
         }
@@ -971,8 +1084,8 @@
       OrigPC.prototype.addTrack = function(track, ...streams) {
         const sender = origAddTrack.call(this, track, ...streams);
         if (track && track.kind === "video") {
-          try { track.contentHint = "detail"; } catch (e) {}
-          setTimeout(() => applyHighQualityScreenSender(this, track), 260);
+          try { track.contentHint = "motion"; } catch (e) {}
+          setTimeout(() => applyHighQualityScreenSender(this, track), 240);
           this.addEventListener("iceconnectionstatechange", () => {
             if (this.iceConnectionState === "connected" || this.iceConnectionState === "completed") {
               applyHighQualityScreenSender(this, track);
@@ -993,14 +1106,14 @@
     } else if (localStorage.getItem("tournyx_profile_privacy") !== "true") {
       document.documentElement.classList.remove("privacy-shield-on");
     }
-    if (shellApi) shellApi.setVoiceState({ sharing: isScreenSharingNow });
+    if (shellApi) shellApi.setVoiceState({ sharing: isScreenSharingNow, deviceAudio: streamDeviceAudioEnabled });
   }
 
   function unlockFrozenVoiceUI() {
     try {
       document.documentElement.style.overflow = "";
       document.documentElement.style.pointerEvents = "";
-      document.body.classList.remove("modal-open", "overflow-hidden", "tx-voice-locked");
+      document.body.classList.remove("modal-open", "overflow-hidden", "tx-voice-locked", "tx-voice-room-open");
       document.body.style.overflow = "";
       document.body.style.pointerEvents = "";
       const mainEl = document.querySelector("main");
@@ -1025,20 +1138,6 @@
         }
       });
 
-      document.querySelectorAll("body > div").forEach((el) => {
-        if (el.id && IGNORED_FIXED_IDS.has(el.id)) return;
-        const st = window.getComputedStyle(el);
-        if (st.position !== "fixed") return;
-        const r = el.getBoundingClientRect();
-        if (r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9) {
-          const looksEmptyOrFaded = Number(st.opacity) <= 0.02 || (el.textContent || "").trim() === "";
-          if (looksEmptyOrFaded && st.pointerEvents !== "none") {
-            el.style.pointerEvents = "none";
-            el.style.display = "none";
-          }
-        }
-      });
-
       if (isInShell) {
         window.parent.postMessage({ type: "TX_VOICE_DISBANDED" }, window.location.origin);
         window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: false }, window.location.origin);
@@ -1048,7 +1147,7 @@
 
   function detectActiveRoomName() {
     try {
-      const explicit = document.querySelector("[data-room-title], #voiceRoomTitle, #activeRoomTitle, .voice-room-title");
+      const explicit = document.querySelector("[data-room-title], #vrTitle, #voiceRoomTitle, #activeRoomTitle, .voice-room-title");
       const t1 = explicit?.textContent?.trim();
       if (t1 && t1.length >= 2) return t1.slice(0, 42);
       const headings = document.querySelectorAll("#voiceRoomModal h2, #voiceRoomModal h3, #clanVoiceModal h2, #clanVoiceModal h3, .voice-room-header span");
@@ -1085,17 +1184,18 @@
   }
 
   function pushVoiceStateToShell() {
-    if (currentPageFile() !== "clans.html") return;
+    if (currentPageFile() === "login.html") return;
     const alive = Array.from(liveMicTracks).filter((t) => t.readyState === "live");
-    const isActive = alive.length > 0 && Date.now() >= voiceHangupCooldownUntil;
-    const isMuted = isActive ? readInPageMuteState() : false;
+    const isActive = (alive.length > 0 || isScreenSharingNow) && Date.now() >= voiceHangupCooldownUntil;
+    const isMuted = alive.length > 0 ? readInPageMuteState() : false;
 
     const payload = {
       active: isActive,
       roomName: detectActiveRoomName(),
       muted: isMuted,
       speaker: localSpeakerOn,
-      sharing: isScreenSharingNow
+      sharing: isScreenSharingNow,
+      deviceAudio: streamDeviceAudioEnabled
     };
 
     if (shellApi) shellApi.setVoiceState(payload);
@@ -1117,6 +1217,7 @@
     voiceHangupCooldownUntil = Date.now() + 5000;
     liveMicTracks.forEach((t) => { try { t.stop(); } catch (err) {} });
     liveMicTracks.clear();
+    teardownAndroidScreenAudioPipeline();
     if (screenStream) {
       try { screenStream.getTracks().forEach((t) => t.stop()); } catch (err) {}
       screenStream = null;
@@ -1133,9 +1234,11 @@
   }
 
   function installNativeMediaAndVoiceBridge() {
-    if (!isNative || !navigator.mediaDevices) return;
+    if ((!isNative && !isInShell) || !navigator.mediaDevices) return;
+    if (currentPageFile() === "login.html") return;
 
-    if (currentPageFile() === "clans.html" && typeof navigator.mediaDevices.getUserMedia === "function" && !navigator.mediaDevices.__txGumWrapped) {
+    // 1. ALL-PAGE Mic Audio Guard (Clans, Explore, Matches, Home — Mic Always Audible & Synced!)
+    if (typeof navigator.mediaDevices.getUserMedia === "function" && !navigator.mediaDevices.__txGumWrapped) {
       const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.__txGumWrapped = true;
 
@@ -1146,7 +1249,8 @@
             audio: {
               echoCancellation: true,
               noiseSuppression: localStorage.getItem("tournyx_voice_ns") !== "false",
-              autoGainControl: true
+              autoGainControl: true,
+              sampleRate: 48000
             }
           });
         }
@@ -1165,26 +1269,35 @@
       };
     }
 
+    // 2. Desktop Screen Share + System/Device Audio Capture (Works Across ALL Pages!)
     if (isDesktopNative && typeof navigator.mediaDevices.getDisplayMedia === "function" && !navigator.mediaDevices.__txGdmWrapped) {
       const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.__txGdmWrapped = true;
       navigator.mediaDevices.getDisplayMedia = async function(constraints) {
         const qos = computeAdaptiveQoSConfig().screenShare;
+        const wantDevAudio = constraints?.audio === false ? false : streamDeviceAudioEnabled;
         const hdConstraints = Object.assign({}, constraints || {}, {
           video: Object.assign(
             {
-              width: { min: 1280, ideal: qos.maxShortSide >= 1080 ? 1920 : 1280 },
-              height: { min: 720, ideal: qos.maxShortSide >= 1080 ? 1080 : 720 },
+              width: { ideal: qos.maxShortSide >= 1080 ? 1920 : 1280 },
+              height: { ideal: qos.maxShortSide >= 1080 ? 1080 : 720 },
               frameRate: { ideal: qos.maxFps || 30, max: 60 }
             },
             typeof constraints?.video === "object" ? constraints.video : {}
-          )
+          ),
+          audio: wantDevAudio
+            ? (typeof constraints?.audio === "object" ? constraints.audio : { echoCancellation: false, noiseSuppression: false, autoGainControl: false })
+            : false,
+          systemAudio: wantDevAudio ? "include" : "exclude"
         });
         const stream = await origGdm(hdConstraints).catch(() => origGdm(constraints));
+        screenStream = stream;
+        stream.getAudioTracks().forEach((at) => { at.enabled = Boolean(wantDevAudio); });
         applyAutoPrivacyShield(true);
         stream.getVideoTracks().forEach((vt) => {
-          try { vt.contentHint = "detail"; } catch (e) {}
+          try { vt.contentHint = "motion"; } catch (e) {}
           vt.addEventListener("ended", () => {
+            screenStream = null;
             applyAutoPrivacyShield(false);
             setTimeout(unlockFrozenVoiceUI, 150);
           }, { once: true });
@@ -1193,8 +1306,9 @@
       };
     }
 
+    // 3. Android Native Screen Share + Internal Game/Device Audio Capture (Works Across ALL Pages!)
     if (platform === "android" && androidBridge?.requestScreenShare) {
-      navigator.mediaDevices.getDisplayMedia = function() {
+      navigator.mediaDevices.getDisplayMedia = function(constraints) {
         return new Promise((resolve, reject) => {
           if (!navigator.onLine) {
             emitShellToast("Cannot start Screen Share while offline.", { error: true, key: "share_off" });
@@ -1205,8 +1319,11 @@
             reject(new DOMException("Screen share already in progress", "AbortError"));
             return;
           }
+          const wantDevAudio = constraints?.audio === false ? false : streamDeviceAudioEnabled;
+          streamDeviceAudioEnabled = Boolean(wantDevAudio);
           const qos = computeAdaptiveQoSConfig().screenShare;
           try {
+            androidBridge.setStreamDeviceAudio?.(streamDeviceAudioEnabled);
             androidBridge.setScreenShareProfile?.(qos.maxShortSide, qos.frameIntervalMs, qos.jpegQuality);
           } catch (e) {}
           screenSharePending = { resolve, reject, qos };
@@ -1219,7 +1336,7 @@
         const { resolve, reject, qos } = screenSharePending;
         screenSharePending = null;
         try {
-          const w = Math.max(720, Number(e?.detail?.width) || qos.maxShortSide);
+          const w = Math.max(480, Number(e?.detail?.width) || qos.maxShortSide);
           const h = Math.max(720, Number(e?.detail?.height) || Math.round(w * 1.77));
           screenCanvas = document.createElement("canvas");
           screenCanvas.width = w;
@@ -1229,29 +1346,48 @@
           screenCtx.fillRect(0, 0, w, h);
 
           screenStream = screenCanvas.captureStream(qos.maxFps || 28);
+
+          // Attach live Android Internal Game/Device Audio track into screenStream so teammates hear it!
+          const gameAudioTrack = createAndroidScreenAudioTrack();
+          if (gameAudioTrack) {
+            screenStream.addTrack(gameAudioTrack);
+          }
+
           applyAutoPrivacyShield(true);
-          emitShellToast(`Screen Share Live (${qos.label} • ${(qos.maxBitrateKbps / 1000).toFixed(1)} Mbps)`, { key: "share_live" });
+          emitShellToast(
+            `Screen Live (${qos.label})${gameAudioTrack && streamDeviceAudioEnabled ? " + Game Audio ON" : ""}`,
+            { key: "share_live" }
+          );
 
           screenStream.getVideoTracks().forEach((vt) => {
-            try { vt.contentHint = "detail"; } catch (err) {}
+            try { vt.contentHint = "motion"; } catch (err) {}
             const origStop = vt.stop.bind(vt);
             vt.stop = function() {
               origStop();
+              teardownAndroidScreenAudioPipeline();
               applyAutoPrivacyShield(false);
               try { androidBridge.stopScreenShare(); } catch (err) {}
               screenStream = null; screenCanvas = null; screenCtx = null; screenDrawBusy = false;
             };
           });
           resolve(screenStream);
-        } catch (err) { reject(err); }
+        } catch (err) {
+          teardownAndroidScreenAudioPipeline();
+          reject(err);
+        }
       });
 
       window.addEventListener("tournyx:screen-share-denied", () => {
         if (!screenSharePending) return;
         const { reject } = screenSharePending;
         screenSharePending = null;
+        teardownAndroidScreenAudioPipeline();
         applyAutoPrivacyShield(false);
         reject(new DOMException("Screen sharing permission denied", "NotAllowedError"));
+      });
+
+      window.addEventListener("tournyx:screen-audio", (e) => {
+        feedAndroidPcm16Chunk(e?.detail);
       });
 
       window.addEventListener("tournyx:screen-frame", (e) => {
@@ -1280,71 +1416,217 @@
       });
     }
 
-    if (currentPageFile() === "clans.html") {
-      document.addEventListener("click", (e) => {
-        if (applyingNativeVoiceSync) return;
-        const btn = e.target?.closest?.("button");
-        if (!btn) return;
-        const txt = (btn.textContent || "").trim().toLowerCase();
-        if (txt === "leave" || txt === "leave room" || txt === "hang up" || txt === "disband" || txt === "end room" || txt === "close room") {
-          forceStopLocalVoiceTracks();
-        } else if (txt === "mute" || txt === "unmute" || txt === "muted") {
-          setTimeout(pushVoiceStateToShell, 90);
-        } else if (txt === "speaker" || txt === "earpiece" || txt === "speaker on" || txt === "speaker off") {
+    // 4. All-Page Voice Control Sync (Mic + Speaker + Device Audio + Leave)
+    document.addEventListener("click", (e) => {
+      if (applyingNativeVoiceSync) return;
+      const btn = e.target?.closest?.("button");
+      if (!btn) return;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      if (txt === "leave" || txt === "leave room" || txt === "hang up" || txt === "disband" || txt === "end room" || txt === "close room") {
+        if (hasActiveLocalVoiceOrScreen()) forceStopLocalVoiceTracks();
+      } else if (txt === "mute" || txt === "unmute" || txt === "muted") {
+        if (hasActiveLocalVoiceOrScreen()) setTimeout(pushVoiceStateToShell, 90);
+      } else if (txt === "speaker" || txt === "earpiece" || txt === "speaker on" || txt === "speaker off") {
+        if (hasActiveLocalVoiceOrScreen()) {
           localSpeakerOn = !localSpeakerOn;
           try { androidBridge?.setSpeakerphone?.(localSpeakerOn); } catch (err) {}
           setTimeout(pushVoiceStateToShell, 90);
         }
-      }, true);
+      }
+    }, true);
 
-      window.addEventListener("DOMContentLoaded", () => {
-        const toastTargets = [document.getElementById("toast"), document.getElementById("customToast")].filter(Boolean);
-        if (!toastTargets.length) return;
-        const disbandWatch = new MutationObserver(() => {
-          const toastTxt = toastTargets.map((el) => el.textContent || "").join(" ").toLowerCase();
-          if (toastTxt.includes("disband") || toastTxt.includes("room ended") || toastTxt.includes("room closed")) {
-            forceStopLocalVoiceTracks();
+    window.addEventListener("message", (e) => {
+      if (!isTrustedOrigin(e.origin)) return;
+      const msg = e?.data;
+      if (!msg || msg.type !== "TX_SHELL_VOICE_ACTION") return;
+
+      applyingNativeVoiceSync = true;
+      try {
+        if (msg.action === "mute") {
+          const wantMuted = Boolean(msg.state?.muted);
+          const currentlyMuted = readInPageMuteState();
+          const muteBtn = findVoiceControlButton("mute");
+          if (muteBtn && currentlyMuted !== wantMuted) muteBtn.click();
+          liveMicTracks.forEach((t) => { if (t.readyState === "live") t.enabled = !wantMuted; });
+        } else if (msg.action === "speaker") {
+          const wantSpeaker = Boolean(msg.state?.speaker);
+          if (localSpeakerOn !== wantSpeaker) {
+            localSpeakerOn = wantSpeaker;
+            const spkBtn = findVoiceControlButton("speaker");
+            if (spkBtn) spkBtn.click();
           }
-        });
-        toastTargets.forEach((el) => disbandWatch.observe(el, { childList: true, subtree: true, characterData: true }));
-      });
-
-      window.addEventListener("message", (e) => {
-        if (!isTrustedOrigin(e.origin)) return;
-        const msg = e?.data;
-        if (!msg || msg.type !== "TX_SHELL_VOICE_ACTION") return;
-
-        applyingNativeVoiceSync = true;
-        try {
-          if (msg.action === "mute") {
-            const wantMuted = Boolean(msg.state?.muted);
-            const currentlyMuted = readInPageMuteState();
-            const muteBtn = findVoiceControlButton("mute");
-            if (muteBtn && currentlyMuted !== wantMuted) muteBtn.click();
-            liveMicTracks.forEach((t) => { if (t.readyState === "live") t.enabled = !wantMuted; });
-          } else if (msg.action === "speaker") {
-            const wantSpeaker = Boolean(msg.state?.speaker);
-            if (localSpeakerOn !== wantSpeaker) {
-              localSpeakerOn = wantSpeaker;
-              const spkBtn = findVoiceControlButton("speaker");
-              if (spkBtn) spkBtn.click();
-            }
-          } else if (msg.action === "leave") {
-            forceStopLocalVoiceTracks();
-            const leaveBtn = findVoiceControlButton("leave");
-            if (leaveBtn) leaveBtn.click();
-          }
-        } catch (err) {
-        } finally {
-          setTimeout(() => { applyingNativeVoiceSync = false; }, 140);
+        } else if (msg.action === "device_audio") {
+          setLocalStreamDeviceAudio(Boolean(msg.state?.deviceAudio));
+        } else if (msg.action === "leave") {
+          forceStopLocalVoiceTracks();
+          const leaveBtn = findVoiceControlButton("leave");
+          if (leaveBtn) leaveBtn.click();
         }
-      });
-    }
+      } catch (err) {
+      } finally {
+        setTimeout(() => { applyingNativeVoiceSync = false; }, 140);
+      }
+    });
   }
   installNativeMediaAndVoiceBridge();
+// === END NATIVE-BRIDGE PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+ // =========================================================================
+  // 6B. UNIVERSAL DRAGGABLE VOICE LAYOUT ENGINE (WORKS ON EVERY PAGE!)
+  //     Makes #miniVoiceDock, #tx-voice-bar, #tournyx-voice-bar & any
+  //     [data-tx-voice-dock] smoothly draggable with persisted viewport clamp.
+  // =========================================================================
+  const VOICE_DOCK_POS_KEY = "tx_voice_dock_pos_v12";
+
+  function clampVoiceDockPosition(el, x, y) {
+    const pad = 8;
+    const w = Math.max(120, el.offsetWidth || 280);
+    const h = Math.max(44, el.offsetHeight || 56);
+    const maxX = Math.max(pad, window.innerWidth - w - pad);
+    const maxY = Math.max(pad, window.innerHeight - h - pad);
+    return {
+      x: Math.max(pad, Math.min(maxX, Math.round(x))),
+      y: Math.max(pad, Math.min(maxY, Math.round(y)))
+    };
+  }
+
+  function applySavedVoiceDockPosition(el) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(VOICE_DOCK_POS_KEY) || "null");
+      if (!saved || typeof saved.x !== "number" || typeof saved.y !== "number") return;
+      const pos = clampVoiceDockPosition(el, saved.x, saved.y);
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
+      el.style.right = "auto";
+      el.style.bottom = "auto";
+      el.style.margin = "0";
+      el.style.transform = "none";
+    } catch (e) {}
+  }
+
+  function makeVoiceElementDraggable(el) {
+    if (!el || el.dataset.txVoiceDraggable === "1") return;
+    el.dataset.txVoiceDraggable = "1";
+
+    let activePid = null;
+    let startX = 0;
+    let startY = 0;
+    let origLeft = 0;
+    let origTop = 0;
+    let moved = false;
+
+    const onPointerDown = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target?.closest?.("button, a, input, select, textarea, [data-no-drag]")) return;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      activePid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      origLeft = r.left;
+      origTop = r.top;
+      moved = false;
+      try { el.setPointerCapture?.(e.pointerId); } catch (err) {}
+    };
+
+    const onPointerMove = (e) => {
+      if (activePid === null || e.pointerId !== activePid) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < 7) return;
+      if (!moved) {
+        moved = true;
+        el.classList.add("tx-is-dragging");
+        el.style.right = "auto";
+        el.style.bottom = "auto";
+        el.style.margin = "0";
+        el.style.transform = "none";
+      }
+      e.preventDefault();
+      const clamped = clampVoiceDockPosition(el, origLeft + dx, origTop + dy);
+      el.style.left = `${clamped.x}px`;
+      el.style.top = `${clamped.y}px`;
+    };
+
+    const onPointerEnd = (e) => {
+      if (activePid === null || e.pointerId !== activePid) return;
+      try { el.releasePointerCapture?.(e.pointerId); } catch (err) {}
+      activePid = null;
+      if (moved) {
+        el.classList.remove("tx-is-dragging");
+        const r = el.getBoundingClientRect();
+        try { localStorage.setItem(VOICE_DOCK_POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (err) {}
+        el.dataset.txJustDragged = "1";
+        setTimeout(() => { delete el.dataset.txJustDragged; }, 160);
+      }
+      moved = false;
+    };
+
+    el.addEventListener("pointerdown", onPointerDown, { passive: true });
+    el.addEventListener("pointermove", onPointerMove, { passive: false });
+    el.addEventListener("pointerup", onPointerEnd, { passive: true });
+    el.addEventListener("pointercancel", onPointerEnd, { passive: true });
+    el.addEventListener("click", (e) => {
+      if (el.dataset.txJustDragged === "1") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+
+    applySavedVoiceDockPosition(el);
+    window.addEventListener("resize", () => {
+      if (el.style.left && el.style.top) {
+        const clamped = clampVoiceDockPosition(el, parseFloat(el.style.left), parseFloat(el.style.top));
+        el.style.left = `${clamped.x}px`;
+        el.style.top = `${clamped.y}px`;
+      }
+    }, { passive: true });
+  }
+
+  function initUniversalDraggableVoiceDocks() {
+    const VOICE_DOCK_SELECTOR = "#miniVoiceDock, #tx-voice-bar, #tournyx-voice-bar, .tx-voice-float-bar, [data-tx-voice-dock]";
+    const bindAll = () => {
+      document.querySelectorAll(VOICE_DOCK_SELECTOR).forEach(makeVoiceElementDraggable);
+    };
+    bindAll();
+    setTimeout(bindAll, 500);
+    setTimeout(bindAll, 1400);
+
+    let dragObsTimer = null;
+    const dragObs = new MutationObserver(() => {
+      if (dragObsTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
+      dragObsTimer = setTimeout(() => {
+        dragObsTimer = null;
+        bindAll();
+      }, 400);
+    });
+    if (document.body) dragObs.observe(document.body, { childList: true });
+  }
+
+  function optimizeOffscreenImages() {
+    const apply = (root) => {
+      try {
+        root.querySelectorAll?.("img").forEach((img) => {
+          if (img.closest("header") || img.classList.contains("tx-splash-emblem-img")) return;
+          if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
+          if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
+        });
+      } catch (e) {}
+    };
+    apply(document);
+
+    let batchTimer = null;
+    const imgObs = new MutationObserver(() => {
+      if (batchTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
+      batchTimer = setTimeout(() => {
+        batchTimer = null;
+        apply(document);
+      }, 420);
+    });
+    if (document.body) imgObs.observe(document.body, { childList: true, subtree: true });
+  }
 
   // =========================================================================
-  // 7. VIDEO SELF-HEAL + IN-APP REELS AUTOPLAY & CODEC RECOVERY + MINI-REEL PIP
+  // 7. VIDEO SELF-HEAL + WINDOWS WEBVIEW2 BLACK-VIDEO RECOVERY + MINI-REEL PIP
   // =========================================================================
   function extractReelMetadataFromVideo(v) {
     const slide = v.closest?.("article, section, [data-reel-id], .reel-slide, .reel-item") || document;
@@ -1398,7 +1680,7 @@
       navigator.mediaSession.metadata = new MediaMetadata({
         title: meta.title || "Tournyx Esports",
         artist: meta.creator || "Tournyx Esports",
-        album: "Tournyx Esports",
+        album: "tournyx.in",
         artwork: [{ src: "logo-full.png", sizes: "512x512", type: "image/png" }]
       });
     } catch (e) {}
@@ -1423,7 +1705,7 @@
         <div style="font-size:12px;font-weight:800;line-height:1.25;">Video Codec Unsupported on This Device</div>
       </div>
       <div style="font-size:11px;color:#CBD5E1;line-height:1.4;">
-        This clip uses an older HEVC/H.265 codec. Tap Open Video to play in your system player, or swipe to the next reel.
+        This clip uses an HEVC/H.265 codec not decoded by this WebView. Tap Open Video to play externally, or swipe to the next reel.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" data-codec-ext="1" style="min-height:34px;padding:0 12px;border-radius:10px;border:none;background:linear-gradient(135deg,#8B5CF6,#38BDF8);color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Open Video</button>
@@ -1448,6 +1730,12 @@
       v.setAttribute("playsinline", "");
       v.setAttribute("webkit-playsinline", "");
       v.playsInline = true;
+
+      // Force clean hardware layer compositing on Windows WebView2 (prevents black video + sound-only!)
+      if (isDesktopNative && !v.style.transform) {
+        v.style.transform = "translateZ(0)";
+        v.style.backfaceVisibility = "hidden";
+      }
 
       if (!v.getAttribute("poster")) {
         v.setAttribute("poster", "og-banner.png");
@@ -1492,7 +1780,7 @@
         v.addEventListener("timeupdate", () => {
           if (v.paused || document.documentElement.classList.contains("tx-tab-frozen")) return;
           const q = typeof v.getVideoPlaybackQuality === "function" ? v.getVideoPlaybackQuality() : null;
-          const noVisualFrame = (v.videoWidth === 0 || (q && q.totalVideoFrames === 0 && v.currentTime > 1.6));
+          const noVisualFrame = (v.videoWidth === 0 || (q && q.totalVideoFrames === 0 && v.currentTime > 1.4));
           if (!noVisualFrame) return;
 
           if (v.__txHealRetries < 1) {
@@ -1500,6 +1788,8 @@
             const resumeAt = Math.max(0, v.currentTime || 0);
             const curSrc = v.currentSrc || v.getAttribute("src") || "";
             if (curSrc && /^https?:\/\//i.test(curSrc)) {
+              // Nudge WebView2 compositor layer before reload
+              v.style.transform = "translate3d(0,0,0.01px)";
               v.load();
               v.addEventListener("canplay", () => {
                 try { v.currentTime = resumeAt; } catch (err) {}
@@ -1570,7 +1860,7 @@
       vBatchTimer = setTimeout(() => {
         vBatchTimer = null;
         sweep();
-      }, 300);
+      }, 360);
     });
     vObs.observe(document.body, { childList: true, subtree: true });
 
@@ -1805,8 +2095,8 @@
   }
 
   // =========================================================================
-  // 11. UNIVERSAL MODAL, TOURNAMENT CARD, PROFILE POPUP & INNER-VIEW DETECTOR
-  //     Bottom Dock Shows ONLY on Clean Landing Views of Primary Tabs!
+  // 11. ANTI-FREEZE UNIVERSAL OVERLAY, BACK HANDLER & DOCK SYNC
+  //     (ZERO subtree style observation -> Eliminates Desktop & Mobile Freezes!)
   // =========================================================================
   function isTrulyOnScreenOverlay(el) {
     if (!el || el.classList.contains("hidden")) return false;
@@ -1819,9 +2109,7 @@
     }
     const r = el.getBoundingClientRect();
     if (r.width < 120 || r.height < 120) return false;
-    const onScreenX = r.right > 16 && r.left < window.innerWidth - 16;
-    const onScreenY = r.bottom > 16 && r.top < window.innerHeight - 16;
-    return onScreenX && onScreenY;
+    return r.right > 16 && r.left < window.innerWidth - 16 && r.bottom > 16 && r.top < window.innerHeight - 16;
   }
 
   function findVisibleFixedOverlays() {
@@ -1849,8 +2137,7 @@
       "#postVideoModal.active",
       "#voiceRoomModal.active",
       "#clanVoiceModal.active",
-      "[data-tx-modal='open']",
-      "[role='dialog']"
+      "[data-tx-modal='open']"
     ];
 
     for (const sel of explicitSelectors) {
@@ -1860,22 +2147,6 @@
           found.push(el);
         }
       });
-    }
-
-    const candidateNodes = document.querySelectorAll(
-      'body > div, body > section, body > aside, [id*="Modal"], [id*="modal"], [id*="Sheet"], [id*="sheet"], [id*="Detail"], [id*="detail"], [id*="Drawer"], [id*="drawer"], [id*="Popup"], [id*="popup"], [id*="Overlay"], [id*="overlay"]'
-    );
-    for (const el of candidateNodes) {
-      if (seen.has(el) || !isTrulyOnScreenOverlay(el)) continue;
-      const st = window.getComputedStyle(el);
-      if (st.position !== "fixed") continue;
-      const z = parseInt(st.zIndex, 10) || 0;
-      if (z < 30) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width >= Math.min(220, window.innerWidth * 0.58) && r.height >= Math.min(160, window.innerHeight * 0.25)) {
-        seen.add(el);
-        found.push(el);
-      }
     }
 
     return found;
@@ -1892,26 +2163,10 @@
 
   function isInsideClanDashboard() {
     if (currentPageFile() !== "clans.html") return false;
-
     const explicitDash = document.querySelector(
       "#hasClanState, #createClanState, #clanDashboard, #clanDetailView, #activeClanView, #myClanWorkspace, [data-clan-dashboard]"
     );
-    if (explicitDash && isElementStrictlyVisible(explicitDash)) {
-      const r = explicitDash.getBoundingClientRect();
-      if (r.height > 120) return true;
-    }
-
-    const backBtns = document.querySelectorAll("button, a");
-    for (const b of backBtns) {
-      if (!isElementStrictlyVisible(b)) continue;
-      const txt = (b.textContent || "").trim().toLowerCase();
-      const hasBackArrow = Boolean(b.querySelector(".fa-arrow-left, .fa-chevron-left, .fa-angle-left")) || txt.startsWith("←");
-      if (hasBackArrow && (txt.includes("my clans") || txt.includes("all clans") || txt.includes("back to clans"))) {
-        return true;
-      }
-    }
-
-    return false;
+    return Boolean(explicitDash && isElementStrictlyVisible(explicitDash) && explicitDash.getBoundingClientRect().height > 120);
   }
 
   function closeClanDashboardIfOpen() {
@@ -1973,7 +2228,6 @@
       return true;
     }
 
-    // 1. Close topmost popup / modal sheet first (before closing full-screen Explore card underneath)
     const sheets = document.querySelectorAll(
       ".sheet-overlay.active, .cmd-modal-overlay.active, .modal.active, .modal.show, .modal-overlay.active, .auth-popup-overlay.active"
     );
@@ -1988,7 +2242,6 @@
       return true;
     }
 
-    // 2. Close Explore Full-Screen Tournament Detail Card and STAY ON EXPLORE!
     const detailOverlay = document.querySelector("#tourneyDetailModal.active, .tourney-detail-overlay.active");
     if (detailOverlay) {
       if (typeof window.closeDetailModal === "function") {
@@ -1999,11 +2252,9 @@
       return true;
     }
 
-    // 3. Any other visible fixed overlay
     const overlays = findVisibleFixedOverlays();
     if (overlays.length > 0) {
       const top = overlays[overlays.length - 1];
-
       if (top.id === "ultimateSystemModal" && typeof window.TournyxEngineAPI?.closeEngineModal === "function") {
         window.TournyxEngineAPI.closeEngineModal();
         return true;
@@ -2024,10 +2275,7 @@
       const closeBtn = top.querySelector(
         'button[aria-label*="Close" i], button[aria-label*="Back" i], [onclick*="close" i], .fa-xmark, .fa-times, .fa-arrow-left, .fa-chevron-left'
       )?.closest?.("button, a");
-      if (closeBtn) {
-        closeBtn.click();
-        return true;
-      }
+      if (closeBtn) { closeBtn.click(); return true; }
 
       top.classList.remove("active", "show", "is-active", "is-open");
       top.classList.add("hidden");
@@ -2060,28 +2308,26 @@
       }
     }, true);
 
+    // Mobile Dock Overlay Sync ONLY (Desktop has no mobile dock -> zero wasted observer CPU!)
     if (!isInShell || !isMobileNative || page === "login.html") return;
 
     let lastOverlayHidden = null;
-    let rafPending = false;
+    let scanTimer = null;
 
     const detectShouldHideDock = () => {
-      // Non-primary sub-pages ALWAYS hide dock
       if (!PRIMARY_DOCK_PAGES.has(page)) return true;
-
       const ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.readOnly && !ae.disabled) {
         const t = String(ae.type || "").toLowerCase();
         if (!["checkbox", "radio", "range", "button", "submit"].includes(t)) return true;
       }
       if (document.body.classList.contains("modal-open")) return true;
-      if (page !== "reels.html" && document.body.style.overflow === "hidden") return true;
       if (isInsideClanDashboard()) return true;
       return findVisibleFixedOverlays().length > 0;
     };
 
     const runOverlayScan = () => {
-      rafPending = false;
+      scanTimer = null;
       if (document.documentElement.classList.contains("tx-tab-frozen")) return;
       const hidden = detectShouldHideDock();
       if (hidden !== lastOverlayHidden) {
@@ -2091,22 +2337,17 @@
     };
 
     const scheduleOverlayScan = () => {
-      if (rafPending || document.documentElement.classList.contains("tx-tab-frozen")) return;
-      rafPending = true;
-      requestAnimationFrame(runOverlayScan);
+      if (scanTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
+      scanTimer = setTimeout(runOverlayScan, 60);
     };
 
-    const obs = new MutationObserver(scheduleOverlayScan);
-    obs.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class", "hidden", "style"]
-    });
+    // Watch ONLY body class (NO subtree, NO style attribute!)
+    const bodyObs = new MutationObserver(scheduleOverlayScan);
+    bodyObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
     document.addEventListener("focusin", scheduleOverlayScan, true);
     document.addEventListener("focusout", () => setTimeout(scheduleOverlayScan, 100), true);
-    document.addEventListener("click", () => setTimeout(scheduleOverlayScan, 40), true);
+    document.addEventListener("click", () => setTimeout(scheduleOverlayScan, 55), true);
     window.addEventListener("message", (e) => {
       if (e?.data?.type === "TX_TAB_ACTIVATED") {
         lastOverlayHidden = null;
@@ -2281,7 +2522,7 @@
     const insideHorizontalScroller = (node) => {
       let el = node;
       while (el && el !== document.body) {
-        if (el.id === "tx-gaming-hero-stage" || el.id === "tx-festival-spotlight" || el.tagName === "INPUT" || el.tagName === "TEXTAREA") return true;
+        if (el.id === "tx-gaming-hero-stage" || el.id === "tx-festival-spotlight" || el.dataset?.txVoiceDraggable === "1" || el.tagName === "INPUT" || el.tagName === "TEXTAREA") return true;
         const st = window.getComputedStyle(el);
         if ((st.overflowX === "auto" || st.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 12) return true;
         el = el.parentElement;
@@ -2412,6 +2653,9 @@
     getGameBoostInfo,
     getQoSConfig: computeAdaptiveQoSConfig,
     applyHighQualityScreenSender,
+    setStreamDeviceAudio: setLocalStreamDeviceAudio,
+    isStreamDeviceAudioEnabled: () => Boolean(streamDeviceAudioEnabled),
+    makeDraggableVoice: makeVoiceElementDraggable,
     prepareUploadBlob,
     uploadFileSafe,
     normalizeShareLink: normalizePublicShareStr,
@@ -2552,6 +2796,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       initScrollBoostAccelerator();
       optimizeOffscreenImages();
+      initUniversalDraggableVoiceDocks();
       mountDesktopPersistentSidebar();
       injectSidebarVersionAndGraphics();
       runStartupFpsWatchdog();
@@ -2701,7 +2946,6 @@
     const pageSlug = page.replace(/\.html$/i, "").replace(/[^a-z0-9_-]/gi, "");
     document.body.classList.add("is-native-app", `platform-${platform}`, `tx-page-${pageSlug}`, "tx-page-entering");
 
-    // Immediately dismiss app-shell skeleton loader so it never stalls over painted content
     if (isInShell) {
       try { window.parent.postMessage({ type: "TX_PAGE_READY", page }, window.location.origin); } catch (e) {}
     }
@@ -2716,6 +2960,7 @@
 
     initScrollBoostAccelerator();
     optimizeOffscreenImages();
+    initUniversalDraggableVoiceDocks();
     suppressDuplicateLoginSplash();
     hideWebAppPromoCards();
     mountDesktopPersistentSidebar();
@@ -2730,7 +2975,7 @@
     runStartupFpsWatchdog();
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && page !== "clans.html") {
+      if (document.hidden && !hasActiveLocalVoiceOrScreen()) {
         document.querySelectorAll("video").forEach((v) => { try { if (!v.paused) v.pause(); } catch (e) {} });
       }
     });
