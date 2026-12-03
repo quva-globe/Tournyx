@@ -1,15 +1,15 @@
 /* =========================================================================
    TOURNYX ESPORTS — NATIVE APP SHELL v12.2 (CAPACITOR 6 + TAURI 2)
-   - Pure #000000 Frameless 3x Logo Shine Splash + Animated Typography
-   - Centered Frosted-Blur Transparent Logo Loader (Android Zero-Blur Fast)
-   - Locked Desktop Shell Sidebar (Zero Double Sidebars on Withdraw/Settings/All)
-   - Pre-Paint Header & Wallet Pill Lock (Zero Shrink Flash)
+   - Pure #000000 Frameless 3x Logo Shine Splash + Animated Typography (Unchanged)
+   - Non-Blocking Centered Logo Loader (Zero Touch Lockout + Android Fast)
+   - Locked Desktop Shell Sidebar (Zero Double Sidebars on All Pages)
+   - Full-Brand Mobile Header Lock (Fixes TOURN... Clipping on Narrow Phones)
    - Reels Mobile Header Restore + Full-Bleed Zero Bottom Gap + Desktop Tag Wrap
    - Login Page Mobile Full-Scroll & Credits Visibility Fix
    - Dedicated-App-Only Festival Banner Spacing & Zero-Overflow Guard
    - Hard Auth, Sub-Page & Overlay Bottom-Dock Locks (Zero Button Overlap)
    - 100% Bright Spotlight Cutout Guide + Non-Overflowing Back/Next Footer
-   - In-App Floating Mini-Reel Player + Fluid 60 FPS Power-Efficient Mode
+   - In-App Floating Mini-Reel Player + Fluid Native-Speed GPU Compositing
    ========================================================================= */
 
 :root {
@@ -43,7 +43,7 @@ body.is-native-app {
   -webkit-touch-callout: none;
   touch-action: manipulation;
   overscroll-behavior-x: none;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: contain;
 }
 
 body.is-native-app button,
@@ -52,6 +52,13 @@ body.is-native-app nav,
 body.is-native-app header {
   user-select: none;
   -webkit-user-select: none;
+}
+
+body.is-native-app input,
+body.is-native-app textarea,
+body.is-native-app [contenteditable] {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 body.is-native-app img {
@@ -209,7 +216,7 @@ body.is-native-app .command-drawer {
   padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-/* Disable Heavy Canvas Particles Inside Native App for Battery-Friendly 60 FPS */
+/* Disable Heavy Background Canvas Particles Inside Native App */
 html[data-tx-platform="android"] #ambientParticlesCanvas,
 html[data-tx-platform="ios"] #ambientParticlesCanvas,
 html.is-native-app #gamerParticlesCanvas,
@@ -243,7 +250,7 @@ body.is-native-app.tx-page-entering main {
   to   { opacity: 1; }
 }
 
-/* Pause background animations ONLY on hidden frozen tabs (never on active scroll!) */
+/* Pause background animations ONLY on hidden frozen tabs */
 html.tx-tab-frozen * {
   animation-play-state: paused !important;
 }
@@ -488,9 +495,10 @@ html.tx-tab-frozen * {
 }
 
 .tx-drawer-gfx-btn:active { transform: scale(0.94); }
-
+/* === END NATIVE-APP-SHELL CSS PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === */
 /* =========================================================================
-   2. PRE-PAINT MOBILE HEADER LOCK, REELS FULL-BLEED + HEADER, SETTINGS & CLANS
+   2. PRE-PAINT MOBILE HEADER LOCK (FULL "TOURNYX." — ZERO TRUNCATION!),
+      REELS FULL-BLEED + HEADER, SETTINGS & CLANS
    ========================================================================= */
 @media (max-width: 639px) {
   html.is-native-app:not(.tx-shell-root) header > div,
@@ -498,16 +506,17 @@ html.tx-tab-frozen * {
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header > div {
     padding-left: 10px !important;
     padding-right: 10px !important;
-    gap: 6px !important;
-    height: 58px !important;
+    gap: 5px !important;
+    height: 56px !important;
     overflow: hidden !important;
   }
 
+  /* Keep brand text intact so TOURNYX. never clips to TOURN... */
   html.is-native-app:not(.tx-shell-root) header > div > a:first-child,
   html[data-tx-native="true"]:not(.tx-shell-root) header > div > a:first-child,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header > div > a:first-child {
-    flex-shrink: 1 !important;
-    min-width: 0 !important;
+    flex-shrink: 0 !important;
+    min-width: auto !important;
     gap: 6px !important;
   }
 
@@ -523,15 +532,18 @@ html.tx-tab-frozen * {
   html[data-tx-native="true"]:not(.tx-shell-root) header .font-orbitron,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header .font-orbitron {
     font-size: 12px !important;
-    letter-spacing: 0.03em !important;
+    letter-spacing: 0.02em !important;
     white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
   }
 
   html.is-native-app:not(.tx-shell-root) header > div > div:last-child,
   html[data-tx-native="true"]:not(.tx-shell-root) header > div > div:last-child,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header > div > div:last-child {
-    gap: 5px !important;
-    flex-shrink: 0 !important;
+    gap: 4px !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
   }
 
   html.is-native-app #hdrWalletPill,
@@ -539,11 +551,11 @@ html.tx-tab-frozen * {
   html[data-tx-native="true"] #hdrWalletPill,
   body.is-native-app #hdrWalletPill,
   body.is-native-app #headerWalletLink {
-    min-height: 32px !important;
-    height: 32px !important;
-    padding: 0 8px !important;
-    gap: 5px !important;
-    max-width: 146px !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 7px !important;
+    gap: 4px !important;
+    max-width: 124px !important;
     overflow: hidden !important;
   }
 
@@ -551,21 +563,21 @@ html.tx-tab-frozen * {
   html.is-native-app #headerWalletLink span,
   html[data-tx-native="true"] #hdrWalletPill span,
   body.is-native-app #hdrWalletPill span {
-    font-size: 10.5px !important;
+    font-size: 10px !important;
     white-space: nowrap !important;
   }
 
   html.is-native-app #hdrWalletPill i,
   body.is-native-app #hdrWalletPill i {
-    font-size: 9.5px !important;
+    font-size: 9px !important;
   }
 
   html.is-native-app:not(.tx-shell-root) header button.liquid-btn,
   html[data-tx-native="true"]:not(.tx-shell-root) header button.liquid-btn,
   body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header button.liquid-btn {
-    width: 33px !important;
-    height: 33px !important;
-    min-width: 33px !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
   }
 
   html.is-native-app:not(.tx-shell-root) header button.liquid-btn i,
@@ -576,8 +588,8 @@ html.tx-tab-frozen * {
 
 @media (max-width: 374px) {
   html.is-native-app:not(.tx-shell-root) header .font-orbitron { font-size: 11px !important; }
-  html.is-native-app:not(.tx-shell-root) header button.liquid-btn { width: 30px !important; height: 30px !important; min-width: 30px !important; }
-  html.is-native-app #hdrWalletPill { padding: 0 6px !important; gap: 4px !important; max-width: 126px !important; }
+  html.is-native-app:not(.tx-shell-root) header button.liquid-btn { width: 29px !important; height: 29px !important; min-width: 29px !important; }
+  html.is-native-app #hdrWalletPill { padding: 0 5px !important; gap: 3px !important; max-width: 108px !important; }
 }
 
 /* Reels Mobile App-Only Fix: Restore Top Header + Full-Bleed Zero Bottom Gap */
@@ -718,10 +730,10 @@ html.is-native-app .setting-row.flex-col {
 }
 
 /* =========================================================================
-   3. UNIVERSAL LIQUID GLASS ENGINE + ANDROID FLUID ZERO-BLUR SPEED LOCK
+   3. UNIVERSAL LIQUID GLASS ENGINE + ANDROID/WINDOWS ZERO-BLUR SPEED LOCK
    ========================================================================= */
 body.is-native-app:not(.tx-page-reels) header {
-  background: linear-gradient(180deg, rgba(14, 16, 30, 0.95) 0%, rgba(7, 9, 18, 0.98) 100%) !important;
+  background: linear-gradient(180deg, rgba(14, 16, 30, 0.96) 0%, rgba(7, 9, 18, 0.99) 100%) !important;
   border-bottom: 1px solid rgba(139, 92, 246, 0.18) !important;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48), inset 0 -1px 0 rgba(56, 189, 248, 0.10);
 }
@@ -732,8 +744,8 @@ body.is-native-app .tournament-card {
   background: linear-gradient(
     148deg,
     rgba(255, 255, 255, 0.085) 0%,
-    rgba(16, 19, 34, 0.94) 38%,
-    rgba(9, 11, 20, 0.98) 100%
+    rgba(16, 19, 34, 0.95) 38%,
+    rgba(9, 11, 20, 0.99) 100%
   ) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 22px !important;
@@ -761,21 +773,21 @@ html[data-tx-platform="windows"] .glass-surface {
 html[data-tx-platform="android"] .liquid-btn,
 html[data-tx-platform="android"] .liquid-pill,
 html[data-tx-platform="android"] .reel-action-btn {
-  background: linear-gradient(155deg, rgba(28, 32, 56, 0.92) 0%, rgba(13, 16, 30, 0.96) 100%) !important;
+  background: linear-gradient(155deg, rgba(28, 32, 56, 0.94) 0%, rgba(13, 16, 30, 0.98) 100%) !important;
 }
 
 html[data-tx-platform="android"] #tx-native-dock {
-  background: linear-gradient(135deg, rgba(30, 22, 62, 0.96) 0%, rgba(12, 15, 30, 0.98) 52%, rgba(12, 32, 48, 0.96) 100%) !important;
+  background: linear-gradient(135deg, rgba(30, 22, 62, 0.97) 0%, rgba(12, 15, 30, 0.99) 52%, rgba(12, 32, 48, 0.97) 100%) !important;
 }
 
 body.is-native-app .glass-inset {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 10, 18, 0.86) 100%) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 10, 18, 0.88) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
 }
 
 body.is-native-app .sheet-card,
 body.is-native-app .modal-content {
-  background: linear-gradient(165deg, rgba(22, 24, 42, 0.97) 0%, rgba(9, 11, 20, 0.99) 100%) !important;
+  background: linear-gradient(165deg, rgba(22, 24, 42, 0.98) 0%, rgba(9, 11, 20, 0.99) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.20) !important;
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
 }
@@ -800,6 +812,7 @@ html[data-tx-platform="macos"] body {
 
 /* =========================================================================
    4. PURE #000000 FRAMELESS LOGO SPLASH — 3x SILHOUETTE SHINE + TYPOGRAPHY
+      (100% UNCHANGED ORIGINAL DESIGN)
    ========================================================================= */
 #tx-animated-splash {
   position: fixed;
@@ -910,8 +923,8 @@ html[data-tx-platform="macos"] body {
 }
 
 /* =========================================================================
-   5. CENTERED SUBTLE-BLUR LOGO LOADER + COMPACT MINI LOADER PILL
-      Never hides the locked Desktop Sidebar on >= 1024px!
+   5. NON-BLOCKING CENTERED LOGO LOADER + COMPACT MINI LOADER PILL
+      Never hides the locked Desktop Sidebar on >= 1024px & never blocks taps!
    ========================================================================= */
 #tx-tab-boot-skeleton {
   position: fixed;
@@ -920,16 +933,16 @@ html[data-tx-platform="macos"] body {
   bottom: 0;
   left: 0;
   z-index: 4600;
-  background: rgba(5, 6, 12, 0.54);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  background: rgba(5, 6, 12, 0.48);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
+  pointer-events: none !important;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.18s ease, visibility 0.18s ease;
+  transition: opacity 0.16s ease, visibility 0.16s ease;
 }
 
 @media (min-width: 1024px) {
@@ -941,13 +954,13 @@ html[data-tx-platform="macos"] body {
 html[data-tx-platform="android"] #tx-tab-boot-skeleton {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: rgba(5, 6, 12, 0.78) !important;
+  background: rgba(5, 6, 12, 0.72) !important;
 }
 
 #tx-tab-boot-skeleton.is-active {
   opacity: 1;
   visibility: visible;
-  pointer-events: auto;
+  pointer-events: none !important;
 }
 
 /* Compact Floating Mini Loader Pill */
@@ -1219,6 +1232,7 @@ html[data-tx-platform="ios"] #tx-native-dock {
   #tx-native-dock { display: none !important; }
 }
 
+body.tx-overlay-open #tx-native-dock,
 #tx-native-dock.is-scroll-hidden,
 #tx-native-dock.is-hidden-for-overlay {
   transform: translate3d(-50%, 140px, 0) scale(0.92) !important;
