@@ -63,6 +63,11 @@ fn main() {
             let shown_once = Arc::new(AtomicBool::new(false));
             let shown_on_load = Arc::clone(&shown_once);
 
+            // Windows & Linux launch visible immediately on pure #000000 surface so WebView2
+            // never stalls its first DirectComposition swapchain inside a hidden HWND.
+            // macOS reveals on PageLoadEvent::Finished after vibrancy attaches.
+            let initial_visible = cfg!(not(target_os = "macos"));
+
             let mut win_builder = WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -74,23 +79,26 @@ fn main() {
             .resizable(true)
             .center()
             .theme(Some(Theme::Dark))
-            .visible(false)
+            .visible(initial_visible)
             .on_page_load(move |window, payload| {
-                if matches!(payload.event(), PageLoadEvent::Finished)
-                    && !shown_on_load.swap(true, Ordering::SeqCst)
-                {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+                if matches!(payload.event(), PageLoadEvent::Finished) {
+                    if !shown_on_load.swap(true, Ordering::SeqCst) {
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                    // Trigger a clean compositor/layout wake tick after WebView2 first load
+                    let _ = window.eval(
+                        "requestAnimationFrame(function(){window.dispatchEvent(new Event('resize'));});",
+                    );
                 }
             });
 
-            // Windows WebView2:
-            // - Disables MediaFoundationClearPlayback & DirectCompositionVideoOverlays (fixes audio-only black videos on hybrid GPUs!)
-            // - Uses stable D3D11 ANGLE compositing + hardware HEVC decode + autoplay + zero background throttling during voice/screen share
+            // Windows WebView2: keep only safe non-GPU playback & background-voice flags.
+            // Native Chromium GPU/DirectComposition defaults prevent cold-boot black screens on hybrid GPUs.
             #[cfg(target_os = "windows")]
             {
                 win_builder = win_builder.additional_browser_args(
-                    "--autoplay-policy=no-user-gesture-required --use-angle=d3d11 --enable-features=PlatformHEVCDecoderSupport,HardwareMediaKeyHandling --disable-features=MediaFoundationClearPlayback,DirectCompositionVideoOverlays,AudioServiceOutOfProcess --disable-background-timer-throttling --disable-renderer-backgrounding",
+                    "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding",
                 );
             }
 
@@ -103,7 +111,7 @@ fn main() {
                     .hidden_title(true);
             }
 
-            // Windows & Linux: Solid Pure Black #000000 Surface (Zero Mica/WebView2 cold-boot black screen conflict)
+            // Windows & Linux: Solid Pure Black #000000 Surface (Matches Splash Seamlessly)
             #[cfg(not(target_os = "macos"))]
             {
                 win_builder = win_builder.background_color(tauri::window::Color(0, 0, 0, 255));
@@ -117,11 +125,16 @@ fn main() {
                 let _ = apply_vibrancy(&window, NSVisualEffectMaterial::HudWindow, None, None);
             }
 
-            // Safety Reveal Watchdog: guarantees window appears cleanly even if cold boot takes >1.5s
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = window.set_focus();
+            }
+
+            // Safety Reveal Watchdog: guarantees window is visible & focused even on slow cold boots
             let app_handle_reveal = app.handle().clone();
             let shown_fallback = Arc::clone(&shown_once);
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(1600));
+                std::thread::sleep(Duration::from_millis(1400));
                 if !shown_fallback.swap(true, Ordering::SeqCst) {
                     restore_main_window(&app_handle_reveal);
                 }
@@ -142,9 +155,16 @@ fn main() {
                 }
             });
 
-            // Optional System Tray (Clicking window X exits cleanly so Windows NSIS upgrades never lock!)
-            let open_item = MenuItem::with_id(app, "open", "Open Tournyx Esports", true, None::<&str>)?;
-            let hide_item = MenuItem::with_id(app, "hide", "Minimize to Tray (Keep Voice Alive)", true, None::<&str>)?;
+            // System Tray (Clicking window X exits cleanly so Windows NSIS upgrades never lock)
+            let open_item =
+                MenuItem::with_id(app, "open", "Open Tournyx Esports", true, None::<&str>)?;
+            let hide_item = MenuItem::with_id(
+                app,
+                "hide",
+                "Minimize to Tray (Keep Voice Alive)",
+                true,
+                None::<&str>,
+            )?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Tournyx", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&open_item, &hide_item, &quit_item])?;
 
