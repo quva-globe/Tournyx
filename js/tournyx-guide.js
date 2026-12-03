@@ -1,10 +1,10 @@
 /**
- * Tournyx Esports — Per-Page Interactive Spotlight Feature Guide (v12.0)
- * - Runs automatically on first visit to EVERY page (Home, Explore, Matches,
- *   Reels, Clans, Profile, Withdraw, Settings) on BOTH Mobile and Desktop.
- * - 100% bright outer-shadow spotlight cutout (never dims the highlighted UI).
- * - 2-row CSS Grid footer guarantees Back & Next buttons NEVER overflow.
- * - Automatically hides bottom dock while open via TX_OVERLAY_STATE.
+ * Tournyx Esports — Per-Page Interactive Spotlight Feature Guide (v12.2)
+ * - Runs automatically on first visit to core pages on Mobile & Desktop apps.
+ * - Topmost isolated stacking layer (never paints under headers, banners, or cards).
+ * - Clamped bright outer-shadow spotlight cutout with tall-section & safe-area protection.
+ * - Header-aware scrolling + 2-row zero-overflow CSS Grid footer.
+ * - Automatically hides mobile bottom dock while open and restores cleanly on close.
  */
 (() => {
   "use strict";
@@ -20,6 +20,7 @@
       window.__TX_IS_DEDICATED_APP ||
       window.TournyxNative?.isNative ||
       document.documentElement.dataset.txNative === "true" ||
+      document.documentElement.dataset.txDedicatedApp === "1" ||
       document.documentElement.classList.contains("is-native-app") ||
       (window.parent && window.parent !== window)
     );
@@ -51,7 +52,6 @@
     } catch (e) {}
   }
 
-  // Exact selectors matched to your live Tournyx pages
   const PAGE_GUIDES = {
     index: [
       {
@@ -143,8 +143,8 @@
       {
         selectors: ['button[onclick*="showCreateForm"]', "#hubClansGrid", "#mainContent"],
         emoji: "🎙️📺",
-        title: "Background Opus Voice & 720p Share",
-        body: "Open any clan hub to start a background-safe Squad Voice room with 720p–4K gameplay screen sharing."
+        title: "Background Opus Voice & HD Share",
+        body: "Open any clan hub to start a background-safe Squad Voice room with smooth gameplay screen sharing & game audio."
       }
     ],
     profile: [
@@ -181,12 +181,20 @@
         body: "Save up to 5 verified UPI or Bank accounts protected by a server-hashed 4-digit security PIN."
       }
     ],
+    tickets: [
+      {
+        selectors: ["#passStoreSection", "#walletHeroCard", "main section"],
+        emoji: "🎟️⚡",
+        title: "Arena Passes & Entry Tickets",
+        body: "Store tournament entry passes and bonus TX Points separately from withdrawable match winnings."
+      }
+    ],
     settings: [
       {
         selectors: ["#prefPerfTier", "#secDisplay"],
         emoji: "⚡🔋",
-        title: "60 FPS Smooth Engine & Graphics",
-        body: "Runs smoothly at battery-friendly 60 FPS by default. High-spec devices can optionally unlock High-Refresh mode here."
+        title: "Adaptive Graphics & Smooth Engine",
+        body: "Choose Ultra, Balanced, or Lite Power Saver mode. Your refresh rate and visual quality adjust immediately."
       },
       {
         selectors: ["#prefLanguageSelect", "#secStorageDanger"],
@@ -201,6 +209,30 @@
   let stepIdx = 0;
   let isGuideOpen = false;
   let autoStartTimer = null;
+  let settleTimer = null;
+  let repositionRaf = null;
+  let currentTargetEl = null;
+
+  function getViewportMetrics() {
+    const vv = window.visualViewport;
+    const vw = Math.round(vv?.width || document.documentElement.clientWidth || window.innerWidth || 390);
+    const vh = Math.round(vv?.height || document.documentElement.clientHeight || window.innerHeight || 800);
+    return { vw, vh };
+  }
+
+  function getStickyHeaderHeight() {
+    try {
+      const hdr = document.querySelector("header");
+      if (!hdr) return 0;
+      const st = window.getComputedStyle(hdr);
+      if (st.display === "none" || st.visibility === "hidden") return 0;
+      if (st.position === "fixed" || st.position === "sticky") {
+        const r = hdr.getBoundingClientRect();
+        if (r.top <= 12 && r.height > 24 && r.height < 120) return Math.ceil(r.height);
+      }
+    } catch (e) {}
+    return 0;
+  }
 
   function isElementVisibleOnScreen(el) {
     if (!el || !el.isConnected) return false;
@@ -230,6 +262,7 @@
         const pDoc = window.parent.document;
         if (pDoc.getElementById("tx-tour-overlay")?.classList.contains("is-active")) return true;
         if (pDoc.getElementById("tx-welcome-modal")?.classList.contains("is-active")) return true;
+        if (pDoc.getElementById("tx-tab-boot-skeleton")?.classList.contains("is-active")) return true;
         const sp = pDoc.getElementById("tx-animated-splash");
         if (sp && !sp.classList.contains("is-hiding")) return true;
       }
@@ -239,7 +272,6 @@
 
   function hasBlockingModalOpen() {
     if (isParentShellOverlayBusy()) return true;
-    if (document.body?.classList.contains("modal-open")) return true;
     const active = document.querySelector(
       ".sheet-overlay.active, .cmd-modal-overlay.active, .tourney-detail-overlay.active, .modal.active, .modal.show, #tx-yt-player-overlay.is-active, #commandDrawer.active"
     );
@@ -252,73 +284,99 @@
     st.id = "tx-page-guide-css";
     st.textContent = `
       #tx-page-guide-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 99970;
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        z-index: 2147483000 !important;
+        isolation: isolate !important;
+        contain: layout paint !important;
+        overflow: hidden !important;
         background: transparent !important;
         display: none;
-        pointer-events: auto;
+        pointer-events: auto !important;
+        touch-action: none !important;
         font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+        box-sizing: border-box !important;
       }
-      #tx-page-guide-overlay.is-active { display: block; }
+      #tx-page-guide-overlay.is-active {
+        display: block !important;
+      }
+
+      /* Full-screen fallback dim scrim used only when no target element is visible */
+      #tx-pg-dim-fallback {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 2147483001 !important;
+        background: rgba(3, 4, 10, 0.74) !important;
+        display: none;
+        pointer-events: none;
+      }
 
       #tx-pg-skip-wrap {
-        position: fixed;
-        top: calc(env(safe-area-inset-top, 0px) + 12px);
-        right: 12px;
-        z-index: 99975;
-        display: flex;
+        position: fixed !important;
+        top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+        right: 12px !important;
+        z-index: 2147483005 !important;
+        display: flex !important;
         align-items: center;
         gap: 6px;
-        max-width: calc(100vw - 24px);
+        max-width: calc(100vw - 24px) !important;
       }
       .tx-pg-top-btn {
         min-height: 34px;
         padding: 0 12px;
         border-radius: 9999px;
         background: rgba(12, 15, 30, 0.96);
-        border: 1px solid rgba(56, 189, 248, 0.48);
+        border: 1px solid rgba(56, 189, 248, 0.52);
         color: #F8FAFC;
         font-size: 11px;
         font-weight: 800;
         cursor: pointer;
         white-space: nowrap;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.82);
       }
       .tx-pg-top-btn.is-muted {
-        border-color: rgba(255, 255, 255, 0.20);
-        color: #94A3B8;
+        border-color: rgba(255, 255, 255, 0.22);
+        color: #CBD5E1;
       }
 
-      /* Bright Cutout Spotlight: ONLY darkens outside the highlighted rectangle */
+      /* Bright Cutout Spotlight: strictly clamped inside viewport, never causes page overflow */
       #tx-pg-spotlight {
-        position: fixed;
-        z-index: 99972;
+        position: fixed !important;
+        z-index: 2147483001 !important;
         border-radius: 16px;
-        background: transparent;
+        background: transparent !important;
         border: 2.5px solid #38BDF8;
         box-shadow:
-          0 0 0 9999px rgba(3, 4, 10, 0.72),
-          0 0 26px rgba(56, 189, 248, 0.90),
-          inset 0 0 12px rgba(56, 189, 248, 0.22);
-        pointer-events: none;
-        transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1), top 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s ease, height 0.22s ease;
+          0 0 0 9999px rgba(3, 4, 10, 0.74),
+          0 0 24px rgba(56, 189, 248, 0.88),
+          inset 0 0 12px rgba(56, 189, 248, 0.20);
+        pointer-events: none !important;
+        box-sizing: border-box !important;
+        transition: left 0.20s cubic-bezier(0.22, 1, 0.36, 1), top 0.20s cubic-bezier(0.22, 1, 0.36, 1), width 0.20s ease, height 0.20s ease;
       }
 
       #tx-pg-card {
-        position: fixed;
-        z-index: 99974;
-        width: min(calc(100vw - 24px), 344px);
-        max-width: calc(100vw - 24px);
-        box-sizing: border-box;
-        padding: 15px 16px;
-        border-radius: 20px;
-        background: linear-gradient(155deg, #171C36 0%, #0A0D1A 100%);
-        border: 1px solid rgba(56, 189, 248, 0.60);
-        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-        color: #F8FAFC;
-        overflow: hidden;
-        transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1), left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        position: fixed !important;
+        z-index: 2147483003 !important;
+        width: min(calc(100vw - 24px), 348px) !important;
+        max-width: calc(100vw - 24px) !important;
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 88px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        overscroll-behavior: contain;
+        box-sizing: border-box !important;
+        padding: 15px 16px !important;
+        border-radius: 20px !important;
+        background: linear-gradient(155deg, #171C36 0%, #0A0D1A 100%) !important;
+        border: 1.5px solid rgba(56, 189, 248, 0.65) !important;
+        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.96), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+        color: #F8FAFC !important;
+        touch-action: pan-y !important;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        transition: top 0.20s cubic-bezier(0.22, 1, 0.36, 1), left 0.20s cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       .tx-pg-dots-row {
@@ -382,7 +440,13 @@
   function ensureGuideDom() {
     injectGuideStyles();
     let ov = document.getElementById("tx-page-guide-overlay");
-    if (ov) return ov;
+    if (ov) {
+      // Keep as the very last child of <body> so dynamically injected banners never paint over it
+      if (document.body && ov.parentElement === document.body && document.body.lastElementChild !== ov) {
+        document.body.appendChild(ov);
+      }
+      return ov;
+    }
 
     ov = document.createElement("div");
     ov.id = "tx-page-guide-overlay";
@@ -390,6 +454,7 @@
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("aria-label", "Page Feature Guide");
     ov.innerHTML = `
+      <div id="tx-pg-dim-fallback" aria-hidden="true"></div>
       <div id="tx-pg-skip-wrap">
         <button id="txPgSkipAllBtn" type="button" class="tx-pg-top-btn is-muted">Mute All</button>
         <button id="txPgSkipBtn" type="button" class="tx-pg-top-btn">Skip ✕</button>
@@ -397,10 +462,10 @@
       <div id="tx-pg-spotlight" aria-hidden="true"></div>
       <div id="tx-pg-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <span id="txPgBadge" style="font-family:JetBrains Mono,monospace;font-size:10px;font-weight:900;letter-spacing:0.10em;color:#38BDF8;text-transform:uppercase;">TIP 1 / 3</span>
+          <span id="txPgBadge" style="font-family:JetBrains Mono,monospace;font-size:10px;font-weight:900;letter-spacing:0.10em;color:#38BDF8;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">TIP 1 / 3</span>
           <span id="txPgEmoji" style="font-size:18px;flex-shrink:0;">⚡</span>
         </div>
-        <div id="txPgTitle" style="font-size:15px;font-weight:900;color:#FFFFFF;margin-bottom:5px;line-height:1.25;"></div>
+        <div id="txPgTitle" style="font-size:15px;font-weight:900;color:#FFFFFF;margin-bottom:5px;line-height:1.28;"></div>
         <div id="txPgBody" style="font-size:12.5px;color:#CBD5E1;line-height:1.48;margin-bottom:12px;"></div>
         <div class="tx-pg-dots-row">
           <div id="txPgDots" style="display:flex;gap:5px;align-items:center;"></div>
@@ -425,63 +490,141 @@
       else renderStep(stepIdx + 1);
     });
 
+    // Tapping outside the card on the dimmed backdrop advances or closes smoothly without leaking clicks
+    ov.addEventListener("click", (e) => {
+      if (e.target === ov) {
+        if (stepIdx >= activeSteps.length - 1) closeGuide(true, false);
+        else renderStep(stepIdx + 1);
+      }
+    });
+
     return ov;
   }
 
   function notifyParentDock(hidden) {
     try {
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden) }, "*");
+        const targetOrigin = (window.location.origin && window.location.origin !== "null") ? window.location.origin : "*";
+        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden) }, targetOrigin);
       }
     } catch (e) {}
   }
 
   function positionSpotlightAndCard(targetEl) {
     const spot = document.getElementById("tx-pg-spotlight");
+    const dimFallback = document.getElementById("tx-pg-dim-fallback");
     const card = document.getElementById("tx-pg-card");
+    const skipWrap = document.getElementById("tx-pg-skip-wrap");
     if (!spot || !card) return;
 
-    const vw = window.innerWidth || 390;
-    const vh = window.innerHeight || 800;
-    const cardW = Math.min(vw - 24, 344);
-    const cardH = Math.max(188, card.offsetHeight || 196);
+    const { vw, vh } = getViewportMetrics();
+    const skipBottom = skipWrap ? Math.ceil(skipWrap.getBoundingClientRect().bottom) : 50;
+    const safeTop = Math.max(56, skipBottom + 10);
+    const safeBottom = 14;
+    const sidePad = 12;
+
+    const cardRect = card.getBoundingClientRect();
+    const cardW = Math.min(vw - sidePad * 2, Math.round(cardRect.width || 344));
+    const cardH = Math.min(vh - safeTop - safeBottom, Math.max(172, Math.ceil(cardRect.height || card.offsetHeight || 196)));
 
     if (!targetEl || !isElementVisibleOnScreen(targetEl)) {
       spot.style.display = "none";
-      card.style.left = `${Math.max(12, Math.round((vw - cardW) / 2))}px`;
-      card.style.top = `${Math.max(60, Math.round((vh - cardH) / 2))}px`;
+      if (dimFallback) dimFallback.style.display = "block";
+      const cx = Math.max(sidePad, Math.round((vw - cardW) / 2));
+      const cy = Math.max(safeTop, Math.min(vh - cardH - safeBottom, Math.round((vh - cardH) / 2)));
+      card.style.left = `${cx}px`;
+      card.style.top = `${cy}px`;
       return;
     }
 
     const r = targetEl.getBoundingClientRect();
     const pad = 6;
-    const sx = Math.max(6, Math.round(r.left - pad));
-    const sy = Math.max(6, Math.round(r.top - pad));
-    const sw = Math.min(vw - sx - 6, Math.round(r.width + pad * 2));
-    const sh = Math.min(vh - sy - 6, Math.round(r.height + pad * 2));
+    const headerH = getStickyHeaderHeight();
+    const isHeaderTarget = Boolean(targetEl.closest("header"));
+    const minSpotTop = isHeaderTarget ? 6 : Math.max(6, headerH + 4);
 
+    // Compute strictly visible intersection of target inside viewport (fixes tall Home/Profile cards!)
+    const rawLeft = r.left - pad;
+    const rawRight = r.right + pad;
+    const rawTop = r.top - pad;
+    const rawBottom = r.bottom + pad;
+
+    const sx = Math.max(6, Math.min(vw - 46, Math.round(rawLeft)));
+    const sx2 = Math.min(vw - 6, Math.max(sx + 40, Math.round(rawRight)));
+    const sy = Math.max(minSpotTop, Math.min(vh - 46, Math.round(rawTop)));
+    const sy2 = Math.min(vh - 6, Math.max(sy + 36, Math.round(rawBottom)));
+
+    const sw = Math.max(40, sx2 - sx);
+    const sh = Math.max(36, sy2 - sy);
+
+    if (dimFallback) dimFallback.style.display = "none";
     spot.style.display = "block";
     spot.style.left = `${sx}px`;
     spot.style.top = `${sy}px`;
-    spot.style.width = `${Math.max(40, sw)}px`;
-    spot.style.height = `${Math.max(36, sh)}px`;
+    spot.style.width = `${sw}px`;
+    spot.style.height = `${sh}px`;
 
-    const spaceBelow = vh - (sy + sh) - 16;
-    const spaceAbove = sy - 60;
+    const gap = 12;
+    const spaceBelow = vh - (sy + sh) - safeBottom;
+    const spaceAbove = sy - safeTop;
+
     let cy;
-    if (spaceBelow >= cardH + 12) {
-      cy = sy + sh + 12;
-    } else if (spaceAbove >= cardH + 12) {
-      cy = sy - cardH - 12;
+    if (spaceBelow >= cardH + gap) {
+      cy = sy + sh + gap;
+    } else if (spaceAbove >= cardH + gap) {
+      cy = sy - cardH - gap;
     } else {
-      cy = Math.max(60, Math.min(vh - cardH - 16, Math.round((vh - cardH) / 2)));
+      // Tall target (e.g. Pongal Banner on Home or Hero Card on Profile):
+      // Anchor cleanly at bottom safe zone (or below skip bar if target is near bottom)
+      const targetMidY = sy + sh / 2;
+      if (targetMidY > vh * 0.58 && vh - safeTop >= cardH + safeBottom) {
+        cy = safeTop;
+      } else {
+        cy = Math.max(safeTop, vh - cardH - safeBottom);
+      }
     }
 
+    cy = Math.max(safeTop, Math.min(vh - cardH - safeBottom, Math.round(cy)));
     const targetCenterX = sx + sw / 2;
-    const cx = Math.max(12, Math.min(vw - cardW - 12, Math.round(targetCenterX - cardW / 2)));
+    const cx = Math.max(sidePad, Math.min(vw - cardW - sidePad, Math.round(targetCenterX - cardW / 2)));
 
     card.style.left = `${cx}px`;
     card.style.top = `${cy}px`;
+  }
+
+  function scrollTargetIntoSafeView(target) {
+    if (!target || target.closest("header")) return false;
+    const { vh } = getViewportMetrics();
+    const headerH = getStickyHeaderHeight();
+    const r = target.getBoundingClientRect();
+    const topClear = Math.max(64, headerH + 16);
+    const bottomClear = vh - 120;
+
+    if (r.top >= topClear && r.bottom <= bottomClear) return false;
+
+    try {
+      const targetDocTop = (window.scrollY || document.documentElement.scrollTop || 0) + r.top;
+      const desiredTop = Math.max(0, Math.round(targetDocTop - topClear - 8));
+      window.scrollTo({ top: desiredTop, behavior: "smooth" });
+      return true;
+    } catch (e) {
+      try { target.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (err) {}
+      return true;
+    }
+  }
+
+  function scheduleReposition() {
+    if (!isGuideOpen) return;
+    if (repositionRaf) cancelAnimationFrame(repositionRaf);
+    repositionRaf = requestAnimationFrame(() => {
+      repositionRaf = null;
+      if (!isGuideOpen || !activeSteps[stepIdx]) return;
+      const target = currentTargetEl && currentTargetEl.isConnected
+        ? currentTargetEl
+        : findFirstVisibleTarget(activeSteps[stepIdx].selectors);
+      currentTargetEl = target;
+      positionSpotlightAndCard(target);
+    });
   }
 
   function renderStep(idx) {
@@ -512,18 +655,18 @@
     }
 
     const target = findFirstVisibleTarget(step.selectors);
-    if (target) {
-      try {
-        const r = target.getBoundingClientRect();
-        const outOfView = r.top < 64 || r.bottom > (window.innerHeight - 80);
-        if (outOfView && typeof target.scrollIntoView === "function") {
-          target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-          setTimeout(() => positionSpotlightAndCard(target), 280);
-          return;
-        }
-      } catch (e) {}
-    }
-    positionSpotlightAndCard(target);
+    currentTargetEl = target;
+
+    const didScroll = scrollTargetIntoSafeView(target);
+    clearTimeout(settleTimer);
+
+    // Measure after DOM text update paints, then re-settle after smooth scroll finishes
+    requestAnimationFrame(() => {
+      positionSpotlightAndCard(target);
+      settleTimer = setTimeout(() => {
+        if (isGuideOpen) positionSpotlightAndCard(target);
+      }, didScroll ? 340 : 120);
+    });
   }
 
   function startGuide(force = false) {
@@ -537,7 +680,6 @@
       if (localStorage.getItem(GUIDE_PREFIX + page) === "1") return false;
       if (document.hidden || document.documentElement.classList.contains("tx-tab-frozen")) return false;
       if (hasBlockingModalOpen()) {
-        // Retry once after parent splash/tour closes instead of giving up on mobile
         scheduleAutoStart(1600);
         return false;
       }
@@ -555,21 +697,25 @@
   }
 
   function closeGuide(markSeen = true, muteAll = false) {
+    clearTimeout(settleTimer);
+    if (repositionRaf) { cancelAnimationFrame(repositionRaf); repositionRaf = null; }
     isGuideOpen = false;
+    currentTargetEl = null;
     document.getElementById("tx-page-guide-overlay")?.classList.remove("is-active");
     notifyParentDock(false);
+    try { window.TournyxNative?.ensureScrollUnlocked?.(); } catch (e) {}
     if (markSeen) persistKey(GUIDE_PREFIX + currentPageKey(), "1");
     if (muteAll) persistKey(SKIP_ALL_KEY, "1");
   }
 
-  function scheduleAutoStart(delayMs = 800) {
+  function scheduleAutoStart(delayMs = 900) {
     clearTimeout(autoStartTimer);
     autoStartTimer = setTimeout(() => {
       if (!isGuideOpen) startGuide(false);
     }, delayMs);
   }
 
-  window.__txHandleGuideBack = function () {
+  window.__txHandleGuideBack = function() {
     if (!isGuideOpen) return false;
     closeGuide(true, false);
     return true;
@@ -588,21 +734,27 @@
     }
   });
 
-  window.addEventListener("resize", () => {
-    if (isGuideOpen && activeSteps[stepIdx]) {
-      positionSpotlightAndCard(findFirstVisibleTarget(activeSteps[stepIdx].selectors));
-    }
-  }, { passive: true });
+  window.addEventListener("resize", scheduleReposition, { passive: true });
+  window.addEventListener("scroll", scheduleReposition, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", scheduleReposition, { passive: true });
+  }
 
   window.addEventListener("message", (e) => {
     const t = e?.data?.type;
     if (t === "TX_TAB_ACTIVATED" || t === "TX_SHELL_TOUR_DONE") {
-      scheduleAutoStart(650);
+      scheduleAutoStart(700);
     } else if (t === "TX_REPLAY_PAGE_GUIDE") {
       startGuide(true);
     } else if (t === "TX_TAB_STATE" && e?.data?.frozen && isGuideOpen) {
       closeGuide(false, false);
     }
+  });
+
+  window.addEventListener("pagehide", () => {
+    clearTimeout(autoStartTimer);
+    clearTimeout(settleTimer);
+    if (repositionRaf) cancelAnimationFrame(repositionRaf);
   });
 
   window.TournyxGuide = {
@@ -617,8 +769,8 @@
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => scheduleAutoStart(950), { once: true });
+    document.addEventListener("DOMContentLoaded", () => scheduleAutoStart(1050), { once: true });
   } else {
-    scheduleAutoStart(950);
+    scheduleAutoStart(1050);
   }
 })();
