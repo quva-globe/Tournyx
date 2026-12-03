@@ -14,7 +14,11 @@
   <link rel="preload" as="image" href="logo-transparent.png">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <style>
-    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
@@ -24,9 +28,10 @@
       background-color: #000000;
       color: #F8FAFC;
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Multi-Tab Keep-Alive Stage (Offset Right of Locked Desktop Sidebar >= 1024px) */
+    /* Ultra-Snappy Multi-Tab Stage (Offset Right of Locked Desktop Sidebar >= 1024px) */
     #tx-shell-stage {
       position: fixed;
       top: 0;
@@ -35,8 +40,7 @@
       left: 0;
       background: #050508;
       overflow: hidden;
-      contain: strict;
-      transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: left 0.16s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (min-width: 1024px) {
@@ -56,8 +60,7 @@
       visibility: hidden;
       pointer-events: none;
       z-index: 1;
-      will-change: opacity;
-      transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.12s ease-out;
     }
 
     .tx-stage-frame.is-visible {
@@ -77,7 +80,7 @@
     }
 
     /* =========================================================================
-       CENTERED LOGO LOADER (ZERO FULL-SCREEN BLUR LAG ON ANDROID)
+       FAST CENTERED LOGO LOADER (ZERO HEAVY BLUR ON ANDROID / WINDOWS)
        ========================================================================= */
     #tx-tab-boot-skeleton {
       position: fixed;
@@ -89,24 +92,16 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(5, 6, 12, 0.56);
-      backdrop-filter: blur(10px) saturate(135%);
-      -webkit-backdrop-filter: blur(10px) saturate(135%);
+      background: rgba(5, 6, 12, 0.72);
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.16s ease, visibility 0.16s ease;
+      transition: opacity 0.14s ease, visibility 0.14s ease;
     }
     @media (min-width: 1024px) {
       body:not(.tx-auth-locked) #tx-tab-boot-skeleton {
         left: var(--tx-shell-sb-w, 248px);
       }
-    }
-    html[data-tx-platform="android"] #tx-tab-boot-skeleton,
-    html[data-perf-tier="lite"] #tx-tab-boot-skeleton {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      background: rgba(5, 6, 12, 0.78) !important;
     }
     #tx-tab-boot-skeleton.is-active {
       opacity: 1;
@@ -122,20 +117,15 @@
       gap: 10px;
       padding: 18px 22px;
       border-radius: 24px;
-      background: linear-gradient(155deg, rgba(22, 26, 48, 0.92) 0%, rgba(10, 12, 22, 0.96) 100%);
+      background: linear-gradient(155deg, rgba(22, 26, 48, 0.96) 0%, rgba(10, 12, 22, 0.98) 100%);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      transform: scale(0.94);
-      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    #tx-tab-boot-skeleton.is-active .tx-center-loader-pod {
-      transform: scale(1);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
     }
 
     .tx-center-loader-ring-wrap {
       position: relative;
-      width: 58px;
-      height: 58px;
+      width: 56px;
+      height: 56px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -144,7 +134,7 @@
       position: absolute;
       inset: 0;
       border-radius: 9999px;
-      border: 2.5px solid rgba(255, 255, 255, 0.10);
+      border: 2.5px solid rgba(255, 255, 255, 0.12);
       border-top-color: #38BDF8;
       border-right-color: #8B5CF6;
       animation: txCenterSpin 0.78s linear infinite;
@@ -153,8 +143,6 @@
       width: 34px;
       height: 34px;
       object-fit: contain;
-      filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.55));
-      animation: txCenterPulse 1.5s ease-in-out infinite;
     }
     .tx-center-loader-label {
       font-family: "JetBrains Mono", monospace;
@@ -165,13 +153,9 @@
       color: #CBD5E1;
     }
     @keyframes txCenterSpin { to { transform: rotate(360deg); } }
-    @keyframes txCenterPulse {
-      0%, 100% { transform: scale(1); opacity: 0.94; }
-      50%      { transform: scale(1.06); opacity: 1; }
-    }
 
     /* =========================================================================
-       PURE #000000 FRAMELESS LOGO SPLASH — 3x SILHOUETTE SHINE + TYPOGRAPHY
+       PURE #000000 FRAMELESS LOGO SPLASH — 3x MEDIUM-SPEED SHINE + TYPOGRAPHY
        ========================================================================= */
     #tx-animated-splash {
       position: fixed;
@@ -191,7 +175,7 @@
     }
     #tx-animated-splash.is-hiding {
       opacity: 0;
-      transform: translate3d(0, -28px, 0) scale(1.03);
+      transform: translate3d(0, -24px, 0) scale(1.02);
       pointer-events: none;
     }
     .tx-splash-aura {
@@ -202,18 +186,18 @@
       background: radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.22) 0%, rgba(56, 189, 248, 0.10) 46%, transparent 72%);
       filter: blur(36px);
       pointer-events: none;
-      animation: txSplashAuraBreath 2.6s ease-out both;
+      animation: txSplashAuraBreath 3.0s ease-in-out infinite;
     }
     @keyframes txSplashAuraBreath {
-      0%   { opacity: 0; transform: scale(0.8); }
-      45%  { opacity: 1; transform: scale(1.04); }
-      100% { opacity: 0.85; transform: scale(1); }
+      0%, 100% { opacity: 0.65; transform: scale(0.92); }
+      50%      { opacity: 1; transform: scale(1.06); }
     }
 
+    /* 100% Frameless Emblem Stage — Zero Box or Border Around Logo */
     .tx-splash-emblem-stage {
       position: relative;
-      width: clamp(164px, 46vw, 218px) !important;
-      height: clamp(164px, 46vw, 218px) !important;
+      width: clamp(168px, 46vw, 224px) !important;
+      height: clamp(168px, 46vw, 224px) !important;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -222,10 +206,10 @@
       border-radius: 0 !important;
       box-shadow: none !important;
       overflow: visible !important;
-      animation: txSplashLogoReveal 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: txSplashLogoReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     @keyframes txSplashLogoReveal {
-      0%   { opacity: 0; transform: scale(0.86) translate3d(0, 12px, 0); }
+      0%   { opacity: 0; transform: scale(0.88) translate3d(0, 10px, 0); }
       100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
     }
 
@@ -240,19 +224,16 @@
       filter: none !important;
     }
 
+    /* 3 Medium-Speed Metallic Shine Sweeps Masked Cleanly Across Logo Pixels */
     .tx-splash-shine {
       position: absolute !important;
       inset: 0 !important;
-      top: 0 !important;
-      left: 0 !important;
       width: 100% !important;
       height: 100% !important;
       z-index: 4;
       pointer-events: none;
       overflow: hidden;
       background: transparent !important;
-      transform: none !important;
-      animation: none !important;
       -webkit-mask-image: url("logo-transparent.png") !important;
       -webkit-mask-size: contain !important;
       -webkit-mask-repeat: no-repeat !important;
@@ -268,21 +249,21 @@
       top: -25%;
       bottom: -25%;
       left: -95%;
-      width: 64%;
+      width: 66%;
       background: linear-gradient(
         112deg,
         rgba(255, 255, 255, 0) 0%,
-        rgba(226, 232, 240, 0.16) 28%,
-        rgba(255, 255, 255, 0.94) 48%,
-        rgba(186, 230, 253, 0.56) 56%,
-        rgba(255, 255, 255, 0) 78%
+        rgba(226, 232, 240, 0.18) 26%,
+        rgba(255, 255, 255, 0.96) 48%,
+        rgba(186, 230, 253, 0.62) 58%,
+        rgba(255, 255, 255, 0) 80%
       );
       transform: translate3d(0, 0, 0) skewX(-22deg);
-      animation: txPlateShineSweep3x 0.82s cubic-bezier(0.25, 0.85, 0.35, 1) 0.24s 3 both !important;
+      animation: txPlateShineSweepMedium3x 0.95s ease-in-out 0.20s 3 both !important;
       will-change: transform;
     }
-    @keyframes txPlateShineSweep3x {
-      0%   { transform: translate3d(-10%, 0, 0) skewX(-22deg); }
+    @keyframes txPlateShineSweepMedium3x {
+      0%   { transform: translate3d(-12%, 0, 0) skewX(-22deg); }
       100% { transform: translate3d(380%, 0, 0) skewX(-22deg); }
     }
 
@@ -295,7 +276,7 @@
       text-align: center;
       gap: 9px;
       padding: 0 22px;
-      margin-top: -6px;
+      margin-top: -4px;
     }
     .tx-splash-brand {
       font-family: "Orbitron", sans-serif;
@@ -311,8 +292,8 @@
       opacity: 0;
       transform: translate3d(0, 12px, 0);
       animation:
-        txSplashBrandFadeIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards,
-        txSplashGradFlow 2.6s linear 0.55s infinite;
+        txSplashBrandFadeIn 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.30s forwards,
+        txSplashGradFlow 2.8s linear 0.50s infinite;
     }
     .tx-splash-tagline {
       display: inline-flex;
@@ -326,7 +307,7 @@
       color: #CBD5E1;
       opacity: 0;
       transform: translate3d(0, 10px, 0);
-      animation: txSplashTagReveal 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.85s forwards;
+      animation: txSplashTagReveal 0.76s cubic-bezier(0.16, 1, 0.3, 1) 0.85s forwards;
     }
     .tx-splash-tagline::before,
     .tx-splash-tagline::after {
@@ -335,7 +316,7 @@
       height: 1.5px;
       border-radius: 9999px;
       transform: scaleX(0);
-      animation: txSplashLineGrow 0.60s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
+      animation: txSplashLineGrow 0.62s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
     }
     .tx-splash-tagline::before {
       transform-origin: right center;
@@ -379,7 +360,7 @@
       gap: 10px;
       opacity: 0;
       pointer-events: none;
-      transition: transform 0.24s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.18s ease;
+      transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.16s ease;
     }
     #tx-voice-live-alert.is-active {
       transform: translate3d(-50%, 0, 0);
@@ -422,7 +403,7 @@
       z-index: 4900;
       padding: 8px 10px 8px 14px;
       border-radius: 9999px;
-      background: linear-gradient(145deg, rgba(24, 22, 48, 0.95) 0%, rgba(10, 12, 24, 0.98) 100%);
+      background: linear-gradient(145deg, rgba(24, 22, 48, 0.96) 0%, rgba(10, 12, 24, 0.99) 100%);
       border: 1px solid rgba(139, 92, 246, 0.50);
       box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       display: none;
@@ -430,7 +411,7 @@
       justify-content: space-between;
       gap: 8px;
       opacity: 0;
-      transition: opacity 0.18s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.20s ease;
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.18s ease;
     }
 
     @media (min-width: 1024px) {
@@ -520,7 +501,7 @@
         <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx">
         <div class="tx-shell-sb-brand-meta">
           <div style="font-family:Orbitron,sans-serif;font-size:13.5px;font-weight:900;letter-spacing:0.10em;line-height:1.1;">TOURNYX<span style="color:#38BDF8;">.</span></div>
-          <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v12.2 • ADAPTIVE</div>
+          <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v12.2 • TURBO</div>
         </div>
       </button>
       <button id="txShellSbToggle" type="button" class="tx-shell-sb-collapse" title="Collapse / Expand Menu" aria-label="Toggle Sidebar">
@@ -549,7 +530,7 @@
     <div class="tx-shell-sb-footer">
       <div class="tx-shell-sb-meta-card" style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);display:flex;align-items:center;justify-content:space-between;gap:6px;">
         <span style="font-size:11px;font-weight:700;color:#CBD5E1;">Graphics</span>
-        <button id="txSbGfxBtn" type="button" class="tx-drawer-gfx-btn">SMOOTH</button>
+        <button id="txSbGfxBtn" type="button" class="tx-drawer-gfx-btn">BALANCED</button>
       </div>
       <button id="txSbSignOutBtn" type="button" class="tx-shell-sb-item" style="color:#FDA4AF;background:rgba(244,63,94,0.10);border-color:rgba(244,63,94,0.28);">
         <i class="fa-solid fa-power-off" style="color:#FB7185;"></i>
@@ -558,7 +539,7 @@
     </div>
   </aside>
 
-  <!-- 0ms Double-Buffered Keep-Alive Multi-Tab Stage -->
+  <!-- Lightweight On-Demand Stage (Keeps Active Tab + Active Voice Tab Alive for Crisp Speed) -->
   <div id="tx-shell-stage">
     <iframe id="tx-frame-index" data-pool-key="index.html" class="tx-stage-frame is-visible" allowfullscreen
       allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
@@ -972,7 +953,7 @@
         const btn = document.getElementById("txSbGfxBtn");
         if (!btn) return;
         const tier = (document.documentElement.getAttribute("data-perf-tier") || "balanced").toUpperCase();
-        btn.textContent = tier === "LITE" ? "LITE • 60 FPS" : `${tier} • MAX HZ`;
+        btn.textContent = tier === "LITE" ? "LITE • SAVER" : `${tier} • FLUID`;
       }
 
       function requestNativeRefreshRate(tier) {
@@ -1044,6 +1025,7 @@
       let frameWatchdogTimer = null;
       let windowsBlankRecoveryTimer = null;
       let navLoadDebounceTimer = null;
+      let trimMemoryTimer = null;
       let hangupCooldownUntil = 0;
       let exitPromptOpenedAt = 0;
       let lastToastAt = 0;
@@ -1054,7 +1036,7 @@
       let pendingUpdateDownloadUrl = "";
       let activeTourStepIdx = 0;
       let activeMiniReelId = "";
-      let prewarmStarted = false;
+      let prefetchDispatched = false;
       let shellSupabase = null;
       let globalRealtimeChannel = null;
       let voiceState = {
@@ -1096,7 +1078,7 @@
       }
 
       // ========================================================================
-      // 2. ANTI-FREEZE UNIVERSAL IN-FRAME ENHANCER
+      // 2. OVERLAY DETECTION, SCROLL UNLOCKER & UNIVERSAL FRAME ENHANCER
       // ========================================================================
       const ACTIVE_OVERLAY_SELECTOR = [
         ".sheet-overlay.active",
@@ -1116,7 +1098,6 @@
 
       function detectFrameHasOpenOverlay(doc) {
         if (!doc || !doc.body) return false;
-        if (doc.body.classList.contains("modal-open")) return true;
         if (doc.querySelector(ACTIVE_OVERLAY_SELECTOR)) return true;
 
         const clanDash = doc.getElementById("hasClanState");
@@ -1125,6 +1106,43 @@
         if (clanCreate && !clanCreate.classList.contains("hidden")) return true;
 
         return false;
+      }
+
+      // Permanently fixes Home/page scroll-stuck bugs caused by stale modal-open or overflow locks
+      function ensureFrameScrollUnlocked(doc, pageFile) {
+        if (!doc || !doc.documentElement || !doc.body) return;
+        if (pageFile === "reels.html") return;
+        if (detectFrameHasOpenOverlay(doc)) return;
+
+        doc.documentElement.classList.remove("tx-tab-frozen", "overflow-hidden");
+        doc.body.classList.remove("modal-open", "overflow-hidden", "tx-voice-locked", "tx-voice-room-open");
+
+        if (doc.documentElement.style.overflow === "hidden") doc.documentElement.style.overflow = "";
+        if (doc.documentElement.style.overflowY === "hidden") doc.documentElement.style.overflowY = "";
+        if (doc.body.style.overflow === "hidden") doc.body.style.overflow = "";
+        if (doc.body.style.overflowY === "hidden") doc.body.style.overflowY = "";
+        if (doc.body.style.position === "fixed") doc.body.style.position = "";
+        if (doc.body.style.pointerEvents === "none") doc.body.style.pointerEvents = "";
+        if (doc.documentElement.style.pointerEvents === "none") doc.documentElement.style.pointerEvents = "";
+
+        const mainEl = doc.querySelector("main");
+        if (mainEl) {
+          if (mainEl.style.pointerEvents === "none") mainEl.style.pointerEvents = "";
+          mainEl.removeAttribute("inert");
+        }
+      }
+
+      function nudgeWindowsCompositor(frame) {
+        if (!isTauri || !frame) return;
+        try {
+          frame.style.transform = "translateZ(0)";
+          requestAnimationFrame(() => {
+            try {
+              frame.style.transform = "";
+              frame.contentWindow?.dispatchEvent(new Event("resize"));
+            } catch (e) {}
+          });
+        } catch (e) {}
       }
 
       function attachUniversalFrameEnhancer(frame, pageFile, onCssReady) {
@@ -1150,17 +1168,19 @@
           if (pageFile === "reels.html") doc.body.classList.add("tx-page-reels");
           if (pageFile === "login.html") doc.body.classList.add("tx-page-login");
 
+          ensureFrameScrollUnlocked(doc, pageFile);
+
           const existingNativeCss = doc.querySelector('link[href*="native-app-shell.css"]');
           if (!existingNativeCss) {
             const cssLink = doc.createElement("link");
             cssLink.rel = "stylesheet";
             cssLink.href = "vendor/native-app-shell.css?v=122";
-            cssLink.addEventListener("load", () => requestAnimationFrame(() => requestAnimationFrame(finishCss)), { once: true });
+            cssLink.addEventListener("load", () => requestAnimationFrame(finishCss), { once: true });
             cssLink.addEventListener("error", finishCss, { once: true });
             (doc.head || doc.documentElement).appendChild(cssLink);
-            setTimeout(finishCss, 190);
+            setTimeout(finishCss, 160);
           } else {
-            requestAnimationFrame(() => requestAnimationFrame(finishCss));
+            requestAnimationFrame(finishCss);
           }
 
           if (!win.__txPageGuideLoaded && !doc.querySelector('script[src*="tournyx-guide.js"]')) {
@@ -1176,7 +1196,7 @@
             (doc.head || doc.body).appendChild(bScript);
           }
 
-          // Dedicated App Home: ALWAYS mount Pongal Festival Banner script
+          // Dedicated App Home: mount Pongal Festival Banner script
           if (pageFile === "index.html") {
             if (!doc.querySelector('script[src*="tournyx-festival-banner.js"]')) {
               const fScript = doc.createElement("script");
@@ -1207,7 +1227,7 @@
                 try { win.unlockReelAudioOnce(); } catch (e) {}
               }
             }, { once: true, passive: true });
-            setTimeout(kickPlay, 420);
+            setTimeout(kickPlay, 380);
           }
 
           if (!win.__txShellOverlayObserverAttached) {
@@ -1217,6 +1237,9 @@
               pendingCheck = false;
               if (frame !== getActiveFrame()) return;
               const open = detectFrameHasOpenOverlay(doc);
+              if (!open && doc.body.classList.contains("modal-open")) {
+                doc.body.classList.remove("modal-open");
+              }
               if (open !== overlayHidesDock) {
                 overlayHidesDock = open;
                 if (!open) scrollHidesDock = false;
@@ -1251,7 +1274,7 @@
       }
 
       // ========================================================================
-      // 3. CENTERED LOADER, IDLE PRE-WARMING & DOUBLE-BUFFERED FRAME SWAP
+      // 3. FAST LOADER, LIGHTWEIGHT DISK PREFETCH & LEAN MEMORY POOL
       // ========================================================================
       function showTabBootSkeleton(pageFile) {
         if (!bootSkeletonEl) return;
@@ -1263,7 +1286,7 @@
         bootSkeletonEl.classList.add("is-active");
         bootSkelTimer = setTimeout(() => {
           commitVisibleFrame(activeFrameKey, currentPage);
-        }, 1750);
+        }, 1450);
       }
 
       function hideTabBootSkeleton() {
@@ -1286,36 +1309,24 @@
         miniLoaderEl?.classList.remove("is-active");
       }
 
-      // Silently pre-warm primary tabs one-by-one while idle (0ms instant switch, zero black screen!)
+      // Disk-only document prefetch (ZERO background iframe RAM / CPU overhead!)
       function prefetchPrimaryPagesIdle() {
-        if (prewarmStarted || !navigator.onLine || isLowDataActive() || isAuthMode) return;
-        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        if (tier === "lite") return;
-        prewarmStarted = true;
-
-        const queue = ["explore.html", "matches.html", "profile.html"];
-        let idx = 0;
-
-        const warmNext = () => {
-          if (idx >= queue.length || isAuthMode || document.hidden) return;
-          const key = queue[idx++];
-          const frame = POOL_FRAMES[key];
-          if (frame && !loadedFrameKeys.has(key) && activeFrameKey !== key) {
-            frame.setAttribute("data-loaded-url", key);
-            loadedFrameKeys.add(key);
-            if (!frameUsageOrder.includes(key)) frameUsageOrder.push(key);
-            frame.src = key;
-          }
-          setTimeout(() => {
-            if ("requestIdleCallback" in window) requestIdleCallback(warmNext, { timeout: 2200 });
-            else warmNext();
-          }, 1300);
+        if (prefetchDispatched || !navigator.onLine || isLowDataActive() || isAuthMode) return;
+        prefetchDispatched = true;
+        const run = () => {
+          ["explore.html", "matches.html", "reels.html", "clans.html", "profile.html"].forEach((href) => {
+            if (loadedFrameKeys.has(href)) return;
+            try {
+              const link = document.createElement("link");
+              link.rel = "prefetch";
+              link.as = "document";
+              link.href = href;
+              document.head.appendChild(link);
+            } catch (e) {}
+          });
         };
-
-        setTimeout(() => {
-          if ("requestIdleCallback" in window) requestIdleCallback(warmNext, { timeout: 2500 });
-          else warmNext();
-        }, 1600);
+        if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 2200 });
+        else setTimeout(run, 1200);
       }
 
       function syncKeepAliveTabFreeze(activeKey) {
@@ -1350,12 +1361,10 @@
         });
       }
 
+      // Keep WebView/WebView2 ultra-fast: only keep active tab + Home (or active Voice tab) in memory!
       function enforceMemoryBudget(currentKey) {
         const isDesk = window.innerWidth >= 1024 && (platform === "windows" || platform === "macos" || platform === "linux" || platform === "web");
-        if (isDesk) return;
-
-        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const maxAlive = tier === "lite" ? 3 : 6;
+        const maxAlive = isDesk ? 3 : 2;
         while (frameUsageOrder.length > maxAlive) {
           const victim = frameUsageOrder.find(
             (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active)
@@ -1376,18 +1385,31 @@
       function commitVisibleFrame(targetKey, resolved) {
         const targetFrame = POOL_FRAMES[targetKey];
         if (!targetFrame) return;
+
         ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+
+        const fileOnly = normalizeHtmlFileName(resolved || targetKey);
+        try {
+          ensureFrameScrollUnlocked(targetFrame.contentDocument, fileOnly);
+        } catch (e) {}
+
         syncKeepAliveTabFreeze(targetKey);
         syncSecureScreen();
         updateDockAndPillVisibility();
         hideTabBootSkeleton();
+        nudgeWindowsCompositor(targetFrame);
+
         try {
           targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, window.location.origin);
         } catch (e) {}
+
+        // Reclaim inactive frames AFTER swap finishes so transitions never flash black AND RAM stays minimal
+        clearTimeout(trimMemoryTimer);
+        trimMemoryTimer = setTimeout(() => enforceMemoryBudget(targetKey), 320);
       }
 
       function resetKeepAliveUserFrames() {
-        prewarmStarted = false;
+        prefetchDispatched = false;
         Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
           if (!frame) return;
           try {
@@ -2156,7 +2178,7 @@
               localStorage.setItem(key, res.value);
             }
           })),
-          new Promise((resolve) => setTimeout(resolve, 500))
+          new Promise((resolve) => setTimeout(resolve, 450))
         ]);
       }
 
@@ -2381,38 +2403,52 @@
       }
 
       // ========================================================================
-      // 12. 0ms DOUBLE-BUFFERED NAVIGATION + RECOVERY WATCHDOGS
+      // 12. 0ms DOUBLE-BUFFERED NAVIGATION + WINDOWS BLACK-SCREEN RECOVERY
       // ========================================================================
       function armFrameSelfHealWatchdog(frame, resolvedUrl) {
         clearTimeout(frameWatchdogTimer);
         frameWatchdogTimer = setTimeout(() => {
           if (frame !== getActiveFrame()) return;
           try {
-            const ready = frame.contentDocument?.readyState;
-            const emptyBody = frame.contentDocument?.body && frame.contentDocument.body.children.length === 0;
+            const doc = frame.contentDocument;
+            const ready = doc?.readyState;
+            const emptyBody = doc?.body && doc.body.children.length === 0;
             if ((ready === "complete" && emptyBody) || frame.src === "about:blank") {
               frame.src = resolvedUrl;
             }
           } catch (e) {}
           commitVisibleFrame(activeFrameKey, currentPage);
-        }, 4200);
+        }, 3200);
       }
 
       function armWindowsColdPaintRecovery(initialTarget) {
         if (!isTauri) return;
         clearTimeout(windowsBlankRecoveryTimer);
-        windowsBlankRecoveryTimer = setTimeout(() => {
+        let recoveredOnce = false;
+        const checkPaint = () => {
           const f = getActiveFrame();
           if (!f) return;
           try {
-            const bodyLen = f.contentDocument?.body?.innerHTML?.trim()?.length || 0;
-            if (bodyLen < 40 || f.src === "about:blank") {
+            const doc = f.contentDocument;
+            const bodyLen = doc?.body?.innerHTML?.trim()?.length || 0;
+            const bodyH = doc?.body?.scrollHeight || 0;
+            const hiddenBody = doc?.body && window.getComputedStyle(doc.body).opacity === "0";
+            if (!recoveredOnce && (bodyLen < 40 || bodyH < 80 || hiddenBody || f.src === "about:blank")) {
+              recoveredOnce = true;
               f.setAttribute("data-loaded-url", initialTarget);
               f.src = initialTarget;
+            } else {
+              commitVisibleFrame(activeFrameKey, currentPage);
             }
-          } catch (e) {}
-          commitVisibleFrame(activeFrameKey, currentPage);
-        }, 2800);
+          } catch (e) {
+            commitVisibleFrame(activeFrameKey, currentPage);
+          }
+        };
+        windowsBlankRecoveryTimer = setTimeout(checkPaint, 1800);
+        setTimeout(() => {
+          const f = getActiveFrame();
+          if (f) nudgeWindowsCompositor(f);
+        }, 3500);
       }
 
       function openReel(reelId) {
@@ -2458,7 +2494,7 @@
         const fileOnly = normalizeHtmlFileName(resolved);
 
         if (!AUTH_EXEMPT_PAGES.has(fileOnly) && !hasValidUser()) {
-          return navigate("login.html", { force: true, silent: true });
+          return navigate("login.html", { force: true, silent: true, initial: options.initial });
         }
 
         const enteringAuth = fileOnly === "login.html";
@@ -2495,7 +2531,6 @@
         const ordIdx = frameUsageOrder.indexOf(targetKey);
         if (ordIdx >= 0) frameUsageOrder.splice(ordIdx, 1);
         frameUsageOrder.push(targetKey);
-        enforceMemoryBudget(targetKey);
         pauseHiddenFrameVideos(targetKey);
 
         const prevUrl = targetFrame.getAttribute("data-loaded-url") || "";
@@ -2509,11 +2544,15 @@
         clearTimeout(navLoadDebounceTimer);
 
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
-          // Double-buffered: keep previous frame painted underneath while new frame loads off-screen!
-          if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
-          if (enteringAuth) ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+          // On initial cold boot or login, make targetFrame visible immediately behind the splash
+          // so WebView2/Android composites the first paint cleanly (ZERO cold black screen!)
+          if (options.initial === true || enteringAuth) {
+            ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+          } else if (!options.silent) {
+            showTabBootSkeleton(fileOnly);
+          }
 
-          const loadDelay = enteringAuth || options.force === true ? 0 : 75;
+          const loadDelay = (options.initial === true || enteringAuth || options.force === true) ? 0 : 60;
           navLoadDebounceTimer = setTimeout(() => {
             if (activeFrameKey !== targetKey || currentPage !== resolved) return;
             targetFrame.setAttribute("data-loaded-url", resolved);
@@ -2563,7 +2602,6 @@
               return;
             }
 
-            // Wait for CSS + 2 paint frames BEFORE swapping visibility (zero black/raw flash!)
             attachUniversalFrameEnhancer(frame, p, () => {
               if (frame !== getActiveFrame()) {
                 syncKeepAliveTabFreeze(activeFrameKey);
@@ -2797,7 +2835,7 @@
 
         if (msg.type === "TX_PAGE_READY") {
           const activeF = getActiveFrame();
-          if (e.source === activeF?.contentWindow && activeF?.contentDocument?.readyState === "complete") {
+          if (e.source === activeF?.contentWindow) {
             commitVisibleFrame(activeFrameKey, currentPage);
           }
           return;
@@ -2841,7 +2879,7 @@
           isAuthMode = false;
           resetKeepAliveUserFrames();
           const dest = resolvePageUrl(msg.targetUrl || "index.html") || "index.html";
-          navigate(dest, { force: true, fromBack: true });
+          navigate(dest, { force: true, fromBack: true, initial: true });
           initGlobalRealtimeMonitor();
           prefetchPrimaryPagesIdle();
           setTimeout(() => startFirstTimeTour(false), 900);
@@ -2855,6 +2893,7 @@
           hideTabBootSkeleton();
           exitConfirmEl?.classList.remove("is-active");
           updateDockAndPillVisibility();
+          try { ensureFrameScrollUnlocked(getActiveFrame()?.contentDocument, normalizeHtmlFileName(currentPage)); } catch (err) {}
           return;
         }
 
@@ -2957,14 +2996,14 @@
           const refreshToken = h.get("refresh_token") || q.get("refresh_token");
 
           if (code) {
-            navigate(`login.html?code=${encodeURIComponent(code)}&native_oauth=1`, { force: true, silent: true });
+            navigate(`login.html?code=${encodeURIComponent(code)}&native_oauth=1`, { force: true, silent: true, initial: true });
           } else if (accessToken && refreshToken) {
-            navigate(`login.html?native_oauth=1#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`, { force: true, silent: true });
+            navigate(`login.html?native_oauth=1#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`, { force: true, silent: true, initial: true });
           } else {
-            navigate("login.html?native_oauth=1", { force: true, silent: true });
+            navigate("login.html?native_oauth=1", { force: true, silent: true, initial: true });
           }
         } catch (e) {
-          navigate("login.html", { force: true, silent: true });
+          navigate("login.html", { force: true, silent: true, initial: true });
         }
       }
 
@@ -3021,7 +3060,7 @@
       }
 
       // ========================================================================
-      // 14. PURE #000000 FRAMELESS LOGO (3x SHINE) + ANIMATED TYPOGRAPHY SPLASH
+      // 14. PURE #000000 FRAMELESS LOGO (3x MEDIUM SHINE) + ANIMATED TYPOGRAPHY
       // ========================================================================
       function runColdSplash(onComplete) {
         let finished = false;
@@ -3054,7 +3093,8 @@
         try { window.Capacitor?.Plugins?.SplashScreen?.hide?.(); } catch (e) {}
 
         const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        const durationMs = reduce ? 420 : 2950;
+        // 0.20s delay + 3 × 0.95s medium-speed shine sweeps = 3.05s -> clean exit at 3.25s
+        const durationMs = reduce ? 420 : 3250;
 
         setTimeout(done, durationMs);
         setTimeout(() => {
@@ -3208,6 +3248,7 @@
         clearTimeout(frameWatchdogTimer);
         clearTimeout(windowsBlankRecoveryTimer);
         clearTimeout(navLoadDebounceTimer);
+        clearTimeout(trimMemoryTimer);
         clearTimeout(voiceAlertHideTimer);
         closeMiniReelPlayer();
         if (globalRealtimeChannel && shellSupabase) {
@@ -3234,11 +3275,12 @@
         const requested = resolvePageUrl(params.get("page") || "index.html") || "index.html";
         const initialTarget = hasValidUser() ? requested : "login.html";
 
-        navigate(initialTarget, { force: true, silent: true, fromBack: true });
+        // Boot initial target immediately visible behind splash so WebView2 / Android paints it before reveal
+        navigate(initialTarget, { force: true, silent: true, fromBack: true, initial: true });
         armWindowsColdPaintRecovery(initialTarget);
 
         runColdSplash(() => {
-          updateDockAndPillVisibility();
+          commitVisibleFrame(activeFrameKey, currentPage);
           triggerStartupNativePermissions();
           initGlobalRealtimeMonitor();
           prefetchPrimaryPagesIdle();
