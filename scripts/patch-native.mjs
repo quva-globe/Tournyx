@@ -146,7 +146,7 @@ function patchAndroid() {
   }
 
   fs.writeFileSync(manifestPath, xml, "utf8");
-  console.log("✅ Patched AndroidManifest.xml (v12.1: Social Category — No Game-Mode Kills + Unrestricted Battery).");
+  console.log("✅ Patched AndroidManifest.xml (v12.2: Social Category — No Game-Mode Kills + Unrestricted Battery).");
 
   // 1B. Add Google Play In-App Flexible Update dependency cleanly to android/app/build.gradle
   const appGradlePath = path.join(ROOT, "android", "app", "build.gradle");
@@ -165,7 +165,7 @@ function patchAndroid() {
   const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
   fs.mkdirSync(javaDir, { recursive: true });
 
-  // 2. Write TournyxVoiceService.java (v12.1: Immediate Foreground + AudioDeviceInfo + Notification Game Audio Toggle)
+  // 2. Write TournyxVoiceService.java (v12.2: Immediate Foreground + AudioDeviceInfo + Notification Game Audio Toggle)
   const voiceServiceSource = String.raw`package in.tournyx.app;
 
 import android.Manifest;
@@ -559,9 +559,9 @@ public class TournyxVoiceService extends Service {
 }
 `;
   fs.writeFileSync(path.join(javaDir, "TournyxVoiceService.java"), voiceServiceSource, "utf8");
-  console.log("✅ Generated TournyxVoiceService.java (v12.1: Immediate FGS + Notification Game Audio Toggle).");
-// === END PATCH-NATIVE v12.1 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
-// 3. Patch MainActivity.java (v12.1: Background WebView Keep-Alive + Echo-Free Internal Game Audio + Battery Whitelist + Zero-Queue Frame Pacing)
+  console.log("✅ Generated TournyxVoiceService.java (v12.2: Immediate FGS + Notification Game Audio Toggle).");
+// === END PATCH-NATIVE v12.2 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+// 3. Patch MainActivity.java (v12.2: Clean Native Hardware Compositing + Background WebView Survival + Echo-Free Internal Game Audio)
   const mainActPath = path.join(javaDir, "MainActivity.java");
   const javaSource = String.raw`package in.tournyx.app;
 
@@ -758,7 +758,7 @@ public class MainActivity extends BridgeActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         }
 
-        // Smooth, power-efficient 60 FPS display mode (no Android Game Mode classification!)
+        // Smooth native display refresh rate (no Android Game Mode classification!)
         activateNativeRefreshRate(true);
         ensureRoomAlertChannel();
         if (isInstalledFromPlayStore()) {
@@ -779,7 +779,9 @@ public class MainActivity extends BridgeActivity {
             WebView webView = this.bridge.getWebView();
             webView.setBackgroundColor(PURE_BLACK_BG);
             webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            // NOTE: Do NOT call webView.setLayerType(View.LAYER_TYPE_HARDWARE, null) here.
+            // Window FLAG_HARDWARE_ACCELERATED already accelerates Chromium; forcing an extra
+            // View hardware layer causes VRAM pressure and black tile flashes on tab switches.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 try {
                     webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
@@ -1013,7 +1015,7 @@ public class MainActivity extends BridgeActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return info.getLongVersionCode();
             return info.versionCode;
         } catch (Exception e) {
-            return 1210L;
+            return 1220L;
         }
     }
 
@@ -1985,7 +1987,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, javaSource, "utf8");
-  console.log("✅ Patched MainActivity.java (v12.1: Background WebView Survival + Echo-Free Internal Game Audio + Unrestricted Battery).");
+  console.log("✅ Patched MainActivity.java (v12.2: Clean Native Compositing + Background WebView Survival + Echo-Free Internal Game Audio).");
 
   // 4. Patch Pure-Black #000000 Cold Launch Theme for Android <= 11 AND Android 12+ (API 31+)
   const resDir = path.join(ROOT, "android", "app", "src", "main", "res");
@@ -2158,7 +2160,7 @@ function patchIOS() {
   if (additions.length > 0) {
     plist = plist.replace(/<\/dict>\s*<\/plist>/i, `${additions.join("\n")}\n</dict>\n</plist>`);
     fs.writeFileSync(plistPath, plist, "utf8");
-    console.log("✅ Patched iOS Info.plist (v12.1: ATS + UPI + Deep Links).");
+    console.log("✅ Patched iOS Info.plist (v12.2: ATS + UPI + Deep Links).");
   }
 
   const privacyManifest = `<?xml version="1.0" encoding="UTF-8"?>
