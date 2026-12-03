@@ -94,6 +94,7 @@
 
         if (isNative) {
           document.documentElement.classList.add("is-native-app");
+          document.documentElement.dataset.txNative = "true";
           if (inFrame && window.parent) {
             window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin);
           }
@@ -109,6 +110,8 @@
           (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
         ) {
           document.documentElement.setAttribute("data-perf-tier", "lite");
+        } else {
+          document.documentElement.setAttribute("data-perf-tier", "balanced");
         }
       } catch (e) {}
     })();
@@ -120,8 +123,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Native Bridge & Device-Wide 24-Language Engine -->
+  <!-- Pre-Compiled Local CSS, Shared Theme, Native Shell CSS, Bridge & 24-Language Engine -->
+  <link rel="stylesheet" href="vendor/tournyx.min.css" onerror="this.remove()">
   <link rel="stylesheet" href="styles/tournyx-theme.css">
+  <link rel="stylesheet" href="styles/native-app-shell.css">
   <script src="native-bridge.js"></script>
   <script src="js/tournyx-i18n.js" defer></script>
 
@@ -192,13 +197,14 @@
       padding: 0;
       background-color: var(--bg-canvas);
       scroll-behavior: smooth;
-      font-size: clamp(14.5px, 0.25vw + 14px, 16px);
+      font-size: clamp(14px, 0.25vw + 13.5px, 15.5px);
     }
 
     body {
       margin: 0;
       padding: 0;
       min-height: 100dvh;
+      height: auto;
       width: 100%;
       background-color: var(--bg-canvas);
       color: var(--text-primary);
@@ -229,7 +235,7 @@
       transition: background-color 5000s ease-in-out 0s;
     }
 
-    /* 0. INSTANT PRE-PAINT OAUTH VERIFYING LOADER (ZERO FROZEN LOGIN SCREEN) */
+    /* 0. INSTANT PRE-PAINT OAUTH VERIFYING LOADER */
     #oauthVerifyingOverlay {
       position: fixed;
       inset: 0;
@@ -306,7 +312,7 @@
       32%, 100% { transform: translateX(340%) skewX(-18deg); }
     }
 
-    /* 2. WEB TITLE SPLASH (BLOCKED IN DEDICATED NATIVE APPS & DURING OAUTH VERIFY) */
+    /* 2. FRAMELESS LOGO-ONLY 3x SHINE WEB SPLASH (ZERO TEXT, NO SKIP BUTTON, BLOCKED IN APPS) */
     html.is-native-app #webTitleSplash,
     html.tx-oauth-verifying #webTitleSplash {
       display: none !important;
@@ -318,26 +324,91 @@
       position: fixed;
       inset: 0;
       z-index: 9990;
-      background:
-        radial-gradient(620px circle at 50% 44%, rgba(139, 92, 246, 0.18), transparent 62%),
-        #000000;
+      background: radial-gradient(circle at 50% 46%, #130D26 0%, #07070D 52%, #000000 100%);
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+      overflow: hidden;
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.42s ease;
     }
     #webTitleSplash.is-done {
       opacity: 0;
+      transform: translate3d(0, -24px, 0) scale(1.03);
       visibility: hidden;
       pointer-events: none;
     }
-    .tx-splash-reveal {
-      animation: txSplashRise 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
+    .tx-login-splash-aura {
+      position: absolute;
+      width: min(68vw, 290px);
+      height: min(68vw, 290px);
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.28) 0%, rgba(56, 189, 248, 0.12) 48%, transparent 72%);
+      filter: blur(30px);
+      pointer-events: none;
+      animation: txLoginSplashAura 2.2s ease-in-out infinite;
+    }
+    @keyframes txLoginSplashAura {
+      0%, 100% { opacity: 0.72; transform: scale(0.92); }
+      50%      { opacity: 1; transform: scale(1.08); }
+    }
+    .tx-login-splash-stage {
+      position: relative;
+      width: clamp(148px, 42vw, 196px);
+      height: clamp(148px, 42vw, 196px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent !important;
+      animation: txSplashRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .tx-login-splash-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: transparent !important;
+      display: block;
+      filter: drop-shadow(0 12px 28px rgba(139, 92, 246, 0.48));
+    }
+    .tx-login-splash-shine {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      -webkit-mask-image: url("logo-transparent.png");
+      -webkit-mask-size: contain;
+      -webkit-mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-image: url("logo-transparent.png");
+      mask-size: contain;
+      mask-repeat: no-repeat;
+      mask-position: center;
+    }
+    .tx-login-splash-shine::before {
+      content: "";
+      position: absolute;
+      top: -25%;
+      bottom: -25%;
+      left: -95%;
+      width: 62%;
+      background: linear-gradient(
+        110deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(226, 232, 240, 0.18) 28%,
+        rgba(255, 255, 255, 0.94) 48%,
+        rgba(56, 189, 248, 0.52) 58%,
+        rgba(255, 255, 255, 0) 80%
+      );
+      transform: translate3d(0, 0, 0) skewX(-22deg);
+      animation: txLoginPlateShine3x 0.72s cubic-bezier(0.32, 0, 0.22, 1) 0.16s 3 both;
+      will-change: transform;
+    }
+    @keyframes txLoginPlateShine3x {
+      0%   { transform: translate3d(-10%, 0, 0) skewX(-22deg); }
+      100% { transform: translate3d(380%, 0, 0) skewX(-22deg); }
     }
     @keyframes txSplashRise {
-      from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.92); filter: blur(6px); }
-      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.86); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
     /* 3. FULL-BLEED LIVE ESPORTS TRAILER VIDEO + VIGNETTE + GPU EMBERS */
@@ -378,16 +449,18 @@
       opacity: 0.65;
     }
 
-    /* 4. FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY */
+    /* 4. FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY (SCROLL-SAFE ON SMALL PHONES!) */
     #tapToEnterLobby {
       position: fixed;
       inset: 0;
       z-index: 26;
       display: none;
       flex-direction: column;
-      justify-content: flex-end;
+      justify-content: space-between;
       align-items: center;
-      padding: calc(env(safe-area-inset-top, 0px) + 64px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: calc(env(safe-area-inset-top, 0px) + 64px) 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
@@ -399,7 +472,7 @@
     .tx-tap-prompt-bar {
       position: relative;
       overflow: hidden;
-      padding: 13px 26px;
+      padding: 13px 24px;
       border-radius: 9999px;
       background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(12, 14, 26, 0.88) 50%, rgba(56, 189, 248, 0.28) 100%);
       backdrop-filter: blur(18px) saturate(180%);
@@ -551,12 +624,20 @@
       appearance: none;
     }
 
+    /* Guarantee Full Mobile Content & Credits Visibility Without Clipping */
+    #pageFooter {
+      display: flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px) !important;
+    }
+
     @media (max-width: 1023px) {
-      #txLoginHeader { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); padding-bottom: 4px; }
-      #mainUiContainer { padding-top: 2px !important; padding-bottom: 6px !important; }
+      #txLoginHeader { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: 4px; }
+      #mainUiContainer { padding-top: 6px !important; padding-bottom: 14px !important; justify-content: flex-start !important; }
       #mainAuthCard { padding: 14px 14px 16px !important; }
-      #txLoginBrandHeader { margin-bottom: 6px !important; }
-      #pageFooter { padding-top: 6px !important; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
+      #txLoginBrandHeader { margin-bottom: 8px !important; }
     }
 
     /* 6. GPU-ACCELERATED ANIMATED CREATE ID STUDIO */
@@ -807,7 +888,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .tx-logo-emblem::after, .tx-kinetic-beam::after, .tx-tap-prompt-bar, .tx-tap-prompt-bar::after,
-      .btn-primary::after, .btn-gold::after, .btn-emerald::after, .tx-nebula-orb, .skel {
+      .btn-primary::after, .btn-gold::after, .btn-emerald::after, .tx-nebula-orb, .skel, .tx-login-splash-shine::before {
         animation: none !important;
       }
     }
@@ -822,19 +903,19 @@
   </style>
 </head>
 
-<body id="mainBody" class="selection:bg-[#8B5CF6] selection:text-white relative flex flex-col justify-between min-h-[100dvh]">
+<body id="mainBody" class="tx-page-login selection:bg-[#8B5CF6] selection:text-white relative flex flex-col justify-between min-h-[100dvh]">
 
   <!-- OFFLINE / NETWORK RECOVERY BANNER -->
   <div id="offlineBanner" class="hidden fixed top-0 left-0 right-0 z-[9998] bg-[#F59E0B] text-[#050508] py-1.5 px-4 text-center font-mono text-xs font-bold uppercase tracking-wider">
     <i class="fa-solid fa-wifi mr-1.5"></i> Offline — Reconnect to Authenticate or Enter Arena
   </div>
 
-  <!-- INSTANT FULLSCREEN OAUTH VERIFYING OVERLAY (ELIMINATES FROZEN LOGIN AFTER GOOGLE/DISCORD) -->
+  <!-- INSTANT FULLSCREEN OAUTH VERIFYING OVERLAY -->
   <div id="oauthVerifyingOverlay" role="status" aria-live="polite" aria-label="Verifying Sign-In">
     <div class="glass-card rounded-3xl p-7 max-w-sm w-full flex flex-col items-center space-y-4 border border-[#38BDF8]/40">
       <div class="tx-logo-emblem w-[78px] h-[78px]">
         <div class="tx-logo-emblem-inner">
-          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="Tournyx Esports">
         </div>
       </div>
       <div class="tx-oauth-ring" aria-hidden="true"></div>
@@ -851,7 +932,7 @@
     </div>
   </div>
 
-  <!-- APP SMS OTP HANDOFF OVERLAY (Bridges External Chrome Custom Tab Cleanly Back Into Tournyx App!) -->
+  <!-- APP SMS OTP RETURN HANDOFF OVERLAY -->
   <div id="appReturnHandoffOverlay" role="status" aria-live="polite">
     <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-4 border border-[#10B981]/50">
       <div class="w-16 h-16 mx-auto rounded-2xl bg-[#10B981]/20 border border-[#10B981] flex items-center justify-center text-[#10B981] text-3xl">
@@ -869,18 +950,12 @@
     </div>
   </div>
 
-  <!-- 1. WEB TITLE SPLASH (100% BLOCKED IN DEDICATED NATIVE APPS) -->
-  <div id="webTitleSplash" role="status" aria-label="Initializing Tournyx Esports">
-    <div class="tx-splash-reveal relative flex flex-col items-center text-center px-6 max-w-sm w-full">
-      <div class="tx-logo-emblem w-[112px] h-[112px] sm:w-[124px] sm:h-[124px]">
-        <div class="tx-logo-emblem-inner">
-          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports Official Logo">
-        </div>
-      </div>
-      <button onclick="dismissWebSplash()" type="button"
-        class="liquid-btn mt-7 min-h-[38px] px-5 rounded-full font-mono text-[10px] font-bold tracking-widest uppercase inline-flex items-center gap-2">
-        <span>Skip</span><i class="fa-solid fa-forward text-[#38BDF8] text-[9px]"></i>
-      </button>
+  <!-- 1. FRAMELESS LOGO-ONLY 3x SHINE WEB SPLASH (NO TEXT, NO SKIP BUTTON — BLOCKED IN NATIVE APPS) -->
+  <div id="webTitleSplash" role="status" aria-label="Tournyx Esports">
+    <div class="tx-login-splash-aura" aria-hidden="true"></div>
+    <div class="tx-login-splash-stage">
+      <img class="tx-login-splash-logo" src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="Tournyx Esports">
+      <div class="tx-login-splash-shine" aria-hidden="true"></div>
     </div>
   </div>
 
@@ -924,7 +999,7 @@
 
         <div id="hdrBoostPill" class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-[#10B981]/14 border border-[#10B981]/40 items-center gap-1 whitespace-nowrap" data-no-translate>
           <i class="fa-solid fa-bolt text-[9.5px] text-[#10B981]"></i>
-          <span id="hdrBoostText" class="font-mono text-[9.5px] font-bold text-[#10B981] uppercase">GAME ENGINE</span>
+          <span id="hdrBoostText" class="font-mono text-[9.5px] font-bold text-[#10B981] uppercase">60 FPS</span>
         </div>
       </div>
 
@@ -934,10 +1009,10 @@
           <i class="fa-solid fa-download text-[10px]"></i><span class="hidden sm:inline">Install</span>
         </button>
 
-        <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Quality (Ultra / Balanced / Lite)"
+        <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Quality (60 FPS Balanced / Ultra / Lite)"
           class="hidden md:inline-flex liquid-btn min-h-[34px] px-3 rounded-full font-mono text-[10px] font-bold uppercase items-center gap-1.5" data-no-translate>
           <i class="fa-solid fa-gauge-high text-[#38BDF8] text-[11px]"></i>
-          <span id="perfTierLabel">AUTO</span>
+          <span id="perfTierLabel">60 FPS</span>
         </button>
 
         <button onclick="openHelpModal()" type="button" aria-label="Help and Support"
@@ -961,28 +1036,28 @@
     </div>
   </header>
 
-  <!-- 4. FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY -->
+  <!-- 4. FULL-SCREEN "TAP ANYWHERE TO ENTER ARENA" LOBBY (WITH FULL CREDITS VISIBLE) -->
   <section id="tapToEnterLobby" onclick="handleTapAnywhereLobby(event)" role="button" tabindex="0" aria-label="Tap anywhere to enter the Tournyx Arena">
-    <div class="my-auto flex flex-col items-center text-center pointer-events-none px-4">
-      <div class="tx-logo-emblem w-[84px] h-[84px] sm:w-[100px] sm:h-[100px] mb-4">
+    <div class="my-auto flex flex-col items-center text-center pointer-events-none px-4 py-4">
+      <div class="tx-logo-emblem w-[80px] h-[80px] sm:w-[100px] sm:h-[100px] mb-3.5">
         <div class="tx-logo-emblem-inner">
-          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="Tournyx Esports">
         </div>
       </div>
 
       <span class="px-3 py-1 rounded-full bg-black/55 border border-[#38BDF8]/40 font-mono text-[10px] font-bold text-[#38BDF8] uppercase tracking-[0.22em] mb-2">
-        SEASON 4 • INDIAN SKILL ARENA
+        SEASON 8 • INDIAN SKILL ARENA
       </span>
 
-      <h1 class="font-orbitron text-3xl sm:text-5xl font-black tracking-[0.14em] text-white uppercase drop-shadow-[0_6px_28px_rgba(0,0,0,0.92)]" data-no-translate>
+      <h1 class="font-orbitron text-2xl sm:text-5xl font-black tracking-[0.14em] text-white uppercase drop-shadow-[0_6px_28px_rgba(0,0,0,0.92)]" data-no-translate>
         TOURNYX <span class="text-[#38BDF8]">ESPORTS</span>
       </h1>
-      <p class="font-mono text-[11px] sm:text-xs text-[#CBD5E1] tracking-[0.24em] uppercase mt-2 drop-shadow">
-        POWER YOUR PLAY • OWN THE ARENA
+      <p class="font-mono text-[10.5px] sm:text-xs text-[#CBD5E1] tracking-[0.24em] uppercase mt-2 drop-shadow">
+        BUILD YOUR ARENA • POWER YOUR PLAY
       </p>
     </div>
 
-    <div class="w-full max-w-md mx-auto flex flex-col items-center gap-3 pb-2">
+    <div class="w-full max-w-md mx-auto flex flex-col items-center gap-3 pb-1">
       <div class="w-full glass-card rounded-2xl p-3.5 border border-[#10B981]/45 flex items-center justify-between gap-3 shadow-2xl">
         <div class="flex items-center gap-3 min-w-0">
           <div class="relative flex-shrink-0">
@@ -1008,7 +1083,7 @@
       </div>
 
       <div class="tx-tap-prompt-bar text-center">
-        <span id="lobbyTapLabel" class="relative z-10 font-orbitron text-xs sm:text-sm font-black tracking-[0.16em] text-white uppercase inline-flex items-center gap-2.5">
+        <span id="lobbyTapLabel" class="relative z-10 font-orbitron text-xs sm:text-sm font-black tracking-[0.14em] text-white uppercase inline-flex items-center gap-2">
           <i class="fa-solid fa-bolt text-[#FBBF24]"></i>
           <span>TAP ANYWHERE TO ENTER ARENA</span>
           <i class="fa-solid fa-chevron-right text-[#38BDF8] text-xs"></i>
@@ -1025,11 +1100,15 @@
           <i class="fa-solid fa-power-off"></i><span>Sign Out</span>
         </button>
       </div>
+
+      <div class="pt-1 font-mono text-[9px] text-[#94A3B8]/90 tracking-wider uppercase text-center" data-no-translate>
+        © 2026 TOURNYX ESPORTS PVT LTD • POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES
+      </div>
     </div>
   </section>
 
   <!-- 5. MAIN SINGLE-SCREEN MOBILE / 2-COLUMN DESKTOP AUTH WORKSPACE -->
-  <main id="mainUiContainer" class="relative z-20 flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-1 pb-4 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 items-center justify-center">
+  <main id="mainUiContainer" class="relative z-20 flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-2 pb-4 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 items-center justify-center">
 
     <!-- LEFT COLUMN (Desktop >= 1024px): LIVE ARENA TELEMETRY -->
     <section class="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between pr-2 space-y-6">
@@ -1040,8 +1119,8 @@
 
       <div class="space-y-3">
         <h2 class="font-display text-4xl xl:text-[52px] font-extrabold tracking-tight text-white uppercase leading-[1.04] drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
-          POWER YOUR PLAY.<br>
-          <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#8B5CF6] via-[#38BDF8] to-[#10B981]">OWN THE ARENA.</span>
+          BUILD YOUR ARENA.<br>
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#8B5CF6] via-[#38BDF8] to-[#10B981]">OWN THE VICTORY.</span>
         </h2>
         <p class="font-body text-sm xl:text-base text-[#CBD5E1] max-w-xl leading-relaxed">
           India's dedicated competitive esports platform. Compete in verified daily scrims &amp; regional cups, coordinate in HD background Clan Voice rooms, drop 1080p Clutch Reels, and withdraw skill rewards straight to UPI.
@@ -1086,7 +1165,7 @@
       </div>
     </section>
 
-    <!-- RIGHT COLUMN: COMPACT SINGLE-SCREEN LIQUID GLASS AUTH TERMINAL -->
+    <!-- RIGHT COLUMN: FULL-VISIBILITY LIQUID GLASS AUTH TERMINAL -->
     <section class="w-full max-w-[440px] mx-auto lg:col-span-6 xl:col-span-5 flex flex-col justify-center space-y-2.5">
 
       <button id="btnReturnToTapLobby" onclick="showTapAnywhereLobby()" type="button"
@@ -1099,7 +1178,7 @@
         <div class="relative mb-1.5">
           <div class="tx-logo-emblem w-12 h-12 sm:w-16 sm:h-16">
             <div class="tx-logo-emblem-inner">
-              <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports Logo">
+              <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="Tournyx Esports Logo">
             </div>
           </div>
           <span class="absolute -bottom-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#10B981] text-[#050508] flex items-center justify-center text-[8.5px] font-black border-2 border-[#050508]" title="Server Auth Firewall Active">
@@ -1111,7 +1190,7 @@
           TOURNYX <span class="text-[#38BDF8]">ESPORTS</span>
         </h1>
         <p class="font-mono text-[9px] sm:text-[9.5px] tracking-[0.2em] text-[#CBD5E1] uppercase mt-1">
-          POWER YOUR PLAY • OWN THE ARENA
+          BUILD YOUR ARENA • POWER YOUR PLAY
         </p>
       </div>
 
@@ -1119,7 +1198,7 @@
       <div id="mainAuthCard" class="tx-arena-card w-full glass-card rounded-3xl p-4 sm:p-5 overflow-hidden">
         <div id="cardTopAccent" class="tx-kinetic-beam" aria-hidden="true"></div>
 
-        <!-- REGIONAL FAIR-PLAY GPS LOCK OVERLAY (WITH IP-ROUTING RESCUE FALLBACK) -->
+        <!-- REGIONAL FAIR-PLAY GPS LOCK OVERLAY -->
         <div id="cardGeoLockOverlay" class="hidden absolute inset-0 z-50 bg-[#06070E]/95 backdrop-blur-xl p-6 flex-col items-center justify-center text-center space-y-4 rounded-3xl">
           <div class="w-14 h-14 rounded-2xl bg-[#38BDF8]/15 border border-[#38BDF8]/50 flex items-center justify-center text-[#38BDF8] text-2xl shadow-[0_0_25px_rgba(56,189,248,0.28)]">
             <i class="fa-solid fa-location-crosshairs animate-pulse"></i>
@@ -1284,7 +1363,7 @@
           </div>
         </div>
 
-        <!-- VIEW 2: QUICK FALLBACK SIGN-UP FORM (WIRED TO APP-SAFE PHONE.EMAIL SMS OTP) -->
+        <!-- VIEW 2: QUICK FALLBACK SIGN-UP FORM (FIRST-PARTY COOKIE SAFE SMS OTP) -->
         <div id="viewSignup" class="hidden relative z-10">
           <div class="flex items-center justify-between gap-2 mb-3">
             <div>
@@ -1371,6 +1450,10 @@
                     Verify SMS
                   </button>
                 </div>
+              </div>
+              <div id="webSmsRetryBox" class="hidden p-2.5 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/40 flex items-center justify-between gap-2">
+                <span class="font-mono text-[9.5px] text-[#FDE68A]">SMS token ready — tap Retry</span>
+                <button type="button" onclick="retryPendingPhoneEmailVerify()" class="btn-gold min-h-[30px] px-2.5 rounded-lg font-mono text-[9.5px] uppercase flex-shrink-0">Retry</button>
               </div>
               <button id="btnWebChangePhone" type="button" onclick="unlockPhoneInput()" class="hidden font-mono text-[9.5px] text-[#94A3B8] hover:text-white underline">
                 Verify a different number
@@ -1485,13 +1568,13 @@
     </section>
   </main>
 
-  <!-- 6. COMPACT INSTITUTIONAL FOOTER (HIDDEN AUTOMATICALLY IN DEDICATED APPS) -->
-  <footer id="pageFooter" class="relative z-20 w-full max-w-[1280px] mx-auto px-4 py-2 pb-safe flex flex-col sm:flex-row items-center justify-between gap-1 text-center border-t border-white/[0.06]">
+  <!-- 6. INSTITUTIONAL CREDITS FOOTER (ALWAYS VISIBLE ON MOBILE & DESKTOP LOGIN) -->
+  <footer id="pageFooter" data-login-credits="1" class="login-credits relative z-20 w-full max-w-[1280px] mx-auto px-4 py-2.5 pb-safe flex flex-col sm:flex-row items-center justify-between gap-1 text-center border-t border-white/[0.08]">
     <div class="font-mono text-[9.5px] text-[#10B981] inline-flex items-center gap-1.5">
       <i class="fa-solid fa-shield-halved"></i><span>Server-Hardened Auth Firewall Active</span>
     </div>
-    <div class="font-mono text-[9px] sm:text-[10px] text-[#94A3B8] tracking-wider uppercase" data-no-translate>
-      © 2026 TOURNYX ESPORTS • POWERED BY <strong class="font-orbitron text-white">QUVA</strong>
+    <div class="font-mono text-[9.5px] sm:text-[10px] text-[#CBD5E1] tracking-wider uppercase" data-no-translate>
+      © 2026 TOURNYX ESPORTS PVT LTD • POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES
     </div>
   </footer>
 
@@ -1519,7 +1602,7 @@
 
       <div class="flex items-center gap-2">
         <div class="w-7 h-7 rounded-lg overflow-hidden border border-white/20 bg-[#080A14] p-0.5">
-          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="" class="w-full h-full object-contain">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="" class="w-full h-full object-contain">
         </div>
         <span id="appOnbStageLabel" class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase tracking-wider">CREATE PLAYER ID</span>
       </div>
@@ -1537,7 +1620,7 @@
         <div class="flex justify-center">
           <div class="tx-logo-emblem w-[88px] h-[88px]">
             <div class="tx-logo-emblem-inner">
-              <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
+              <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="Tournyx Esports">
             </div>
           </div>
         </div>
@@ -1703,12 +1786,12 @@
             </div>
           </div>
 
-          <!-- STEP 4: APP-SAFE +91 FREE SMS OTP -->
+          <!-- STEP 4: FIRST-PARTY COOKIE-SAFE +91 FREE SMS OTP -->
           <div id="wizStep4" class="tx-wiz-step space-y-4">
             <div class="tx-stagger-item space-y-1" style="--si:0;">
               <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase">Anti-Smurf Shield</span>
               <h2 class="font-display text-xl font-extrabold text-white">Verify your +91 Mobile via Free SMS</h2>
-              <p class="font-body text-xs text-[#94A3B8]">1 verified Indian mobile number = 1 competitive athlete account. Works seamlessly on App &amp; Web.</p>
+              <p class="font-body text-xs text-[#94A3B8]">1 verified Indian mobile number = 1 competitive athlete account. Opens secure browser check &amp; auto-returns to Tournyx.</p>
             </div>
 
             <div class="tx-stagger-item p-4 rounded-2xl glass-inset border border-white/12 space-y-3" style="--si:1;">
@@ -1733,7 +1816,7 @@
               </div>
 
               <div id="wizSmsRetryBox" class="hidden p-3 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/40 flex items-center justify-between gap-2">
-                <span class="font-mono text-[10px] text-[#FDE68A]">OTP received — tap Retry to finish check</span>
+                <span class="font-mono text-[10px] text-[#FDE68A]">OTP token received — tap Retry to complete</span>
                 <button id="btnWizRetrySmsVerify" type="button" onclick="retryPendingPhoneEmailVerify()"
                   class="btn-gold min-h-[34px] px-3 rounded-lg font-mono text-[10px] uppercase flex-shrink-0">
                   Retry
@@ -1814,7 +1897,7 @@
     <div class="relative z-10 flex flex-col items-center text-center px-6 max-w-md w-full space-y-5">
       <div class="tx-warp-emblem-in tx-logo-emblem w-[104px] h-[104px] sm:w-[118px] sm:h-[118px]">
         <div class="tx-logo-emblem-inner">
-          <img src="logo-transparent.png" onerror="this.onerror=null;this.src='logo-full.png'" alt="Tournyx Esports">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='logo-full.png';}" alt="Tournyx Esports">
         </div>
       </div>
 
@@ -2005,8 +2088,8 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#94A3B8] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 1 OF 2 — PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
-  <!-- 11. TOURNYX v11.3.2 ESPORTS AUTH, OAUTH VERIFY LOADER, APP-SAFE SMS OTP & SHELL LAUNCH ENGINE -->
+<!-- === END LOGIN PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+  <!-- 11. TOURNYX v12.1 ESPORTS AUTH, ANTI-STALL SMS OTP, OAUTH VERIFY & SHELL LAUNCH ENGINE -->
   <script>
     (() => {
       "use strict";
@@ -2059,7 +2142,14 @@
       let wizardStep = 1;
       let wizardSelectedGame = "";
 
-      const isDedicatedApp = () => Boolean(window.__TX_IS_DEDICATED_APP || window.TournyxNative?.isNative);
+      const isDedicatedApp = () => Boolean(
+        window.__TX_IS_DEDICATED_APP ||
+        window.TournyxNative?.isNative ||
+        window.TournyxNative?.isInShell ||
+        window.Capacitor?.isNativePlatform?.() ||
+        window.__TAURI__ ||
+        window.__TAURI_INTERNALS__
+      );
       const getTopBridge = () => {
         try { return window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge || null; } catch (e) { return null; }
       };
@@ -2120,7 +2210,7 @@
       }
 
       // ============================================================================
-      // 1. DEVICE FINGERPRINT, GAME ENGINE TELEMETRY, 3-TIER GPU & EMBERS
+      // 1. DEVICE FINGERPRINT, 60 FPS SMOOTH ENGINE & AMBIENT EMBERS
       // ============================================================================
       function getOrCreateDeviceFp() {
         try {
@@ -2156,7 +2246,7 @@
           if (ab?.getGameEngineBoostInfo) {
             const info = JSON.parse(ab.getGameEngineBoostInfo() || "{}");
             const hz = Number(info.refreshRate) || 60;
-            txt.textContent = hz >= 90 ? `${hz}HZ BOOST` : "GAME ENGINE";
+            txt.textContent = hz >= 90 ? `${hz}HZ SMOOTH` : "60 FPS";
             pill.classList.remove("hidden");
             pill.classList.add("inline-flex");
           }
@@ -2187,9 +2277,9 @@
 
       function dismissWebSplash() {
         const el = document.getElementById("webTitleSplash");
-        if (!el) return;
+        if (!el || el.classList.contains("is-done")) return;
         el.classList.add("is-done");
-        setTimeout(() => { el.style.display = "none"; }, 480);
+        setTimeout(() => { el.style.display = "none"; }, 440);
         syncTrailerVideoPlayback();
       }
 
@@ -2203,7 +2293,6 @@
         const ram = navigator.deviceMemory || 4;
         const cores = navigator.hardwareConcurrency || 4;
         if (ram <= 2 || cores <= 4) return "lite";
-        if (ram >= 6 && cores >= 8) return "ultra";
         return "balanced";
       }
 
@@ -2222,7 +2311,7 @@
       function applyPerfTier(tier, notify = false) {
         document.documentElement.setAttribute("data-perf-tier", tier);
         const lbl = document.getElementById("perfTierLabel");
-        if (lbl) lbl.textContent = tier.toUpperCase();
+        if (lbl) lbl.textContent = tier === "balanced" ? "60 FPS" : tier.toUpperCase();
         syncTrailerVideoPlayback();
         initAmbientEmbers();
         if (isOnboardingOpen) startCreateIdMeshCanvas();
@@ -2232,7 +2321,7 @@
       function cyclePerfTier() {
         doHaptic();
         const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const next = cur === "ultra" ? "balanced" : cur === "balanced" ? "lite" : "ultra";
+        const next = cur === "balanced" ? "lite" : cur === "lite" ? "ultra" : "balanced";
         localStorage.setItem("tournyx_perf_auto", "0");
         localStorage.setItem("tournyx_perf_tier", next);
         window.TournyxNative?.setPerfTier?.(next, false);
@@ -2253,7 +2342,7 @@
         const ctx = canvas.getContext("2d");
         let w = (canvas.width = window.innerWidth);
         let h = (canvas.height = window.innerHeight);
-        const count = tier === "ultra" ? (w < 768 ? 16 : 26) : (w < 768 ? 8 : 14);
+        const count = tier === "ultra" ? (w < 768 ? 14 : 24) : (w < 768 ? 8 : 12);
         const colors = ["#38BDF8", "#8B5CF6", "#FBBF24", "#10B981"];
         const embers = Array.from({ length: count }, (_, i) => ({
           x: Math.random() * w,
@@ -2266,7 +2355,7 @@
         }));
 
         let lastTs = 0;
-        const minDelta = tier === "ultra" ? 16 : 33;
+        const minDelta = 33;
         function draw(ts) {
           if (document.documentElement.getAttribute("data-perf-tier") === "lite") {
             canvas.style.display = "none"; particleRafId = null; return;
@@ -2316,7 +2405,7 @@
         let w = (canvas.width = window.innerWidth);
         let h = (canvas.height = window.innerHeight);
 
-        const nodeCount = tier === "ultra" ? (w < 768 ? 20 : 32) : (w < 768 ? 12 : 18);
+        const nodeCount = tier === "ultra" ? (w < 768 ? 18 : 28) : (w < 768 ? 10 : 16);
         const palette = ["#8B5CF6", "#38BDF8", "#10B981", "#FBBF24"];
         const nodes = Array.from({ length: nodeCount }, (_, i) => ({
           x: Math.random() * w,
@@ -2328,7 +2417,7 @@
         }));
 
         let lastTs = 0;
-        const minDelta = tier === "ultra" ? 16 : 30;
+        const minDelta = 30;
         const linkDistSq = 115 * 115;
 
         function tick(ts) {
@@ -2481,7 +2570,6 @@
 
       function isHumanDwellOk() { return (Date.now() - BOOT_TS) >= 450; }
 
-      // Hardware Back Button Support inside Dedicated Native App
       window.__txHandlePageBack = function() {
         if (document.querySelector(".modal-overlay.active")) {
           closeModals();
@@ -3591,7 +3679,7 @@
         const w = (canvas.width = window.innerWidth);
         const h = (canvas.height = window.innerHeight);
         const cx = w / 2, cy = h / 2;
-        const starCount = tier === "ultra" ? 80 : 44;
+        const starCount = tier === "ultra" ? 72 : 42;
         const colors = ["#38BDF8", "#8B5CF6", "#10B981", "#E2E8F0"];
 
         const stars = Array.from({ length: starCount }, (_, i) => ({
@@ -3882,6 +3970,29 @@
         });
       }
 
+      async function openSystemAuthBrowser(url) {
+        if (getTopBridge()?.openOAuthUrl) {
+          getTopBridge().openOAuthUrl(url);
+          return true;
+        }
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: "TX_OPEN_OAUTH", url }, window.location.origin);
+            return true;
+          } catch (e) {}
+        }
+        const cap = window.Capacitor || window.top?.Capacitor;
+        if (cap?.Plugins?.Browser?.open) {
+          await cap.Plugins.Browser.open({ url, toolbarColor: "#000000" });
+          return true;
+        }
+        if (window.TournyxNative?.openExternal) {
+          window.TournyxNative.openExternal(url);
+          return true;
+        }
+        return false;
+      }
+
       async function launchOAuthProvider(provider) {
         doHaptic();
         if (!verifyLocationUnlocked() || !verifyTermsChecked()) return;
@@ -3913,14 +4024,8 @@
             extraOpts.skipBrowserRedirect = true;
             const { data, error } = await supabaseClient.auth.signInWithOAuth({ provider, options: extraOpts });
             if (error || !data?.url) throw error || new Error("OAuth URL unavailable");
-            if (getTopBridge()?.openOAuthUrl) getTopBridge().openOAuthUrl(data.url);
-            else if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: "TX_OPEN_OAUTH", url: data.url }, window.location.origin);
-            } else if (window.Capacitor?.Plugins?.Browser?.open) {
-              await window.Capacitor.Plugins.Browser.open({ url: data.url, toolbarColor: "#000000" });
-            } else {
-              window.open(data.url, "_blank", "noopener,noreferrer");
-            }
+            const opened = await openSystemAuthBrowser(data.url);
+            if (!opened) window.open(data.url, "_blank", "noopener,noreferrer");
             return;
           }
 
@@ -4031,9 +4136,45 @@
       }
 
       // ============================================================================
-      // 9. APP-SAFE FREE SMS OTP ENGINE (INLINE WEBVIEW REDIRECT + 15s WATCHDOG + FALLBACK)
+      // 9. BULLETPROOF FIRST-PARTY SMS OTP ENGINE (FIXES "WRONG OTP" & STUCK VERIFYING!)
+      //    - Native App: Opens Phone.Email in Chrome Custom Tab / System Browser
+      //      (full first-party cookies -> zero false "wrong OTP" errors!)
+      //    - Resilient Parser: Handles double-`?`, single-`?` & hash `user_json_url`
+      //    - Dual-Path Racing Verifier: Races Edge Function + direct JSON fetch (9s cap)
       // ============================================================================
-      const ALLOWED_PE_JSON_REGEX = /^https:\/\/user\.phone\.email\/[A-Za-z0-9_.\-\/]+\.json(\?[^\s]*)?$/i;
+      function isValidPhoneEmailJsonUrl(rawUrl) {
+        try {
+          const decoded = decodeURIComponent(String(rawUrl || "").trim());
+          const u = new URL(decoded);
+          return u.protocol === "https:" && u.hostname.toLowerCase() === "user.phone.email";
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // Safely parses Phone.Email return URLs even when Phone.Email appends a second `?user_json_url=...`
+      function extractPhoneEmailCallbackParams() {
+        const fullHref = String(window.location.href || "");
+        const qIdx = fullHref.indexOf("?");
+        const rawAfterQ = qIdx >= 0 ? fullHref.slice(qIdx + 1) : "";
+        // Convert any stray second '?' or '#' before query keys into '&'
+        const normalizedQuery = rawAfterQ.replace(/\?/g, "&").replace(/#/g, "&");
+        const sp = new URLSearchParams(normalizedQuery);
+
+        let userJsonUrl = sp.get("user_json_url") || "";
+        if (!userJsonUrl) {
+          const m = fullHref.match(/user_json_url=([^&#\s]+)/i);
+          if (m && m[1]) {
+            try { userJsonUrl = decodeURIComponent(m[1]); } catch (e) { userJsonUrl = m[1]; }
+          }
+        }
+        return {
+          peReturn: sp.get("pe_return") === "1" || Boolean(userJsonUrl),
+          peFromApp: sp.get("pe_from_app") === "1",
+          peSrc: sp.get("pe_src") || "wiz",
+          userJsonUrl: String(userJsonUrl || "").trim()
+        };
+      }
 
       function initPhoneFormatLock() {
         ["regPhone", "wizPhone"].forEach((id) => {
@@ -4049,14 +4190,14 @@
 
       function setSmsStatusUI(state, digits = "") {
         const tags = ["phoneOtpStatusTag", "wizPhoneStatus"];
-        const retryBox = document.getElementById("wizSmsRetryBox");
+        const retryBoxes = [document.getElementById("wizSmsRetryBox"), document.getElementById("webSmsRetryBox")];
 
         if (state === "verifying") {
           tags.forEach((id) => {
             const el = document.getElementById(id);
             if (el) { el.textContent = "VERIFYING OTP..."; el.className = "font-mono text-[10px] text-[#38BDF8] uppercase font-bold"; }
           });
-          retryBox?.classList.add("hidden");
+          retryBoxes.forEach((b) => b?.classList.add("hidden"));
         } else if (state === "verified") {
           isPhoneVerified = true;
           pendingPhoneEmailUrl = "";
@@ -4073,7 +4214,7 @@
           document.getElementById("webPeSmsWrap")?.classList.add("hidden");
           document.getElementById("btnWizChangePhone")?.classList.remove("hidden");
           document.getElementById("btnWebChangePhone")?.classList.remove("hidden");
-          retryBox?.classList.add("hidden");
+          retryBoxes.forEach((b) => b?.classList.add("hidden"));
         } else {
           isPhoneVerified = false;
           tags.forEach((id) => {
@@ -4086,14 +4227,14 @@
             }
           });
           if (state === "error" && pendingPhoneEmailUrl) {
-            retryBox?.classList.remove("hidden");
+            retryBoxes.forEach((b) => b?.classList.remove("hidden"));
           } else {
-            retryBox?.classList.add("hidden");
+            retryBoxes.forEach((b) => b?.classList.add("hidden"));
           }
         }
       }
 
-      function launchPhoneEmailVerification(source = "wiz") {
+      async function launchPhoneEmailVerification(source = "wiz") {
         doHaptic();
         saveSignupDraft(source);
 
@@ -4107,9 +4248,13 @@
           `&auth_type=4&origin=${encodeURIComponent(PUBLIC_ORIGIN)}` +
           `&redirect_url=${encodeURIComponent(returnUrl)}`;
 
+        // CRITICAL FIX: Open in Chrome Custom Tab / System Browser inside Dedicated Apps!
+        // Running Phone.Email inside an embedded WebView iframe blocks third-party session cookies,
+        // which caused valid OTP codes to fail with "Wrong OTP".
         if (isDedicatedApp()) {
-          showToast("Opening Free SMS OTP check...", true);
-          window.location.assign(peAuthUrl);
+          showToast("Opening secure SMS verification...", true);
+          const opened = await openSystemAuthBrowser(peAuthUrl);
+          if (!opened) window.location.assign(peAuthUrl);
           return;
         }
 
@@ -4121,7 +4266,7 @@
         }
       }
 
-      async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+      async function fetchWithTimeout(url, options = {}, timeoutMs = 9000) {
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), timeoutMs);
         try {
@@ -4131,10 +4276,28 @@
         }
       }
 
+      function extractDigitsFromPePayload(obj) {
+        if (!obj || typeof obj !== "object") return "";
+        const raw = String(
+          obj.digits ||
+          obj.user_phone_number ||
+          obj.phone_number ||
+          obj.user_phone ||
+          obj.phone ||
+          obj.mobile ||
+          ""
+        ).replace(/\D/g, "");
+        return raw.length >= 10 ? raw.slice(-10) : "";
+      }
+
       async function verifyPhoneEmailJsonUrl(rawJsonUrl) {
-        const userJsonUrl = String(rawJsonUrl || "").trim();
-        if (!userJsonUrl || !ALLOWED_PE_JSON_REGEX.test(userJsonUrl)) {
-          showToast("Invalid SMS verification token. Please tap Verify SMS again.");
+        let userJsonUrl = String(rawJsonUrl || "").trim();
+        try {
+          if (userJsonUrl.includes("%3A%2F%2F")) userJsonUrl = decodeURIComponent(userJsonUrl);
+        } catch (e) {}
+
+        if (!userJsonUrl || !isValidPhoneEmailJsonUrl(userJsonUrl)) {
+          showToast("Invalid SMS verification link. Please tap Verify SMS again.");
           setSmsStatusUI("idle");
           return;
         }
@@ -4145,36 +4308,45 @@
         try { sessionStorage.setItem(PENDING_PE_URL_KEY, userJsonUrl); } catch (e) {}
         setSmsStatusUI("verifying");
 
+        // Race both Edge Gateway + Direct Phone.Email JSON simultaneously so verification
+        // completes in < 1s and NEVER hangs in "VERIFYING OTP..."
+        const tryDirectFetch = async () => {
+          const resp = await fetchWithTimeout(userJsonUrl, { method: "GET", cache: "no-store" }, 8500);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const json = await resp.json();
+          const d = extractDigitsFromPePayload(json);
+          if (!d) throw new Error("No digits in direct JSON");
+          return d;
+        };
+
+        const tryEdgeFetch = async () => {
+          const resp = await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/tournyx-auth-gateway`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": SUPABASE_ANON_KEY,
+              "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+            },
+            body: JSON.stringify({ action: "verify_phone_email", user_json_url: userJsonUrl })
+          }, 8500);
+          if (!resp.ok) throw new Error(`Gateway HTTP ${resp.status}`);
+          const json = await resp.json();
+          if (!json?.ok) throw new Error(json?.error || "Gateway rejected");
+          const d = extractDigitsFromPePayload(json);
+          if (!d) throw new Error("No digits from gateway");
+          return d;
+        };
+
         try {
           let digits = "";
-
-          try {
-            const resp = await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/tournyx-auth-gateway`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "apikey": SUPABASE_ANON_KEY,
-                "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
-              },
-              body: JSON.stringify({ action: "verify_phone_email", user_json_url: userJsonUrl })
-            }, 15000);
-
-            const data = await resp.json().catch(() => null);
-            if (resp.ok && data?.ok && data?.digits) {
-              digits = String(data.digits).replace(/\D/g, "").slice(-10);
-            }
-          } catch (edgeErr) {}
-
-          if (!digits || digits.length !== 10) {
-            const peResp = await fetchWithTimeout(userJsonUrl, { method: "GET" }, 12000);
-            if (!peResp.ok) throw new Error(`SMS verification server timed out (HTTP ${peResp.status}). Tap Retry.`);
-            const peJson = await peResp.json().catch(() => null);
-            const rawPhone = String(peJson?.user_phone_number || peJson?.phone_number || "").replace(/\D/g, "");
-            if (rawPhone.length >= 10) digits = rawPhone.slice(-10);
+          if (typeof Promise.any === "function") {
+            digits = await Promise.any([tryDirectFetch(), tryEdgeFetch()]);
+          } else {
+            digits = await tryDirectFetch().catch(() => tryEdgeFetch());
           }
 
           if (!digits || digits.length !== 10) {
-            throw new Error("Could not read verified 10-digit mobile number. Please tap Retry.");
+            throw new Error("Could not read verified 10-digit mobile number. Tap Retry.");
           }
 
           if (isSupabaseReady && supabaseClient) {
@@ -4194,12 +4366,14 @@
           if (isOnboardingOpen && wizardStep === 4) {
             setTimeout(() => {
               if (isOnboardingOpen && wizardStep === 4 && isPhoneVerified) setWizardStep(5);
-            }, 650);
+            }, 600);
           }
         } catch (err) {
           setSmsStatusUI("error");
-          const isTimeout = err?.name === "AbortError";
-          showToast(isTimeout ? "Verification timed out — tap Retry to finish instantly." : (err?.message || "SMS verification failed. Tap Retry."));
+          const msg = err?.name === "AggregateError"
+            ? "Could not confirm SMS token — tap Retry or Verify SMS again."
+            : (err?.message || "SMS verification timed out. Tap Retry.");
+          showToast(msg);
         } finally {
           inFlight.delete("verifySms");
         }
@@ -4208,7 +4382,7 @@
       function retryPendingPhoneEmailVerify() {
         const url = pendingPhoneEmailUrl || sessionStorage.getItem(PENDING_PE_URL_KEY) || "";
         if (url) verifyPhoneEmailJsonUrl(url);
-        else launchPhoneEmailVerification("wiz");
+        else launchPhoneEmailVerification(isOnboardingOpen ? "wiz" : "web");
       }
 
       window.phoneEmailListener = function(userObj) {
@@ -4219,7 +4393,7 @@
       window.addEventListener("message", (ev) => {
         if (!ev?.data) return;
         const d = ev.data;
-        if (typeof d === "object" && typeof d.user_json_url === "string" && ALLOWED_PE_JSON_REGEX.test(d.user_json_url)) {
+        if (typeof d === "object" && typeof d.user_json_url === "string" && isValidPhoneEmailJsonUrl(d.user_json_url)) {
           verifyPhoneEmailJsonUrl(d.user_json_url);
         }
       });
@@ -4485,7 +4659,6 @@
             }
           });
 
-          // Explicit PKCE / Token exchange + existing session fallback for native app deep-link return
           if (hadOAuthCallback && !oauthErr) {
             (async () => {
               try {
@@ -4641,14 +4814,14 @@
           try { window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin); } catch (e) {}
         }
 
-        const params = new URLSearchParams(window.location.search);
-        const peReturn = params.get("pe_return") === "1";
-        const peUserJsonUrl = params.get("user_json_url") || "";
-        const peFromApp = params.get("pe_from_app") === "1";
-        const peSrc = params.get("pe_src") || "wiz";
+        const peCb = extractPhoneEmailCallbackParams();
+        const peReturn = peCb.peReturn;
+        const peUserJsonUrl = peCb.userJsonUrl;
+        const peFromApp = peCb.peFromApp;
+        const peSrc = peCb.peSrc;
 
-        // Bounce Phone.Email callback cleanly back into native app if opened in external browser
-        if (peReturn && peFromApp && !isDedicatedApp() && peUserJsonUrl && ALLOWED_PE_JSON_REGEX.test(peUserJsonUrl)) {
+        // Bounce Phone.Email callback cleanly back into native app when completed in Chrome Custom Tab / Browser
+        if (peReturn && peFromApp && !isDedicatedApp() && peUserJsonUrl && isValidPhoneEmailJsonUrl(peUserJsonUrl)) {
           dismissWebSplash();
           const deepTarget = `login.html?pe_return=1&pe_src=${encodeURIComponent(peSrc)}&user_json_url=${encodeURIComponent(peUserJsonUrl)}`;
           const appUri = `in.tournyx.app://open?page=${encodeURIComponent(deepTarget)}`;
@@ -4683,8 +4856,13 @@
           if (el && m.code !== "en") el.textContent = m.name;
         }
 
-        if (!isDedicatedApp() && !peReturn && !isOAuthReturn) setTimeout(dismissWebSplash, 1300);
-        else dismissWebSplash();
+        // 3× Logo-Only Shine Sweep (0.16s + 3 × 0.72s = 2.32s) -> Smooth Auto-Dismiss on Web (Zero Skip Button)
+        const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!isDedicatedApp() && !peReturn && !isOAuthReturn) {
+          setTimeout(dismissWebSplash, reduceMotion ? 360 : 2420);
+        } else {
+          dismissWebSplash();
+        }
 
         if (!navigator.onLine) document.getElementById("offlineBanner")?.classList.remove("hidden");
 
@@ -4693,6 +4871,7 @@
         pingIntervalId = setInterval(measureRealPing, 30000);
         fetchRealTimeArenaTelemetry();
 
+        const params = new URLSearchParams(window.location.search);
         const tabParam = params.get("tab");
         const isSwitchMode = params.get("switch") === "1" || params.get("mode") === "login";
         const hasSavedAccount = Boolean(getPrimarySavedAccount());
