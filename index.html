@@ -2396,7 +2396,12 @@
         } catch (e) {}
 
         // 1. Mount Festival Spotlight Banner (if js/tournyx-festival-banner.js didn't already mount)
-        if (festSlot && festSlot.children.length === 0) {
+        // 1. Festival Banner is Dedicated-App-Only (rendered exclusively by js/tournyx-festival-banner.js)
+        if (festSlot && !isNativeApp()) {
+          festSlot.innerHTML = "";
+          festSlot.style.display = "none";
+        }
+        {
           const fest = cfg?.festival_banner || cfg?.festival || null;
           const festEnabled = fest ? fest.enabled !== false : true;
           if (festEnabled) {
