@@ -14,11 +14,7 @@
   <link rel="preload" as="image" href="logo-transparent.png">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0;
       padding: 0;
@@ -28,12 +24,9 @@
       background-color: #000000;
       color: #F8FAFC;
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
-      -webkit-font-smoothing: antialiased;
     }
 
-    /* =========================================================================
-       2-FRAME LEAN STAGE (ZERO about:blank WHITE FLASH, ZERO COMPOSITOR TRAP)
-       ========================================================================= */
+    /* Multi-Tab Keep-Alive Stage (Offset Right of Locked Desktop Sidebar >= 1024px) */
     #tx-shell-stage {
       position: fixed;
       top: 0;
@@ -42,7 +35,8 @@
       left: 0;
       background: #050508;
       overflow: hidden;
-      transition: left 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      contain: strict;
+      transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (min-width: 1024px) {
@@ -58,45 +52,126 @@
       height: 100%;
       border: none;
       background: #050508;
-      display: none;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      z-index: 1;
+      will-change: opacity;
+      transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .tx-stage-frame.is-visible {
-      display: block;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      z-index: 5;
     }
 
-    /* Ultra-Lightweight Non-Blocking Top Progress Bar (NEVER freezes touches!) */
-    #tx-top-progress {
-      position: fixed;
-      top: env(safe-area-inset-top, 0px);
-      left: 0;
-      right: 0;
-      height: 2.5px;
-      z-index: 6800;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.16s ease;
-    }
-    @media (min-width: 1024px) {
-      body:not(.tx-auth-locked) #tx-top-progress {
-        left: var(--tx-shell-sb-w, 248px);
+    /* Full-Bleed Reels Stage on Mobile (Zero Bottom Black Gap Above Compact Dock!) */
+    @media (max-width: 1023px) {
+      #tx-frame-reels {
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
       }
-    }
-    #tx-top-progress.is-active {
-      opacity: 1;
-    }
-    #tx-top-progress-fill {
-      width: 100%;
-      height: 100%;
-      transform-origin: left center;
-      transform: scaleX(0);
-      background: linear-gradient(90deg, #8B5CF6 0%, #38BDF8 55%, #10B981 100%);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* =========================================================================
-       STATIC 0ms PURE #000000 FRAMELESS LOGO SPLASH (3x MEDIUM SHINE)
+       CENTERED SUBTLE-BLUR LOGO LOADER (MOBILE + DESKTOP — ZERO CHOPPY BOXES!)
+       ========================================================================= */
+    #tx-tab-boot-skeleton {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 4600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 6, 12, 0.54);
+      backdrop-filter: blur(10px) saturate(135%);
+      -webkit-backdrop-filter: blur(10px) saturate(135%);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.18s ease, visibility 0.18s ease;
+    }
+    @media (min-width: 1024px) {
+      body:not(.tx-auth-locked) #tx-tab-boot-skeleton {
+        left: var(--tx-shell-sb-w, 248px);
+      }
+    }
+    html[data-perf-tier="lite"] #tx-tab-boot-skeleton {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(5, 6, 12, 0.86);
+    }
+    #tx-tab-boot-skeleton.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .tx-center-loader-pod {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 18px 22px;
+      border-radius: 24px;
+      background: linear-gradient(155deg, rgba(22, 26, 48, 0.88) 0%, rgba(10, 12, 22, 0.94) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transform: scale(0.94);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #tx-tab-boot-skeleton.is-active .tx-center-loader-pod {
+      transform: scale(1);
+    }
+
+    .tx-center-loader-ring-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tx-center-loader-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.10);
+      border-top-color: #38BDF8;
+      border-right-color: #8B5CF6;
+      animation: txCenterSpin 0.78s linear infinite;
+    }
+    .tx-center-loader-logo {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.55));
+      animation: txCenterPulse 1.5s ease-in-out infinite;
+    }
+    .tx-center-loader-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #CBD5E1;
+    }
+    @keyframes txCenterSpin { to { transform: rotate(360deg); } }
+    @keyframes txCenterPulse {
+      0%, 100% { transform: scale(1); opacity: 0.94; }
+      50%      { transform: scale(1.06); opacity: 1; }
+    }
+
+    /* =========================================================================
+       PURE #000000 FRAMELESS LOGO SPLASH — 3x SILHOUETTE SHINE + TYPOGRAPHY
+       (ZERO BOX / ZERO LAYOUT CONTAINER AROUND LOGO!)
        ========================================================================= */
     #tx-animated-splash {
       position: fixed;
@@ -111,12 +186,12 @@
       overflow: hidden;
       opacity: 1;
       transform: translate3d(0, 0, 0);
-      transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: opacity, transform;
     }
     #tx-animated-splash.is-hiding {
       opacity: 0;
-      transform: translate3d(0, -20px, 0) scale(1.02);
+      transform: translate3d(0, -28px, 0) scale(1.03);
       pointer-events: none;
     }
     .tx-splash-aura {
@@ -125,45 +200,69 @@
       height: min(64vw, 260px);
       border-radius: 9999px;
       background: radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.22) 0%, rgba(56, 189, 248, 0.10) 46%, transparent 72%);
-      filter: blur(34px);
+      filter: blur(36px);
       pointer-events: none;
+      animation: txSplashAuraBreath 2.6s ease-out both;
     }
+    @keyframes txSplashAuraBreath {
+      0%   { opacity: 0; transform: scale(0.8); }
+      45%  { opacity: 1; transform: scale(1.04); }
+      100% { opacity: 0.85; transform: scale(1); }
+    }
+
+    /* 100% Frameless Emblem Stage — Matches Original Clean Logo Animation */
     .tx-splash-emblem-stage {
       position: relative;
-      width: clamp(168px, 46vw, 224px);
-      height: clamp(168px, 46vw, 224px);
+      width: clamp(164px, 46vw, 218px) !important;
+      height: clamp(164px, 46vw, 218px) !important;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: transparent;
-      animation: txSplashLogoReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+      animation: txSplashLogoReveal 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     @keyframes txSplashLogoReveal {
-      from { opacity: 0; transform: scale(0.90) translate3d(0, 8px, 0); }
-      to   { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+      0%   { opacity: 0; transform: scale(0.86) translate3d(0, 12px, 0); }
+      100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
     }
+
     .tx-splash-emblem-img {
-      width: 100%;
-      height: 100%;
+      width: 100% !important;
+      height: 100% !important;
       object-fit: contain;
+      background: transparent !important;
       display: block;
       position: relative;
       z-index: 2;
+      filter: none !important;
     }
+
+    /* True Silhouette-Masked Metallic Shine Sweeping 3 Times ONLY Across Logo Pixels */
     .tx-splash-shine {
-      position: absolute;
-      inset: 0;
+      position: absolute !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
       z-index: 4;
       pointer-events: none;
       overflow: hidden;
-      -webkit-mask-image: url("logo-transparent.png");
-      -webkit-mask-size: contain;
-      -webkit-mask-repeat: no-repeat;
-      -webkit-mask-position: center;
-      mask-image: url("logo-transparent.png");
-      mask-size: contain;
-      mask-repeat: no-repeat;
-      mask-position: center;
+      background: transparent !important;
+      transform: none !important;
+      animation: none !important;
+      -webkit-mask-image: url("logo-transparent.png") !important;
+      -webkit-mask-size: contain !important;
+      -webkit-mask-repeat: no-repeat !important;
+      -webkit-mask-position: center !important;
+      mask-image: url("logo-transparent.png") !important;
+      mask-size: contain !important;
+      mask-repeat: no-repeat !important;
+      mask-position: center !important;
     }
     .tx-splash-shine::before {
       content: "";
@@ -171,23 +270,25 @@
       top: -25%;
       bottom: -25%;
       left: -95%;
-      width: 66%;
+      width: 64%;
       background: linear-gradient(
         112deg,
         rgba(255, 255, 255, 0) 0%,
-        rgba(226, 232, 240, 0.18) 26%,
-        rgba(255, 255, 255, 0.96) 48%,
-        rgba(186, 230, 253, 0.62) 58%,
-        rgba(255, 255, 255, 0) 80%
+        rgba(226, 232, 240, 0.16) 28%,
+        rgba(255, 255, 255, 0.94) 48%,
+        rgba(186, 230, 253, 0.56) 56%,
+        rgba(255, 255, 255, 0) 78%
       );
       transform: translate3d(0, 0, 0) skewX(-22deg);
-      animation: txPlateShineSweep3x 0.90s ease-in-out 0.15s 3 both;
+      animation: txPlateShineSweep3x 0.82s cubic-bezier(0.25, 0.85, 0.35, 1) 0.24s 3 both !important;
       will-change: transform;
     }
     @keyframes txPlateShineSweep3x {
-      0%   { transform: translate3d(-12%, 0, 0) skewX(-22deg); }
+      0%   { transform: translate3d(-10%, 0, 0) skewX(-22deg); }
       100% { transform: translate3d(380%, 0, 0) skewX(-22deg); }
     }
+
+    /* Animated Typography Below Logo (No Box, No Progress Bar) */
     .tx-splash-copy {
       position: relative;
       z-index: 3;
@@ -195,9 +296,9 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 8px;
+      gap: 9px;
       padding: 0 22px;
-      margin-top: -4px;
+      margin-top: -6px;
     }
     .tx-splash-brand {
       font-family: "Orbitron", sans-serif;
@@ -210,18 +311,25 @@
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      animation: txSplashBrandFade 0.60s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+      opacity: 0;
+      transform: translate3d(0, 12px, 0);
+      animation:
+        txSplashBrandFadeIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards,
+        txSplashGradFlow 2.6s linear 0.55s infinite;
     }
     .tx-splash-tagline {
       display: inline-flex;
       align-items: center;
       gap: 11px;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: clamp(10.5px, 2.9vw, 12.5px);
       font-weight: 800;
-      letter-spacing: 0.32em;
+      letter-spacing: 0.34em;
       text-transform: uppercase;
       color: #CBD5E1;
-      animation: txSplashTagFade 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.65s both;
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+      animation: txSplashTagReveal 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.85s forwards;
     }
     .tx-splash-tagline::before,
     .tx-splash-tagline::after {
@@ -229,19 +337,33 @@
       width: 24px;
       height: 1.5px;
       border-radius: 9999px;
+      transform: scaleX(0);
+      animation: txSplashLineGrow 0.60s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
     }
-    .tx-splash-tagline::before { background: linear-gradient(90deg, transparent, #38BDF8); }
-    .tx-splash-tagline::after  { background: linear-gradient(90deg, #8B5CF6, transparent); }
-    @keyframes txSplashBrandFade {
-      from { opacity: 0; transform: translate3d(0, 10px, 0); }
-      to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    .tx-splash-tagline::before {
+      transform-origin: right center;
+      background: linear-gradient(90deg, transparent, #38BDF8);
     }
-    @keyframes txSplashTagFade {
-      from { opacity: 0; transform: translate3d(0, 8px, 0); }
-      to   { opacity: 0.92; transform: translate3d(0, 0, 0); }
+    .tx-splash-tagline::after {
+      transform-origin: left center;
+      background: linear-gradient(90deg, #8B5CF6, transparent);
+    }
+    @keyframes txSplashBrandFadeIn {
+      from { opacity: 0; transform: translate3d(0, 12px, 0); letter-spacing: 0.28em; }
+      to   { opacity: 1; transform: translate3d(0, 0, 0); letter-spacing: 0.20em; }
+    }
+    @keyframes txSplashTagReveal {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); letter-spacing: 0.44em; }
+      to   { opacity: 0.92; transform: translate3d(0, 0, 0); letter-spacing: 0.32em; }
+    }
+    @keyframes txSplashLineGrow {
+      to { transform: scaleX(1); }
+    }
+    @keyframes txSplashGradFlow {
+      to { background-position: 220% center; }
     }
 
-    /* Cross-Tab Live Clan Voice Invite Banner */
+    /* Global Cross-Tab Live Clan Voice Invite Banner */
     #tx-voice-live-alert {
       position: fixed;
       top: calc(12px + env(safe-area-inset-top, 0px));
@@ -253,14 +375,14 @@
       border-radius: 20px;
       background: linear-gradient(145deg, rgba(16, 26, 36, 0.97) 0%, rgba(10, 12, 24, 0.99) 100%);
       border: 1px solid rgba(16, 185, 129, 0.58);
-      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.88);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.88), 0 0 24px -6px rgba(16, 185, 129, 0.35);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       opacity: 0;
       pointer-events: none;
-      transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.16s ease;
+      transition: transform 0.24s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.18s ease;
     }
     #tx-voice-live-alert.is-active {
       transform: translate3d(-50%, 0, 0);
@@ -287,7 +409,7 @@
       padding: 24px 20px;
       background: linear-gradient(160deg, rgba(20, 24, 44, 0.98) 0%, rgba(9, 11, 20, 0.99) 100%);
       border: 1px solid rgba(56, 189, 248, 0.45);
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.92);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -303,16 +425,17 @@
       z-index: 4900;
       padding: 8px 10px 8px 14px;
       border-radius: 9999px;
-      background: linear-gradient(145deg, rgba(24, 22, 48, 0.96) 0%, rgba(10, 12, 24, 0.99) 100%);
+      background: linear-gradient(145deg, rgba(24, 22, 48, 0.95) 0%, rgba(10, 12, 24, 0.98) 100%);
       border: 1px solid rgba(139, 92, 246, 0.50);
-      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       opacity: 0;
-      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.18s ease;
+      transition: opacity 0.18s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.20s ease;
     }
+
     @media (min-width: 1024px) {
       #tx-floating-voice-pill {
         left: auto;
@@ -323,6 +446,7 @@
       }
       #tx-floating-voice-pill.is-active { transform: translate3d(0, 0, 0); }
     }
+
     #tx-floating-voice-pill.is-active {
       display: flex;
       opacity: 1;
@@ -339,6 +463,7 @@
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.32); opacity: 0.65; }
     }
+
     .tx-fv-info {
       display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;
       background: none; border: none; padding: 4px 0; text-align: left; color: #FFFFFF; cursor: pointer;
@@ -367,7 +492,9 @@
       gap: 8px;
       width: 100%;
     }
-    .tx-tour-btn-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+    .tx-tour-btn-grid.is-single {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .tx-tour-btn-grid button {
       width: 100%;
       min-width: 0;
@@ -387,27 +514,16 @@
 </head>
 <body class="is-native-app">
 
-  <!-- 0ms Static Splash (Zero Black Gap After Android Native Splash!) -->
-  <div id="tx-animated-splash" aria-label="Tournyx Esports — Build Your Arena">
-    <div class="tx-splash-aura" aria-hidden="true"></div>
-    <div class="tx-splash-emblem-stage">
-      <img class="tx-splash-emblem-img" src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx Esports">
-      <div class="tx-splash-shine" aria-hidden="true"></div>
-    </div>
-    <div class="tx-splash-copy">
-      <div class="tx-splash-brand">TOURNYX ESPORTS</div>
-      <div class="tx-splash-tagline">BUILD YOUR ARENA</div>
-    </div>
-  </div>
-
-  <!-- Locked Persistent Desktop Sidebar (>= 1024px) -->
+  <!-- =========================================================================
+       LOCKED PERSISTENT DESKTOP SIDEBAR (>= 1024px — NEVER HIDES DURING LOADS!)
+       ========================================================================= -->
   <aside id="tx-shell-sidebar" aria-label="Tournyx Desktop Navigation">
     <div class="tx-shell-sb-head">
       <button type="button" class="tx-shell-sb-brand" data-sb-nav="index.html">
         <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx">
         <div class="tx-shell-sb-brand-meta">
           <div style="font-family:Orbitron,sans-serif;font-size:13.5px;font-weight:900;letter-spacing:0.10em;line-height:1.1;">TOURNYX<span style="color:#38BDF8;">.</span></div>
-          <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v13.0 • FAST</div>
+          <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v12.1 • 60FPS</div>
         </div>
       </button>
       <button id="txShellSbToggle" type="button" class="tx-shell-sb-collapse" title="Collapse / Expand Menu" aria-label="Toggle Sidebar">
@@ -436,7 +552,7 @@
     <div class="tx-shell-sb-footer">
       <div class="tx-shell-sb-meta-card" style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);display:flex;align-items:center;justify-content:space-between;gap:6px;">
         <span style="font-size:11px;font-weight:700;color:#CBD5E1;">Graphics</span>
-        <button id="txSbGfxBtn" type="button" class="tx-drawer-gfx-btn">BALANCED</button>
+        <button id="txSbGfxBtn" type="button" class="tx-drawer-gfx-btn">60 FPS</button>
       </div>
       <button id="txSbSignOutBtn" type="button" class="tx-shell-sb-item" style="color:#FDA4AF;background:rgba(244,63,94,0.10);border-color:rgba(244,63,94,0.28);">
         <i class="fa-solid fa-power-off" style="color:#FB7185;"></i>
@@ -445,22 +561,43 @@
     </div>
   </aside>
 
-  <!-- 2-Iframe Lean Stage: 1 Active App Frame + 1 Dedicated Clans/Voice Frame -->
+  <!-- 0ms Keep-Alive Multi-Tab Stage -->
   <div id="tx-shell-stage">
-    <iframe id="tx-frame-main" class="tx-stage-frame is-visible" allowfullscreen
+    <iframe id="tx-frame-index" data-pool-key="index.html" class="tx-stage-frame is-visible" allowfullscreen
       allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
-      title="Tournyx Arena"></iframe>
-    <iframe id="tx-frame-voice" class="tx-stage-frame" allowfullscreen
+      title="Tournyx Home"></iframe>
+    <iframe id="tx-frame-explore" data-pool-key="explore.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Explore"></iframe>
+    <iframe id="tx-frame-matches" data-pool-key="matches.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Matches"></iframe>
+    <iframe id="tx-frame-reels" data-pool-key="reels.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Clutch Reels"></iframe>
+    <iframe id="tx-frame-clans" data-pool-key="clans.html" class="tx-stage-frame" allowfullscreen
       allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
       title="Tournyx Clans & Voice"></iframe>
+    <iframe id="tx-frame-profile" data-pool-key="profile.html" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx Profile"></iframe>
+    <iframe id="tx-frame-sub" data-pool-key="__sub__" class="tx-stage-frame" allowfullscreen
+      allow="geolocation *; microphone *; camera *; display-capture *; autoplay *; encrypted-media *; picture-in-picture *; clipboard-write *; fullscreen *"
+      title="Tournyx View"></iframe>
   </div>
 
-  <!-- Non-Blocking Top Progress Shimmer (Never Blocks Scroll or Taps!) -->
-  <div id="tx-top-progress" aria-hidden="true">
-    <div id="tx-top-progress-fill"></div>
+  <!-- Centered Subtle-Blur Transparent Logo Loader (Mobile + Desktop) -->
+  <div id="tx-tab-boot-skeleton" role="status" aria-live="polite" aria-label="Loading Tournyx Page">
+    <div class="tx-center-loader-pod">
+      <div class="tx-center-loader-ring-wrap">
+        <span class="tx-center-loader-ring" aria-hidden="true"></span>
+        <img class="tx-center-loader-logo" src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx">
+      </div>
+      <span id="txCenterLoaderLabel" class="tx-center-loader-label">Loading Arena</span>
+    </div>
   </div>
 
-  <!-- Compact Non-Blocking Sync Pill -->
+  <!-- Compact Mini Loading Pill (Background Refresh Only) -->
   <div id="tx-shell-mini-loader" role="status" aria-live="polite">
     <span class="tx-mini-loader-ring" aria-hidden="true"></span>
     <span id="txMiniLoaderText">Syncing...</span>
@@ -516,7 +653,7 @@
     </div>
   </div>
 
-  <!-- Obsidian Connectivity & Realtime Toast Stack -->
+  <!-- Obsidian Connectivity, All-Page Realtime Alerts & System Toast Stack -->
   <div id="tx-toast-stack" aria-live="polite"></div>
 
   <!-- Live App Binary Update Modal -->
@@ -545,7 +682,7 @@
     </div>
   </div>
 
-  <!-- First-Time Bright-Cutout Spotlight Walkthrough Guide -->
+  <!-- First-Time Bright-Cutout Spotlight Walkthrough Guide (2-Row Zero-Overflow Footer) -->
   <div id="tx-tour-overlay" role="dialog" aria-modal="true" aria-label="Tournyx Quick App Guide">
     <button id="tx-tour-skip-btn" type="button">Skip Tour ✕</button>
     <div id="tx-tour-spotlight" aria-hidden="true"></div>
@@ -638,13 +775,13 @@
     </div>
   </div>
 
-  <!-- Floating Liquid Glass Voice Pill -->
+  <!-- Floating Liquid Glass Voice Pill (With Live Device Audio Toggle During Screen Share) -->
   <div id="tx-floating-voice-pill" role="region" aria-label="Active Squad Voice Room">
     <button id="txFvReturnBtn" class="tx-fv-info" type="button" title="Return to Voice Room">
       <span id="txFvDot" class="tx-fv-dot"></span>
       <div style="min-width:0;">
         <div id="txFvTitle" style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Clan Voice Connected</div>
-        <div id="txFvSub" style="font-size:10px;color:#38BDF8;font-family:monospace;">Low-Latency Opus • Tap to open</div>
+        <div id="txFvSub" style="font-size:10px;color:#38BDF8;font-family:monospace;">Low-Latency QoS • Tap to open</div>
       </div>
     </button>
     <div class="tx-fv-actions">
@@ -655,7 +792,7 @@
     </div>
   </div>
 
-  <!-- Theme-Gradient Liquid Glass Bottom Dock (Mobile < 1024px Only) -->
+  <!-- Theme-Gradient Liquid Glass Bottom Dock (Mobile < 1024px Only — Landing Views Only) -->
   <nav id="tx-native-dock" aria-label="Tournyx Primary Navigation" style="display:none;">
     <div id="tx-dock-lens" aria-hidden="true"></div>
     <button type="button" class="tx-dock-item is-active" data-dock-idx="0" data-dock-tab="index.html"><i class="fa-solid fa-house"></i><span>Home</span></button>
@@ -665,7 +802,7 @@
     <button type="button" class="tx-dock-item" data-dock-idx="4" data-dock-tab="clans.html"><i class="fa-solid fa-shield-halved"></i><span>Clans</span></button>
     <button type="button" class="tx-dock-item" data-dock-idx="5" data-dock-tab="profile.html"><i class="fa-solid fa-user"></i><span>Profile</span></button>
   </nav>
-<!-- === END APP-SHELL v13.0 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+<!-- === END APP-SHELL PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
   <script>
     (() => {
       "use strict";
@@ -673,14 +810,12 @@
       const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
       const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
       const PUBLIC_ORIGIN = "https://tournyx.in";
-      const APP_BUILD_CODE = 1300;
-      const APP_VERSION_LABEL = "13.0.0";
+      const APP_BUILD_CODE = 1210;
+      const APP_VERSION_LABEL = "12.1.0";
 
       const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
       const APP_OPEN_URI = "in.tournyx.app://open";
       const SUPABASE_AUTH_STORAGE_KEY = "sb-zuatrwfrejnwfnldqqgy-auth-token";
-      const DARK_EMPTY_SRCDOC = '<!DOCTYPE html><html><body style="margin:0;background:#050508;"></body></html>';
-
       const DOCK_ORDER = ["index.html", "explore.html", "matches.html", "reels.html", "clans.html", "profile.html"];
       const PRIMARY_DOCK_SET = new Set(DOCK_ORDER);
       const SECURE_PAYMENT_PAGES = new Set(["tickets.html", "withdraw.html", "redeem.html"]);
@@ -714,13 +849,52 @@
         "tx_perms_boot_v2"
       ];
 
+      const PAGE_LOADER_LABELS = {
+        "index.html": "Loading Arena",
+        "explore.html": "Loading Tournaments",
+        "matches.html": "Loading My Matches",
+        "reels.html": "Loading Clutch Reels",
+        "clans.html": "Loading Clans & Voice",
+        "profile.html": "Loading Profile",
+        "tickets.html": "Loading Tickets Vault",
+        "withdraw.html": "Loading Winnings Vault",
+        "redeem.html": "Loading Rewards Store",
+        "settings.html": "Loading App Engine",
+        "tournament.html": "Loading Host Studio",
+        "login.html": "Opening Sign In"
+      };
+
       const TOUR_STEPS = [
-        { tabIdx: 0, page: "index.html", emoji: "🏠⚡", title: "Home Arena Command", body: "Live Pongal festival drops, daily ₹0 scrims, 7-day check-in points, trending highlights, and instant room alerts." },
-        { tabIdx: 1, page: "explore.html", emoji: "🏆🔥", title: "Explore Tournaments & Scrims", body: "Filter Free Fire MAX, BGMI, CODM & Valorant cups. Open any card to inspect rosters, brackets, and join." },
-        { tabIdx: 2, page: "matches.html", emoji: "🔑🎯", title: "My Matches & Room Vault", body: "Your booked slots, 60-second pinned Room Passwords, and 1-tap game launcher—works even offline!" },
-        { tabIdx: 3, page: "reels.html", emoji: "🎬🚀", title: "9:16 Clutch Reels", body: "Watch & upload HD clutches with built-in trim, color filters, floating Mini-Player & real TX Point rewards." },
-        { tabIdx: 4, page: "clans.html", emoji: "🎙️🛡️", title: "Clans, HD Voice & Screen Share", body: "Build your clan, accept 4v4 scrim challenges, talk in background Opus voice rooms, and share gameplay + device audio." },
-        { tabIdx: 5, page: "profile.html", emoji: "💰👑", title: "Profile, 0% UPI Vault & Engine", body: "Withdraw skill winnings at 0% fee to UPI, redeem TX Points, switch graphics tiers, or manage your account." }
+        {
+          tabIdx: 0, page: "index.html", emoji: "🏠⚡",
+          title: "Home Arena Command",
+          body: "Live Pongal festival drops, daily ₹0 scrims, 7-day check-in points, trending clutch highlights, and instant room alerts."
+        },
+        {
+          tabIdx: 1, page: "explore.html", emoji: "🏆🔥",
+          title: "Explore Tournaments & Scrims",
+          body: "Filter Free Fire MAX, BGMI, CODM & Valorant cups. Open any card to inspect rosters, brackets, and join."
+        },
+        {
+          tabIdx: 2, page: "matches.html", emoji: "🔑🎯",
+          title: "My Matches & Room Vault",
+          body: "Your booked slots, 60-second pinned Room Passwords, and 1-tap game launcher—works even offline at LAN venues!"
+        },
+        {
+          tabIdx: 3, page: "reels.html", emoji: "🎬🚀",
+          title: "9:16 Clutch Reels",
+          body: "Watch & upload HD clutches with built-in trim, color filters, floating Mini-Player & real TX Point rewards!"
+        },
+        {
+          tabIdx: 4, page: "clans.html", emoji: "🎙️🛡️",
+          title: "Clans, HD Voice & Adaptive Share",
+          body: "Build your clan, accept 4v4 scrim challenges, talk in background Opus voice rooms, and share smooth gameplay + device audio."
+        },
+        {
+          tabIdx: 5, page: "profile.html", emoji: "💰👑",
+          title: "Profile, 0% UPI Vault & Engine",
+          body: "Withdraw skill winnings at 0% fee to UPI, redeem TX Points, switch graphics tiers, or manage your account."
+        }
       ];
 
       const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.());
@@ -734,70 +908,19 @@
       document.documentElement.dataset.txDedicatedApp = "1";
       document.body.classList.add(`platform-${platform}`);
 
-      // Purge stale cache buckets silently
+      // Keep Service Worker fresh & purge stale cache-first buckets inside Dedicated App
       try {
         if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => { try { r.update(); } catch (e) {} })).catch(() => {});
+          navigator.serviceWorker.getRegistrations().then((regs) => {
+            regs.forEach((r) => { try { r.update(); } catch (e) {} });
+          }).catch(() => {});
         }
         if ("caches" in window) {
-          caches.keys().then((keys) => keys.filter((k) => k === "tournyx-cache-v2" || k === "tournyx-cache-v1").forEach((k) => caches.delete(k))).catch(() => {});
+          caches.keys().then((keys) => {
+            keys.filter((k) => k === "tournyx-cache-v2" || k === "tournyx-cache-v1").forEach((k) => caches.delete(k));
+          }).catch(() => {});
         }
       } catch (e) {}
-
-      // DOM Handles
-      const mainFrame = document.getElementById("tx-frame-main");
-      const voiceFrame = document.getElementById("tx-frame-voice");
-      const ALL_FRAMES = [mainFrame, voiceFrame].filter(Boolean);
-
-      const topProgressEl = document.getElementById("tx-top-progress");
-      const topProgressFillEl = document.getElementById("tx-top-progress-fill");
-      const miniLoaderEl = document.getElementById("tx-shell-mini-loader");
-      const sidebarEl = document.getElementById("tx-shell-sidebar");
-      const sidebarItems = Array.from(sidebarEl?.querySelectorAll("[data-sb-nav]") || []);
-      const dockEl = document.getElementById("tx-native-dock");
-      const dockLens = document.getElementById("tx-dock-lens");
-      const dockItems = Array.from(dockEl?.querySelectorAll("[data-dock-tab]") || []);
-      const voicePill = document.getElementById("tx-floating-voice-pill");
-      const voiceLiveAlertEl = document.getElementById("tx-voice-live-alert");
-      const miniPipEl = document.getElementById("tx-mini-reel-pip");
-      const exitConfirmEl = document.getElementById("tx-exit-confirm");
-      const welcomeModalEl = document.getElementById("tx-welcome-modal");
-      const vaultModalEl = document.getElementById("tx-offline-vault-modal");
-      const updateModalEl = document.getElementById("tx-app-update-modal");
-      const tourOverlayEl = document.getElementById("tx-tour-overlay");
-      const toastStackEl = document.getElementById("tx-toast-stack");
-
-      // Shell State
-      const navHistory = [];
-      let activeFrame = mainFrame;
-      let currentPage = "index.html";
-      let voiceFrameLoaded = false;
-      let isAuthMode = false;
-      let overlayHidesDock = false;
-      let isSecureScreenOn = false;
-      let progressTimer = null;
-      let miniLoaderTimer = null;
-      let voiceAlertHideTimer = null;
-      let hangupCooldownUntil = 0;
-      let exitPromptOpenedAt = 0;
-      let lastToastAt = 0;
-      let lastToastKey = "";
-      let pendingVoiceAlertPayload = null;
-      let pendingUpdateDownloadUrl = "";
-      let activeTourStepIdx = 0;
-      let activeMiniReelId = "";
-      let shellSupabase = null;
-      let globalRealtimeChannel = null;
-
-      let voiceState = {
-        active: false,
-        roomName: "Tournyx Squad Voice",
-        roomId: "",
-        muted: false,
-        speaker: true,
-        sharing: false,
-        deviceAudio: localStorage.getItem("tournyx_stream_device_audio") !== "false"
-      };
 
       function escapeHtml(str) {
         return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
@@ -817,12 +940,77 @@
         return clean.includes(".") ? clean : `${clean}.html`;
       }
 
-      function isTrustedMessageOrigin(origin) {
-        if (!origin || origin === "null" || origin === window.location.origin) return true;
+      // ========================================================================
+      // 1. 60 FPS SMOOTH DEFAULT + HIGH-SPEC DEVICE DETECTION
+      // ========================================================================
+      function isHighSpecDevice() {
+        const mem = Number(navigator.deviceMemory) || (platform === "windows" || platform === "macos" ? 8 : 4);
+        const cores = Number(navigator.hardwareConcurrency) || 4;
+        let flagshipGpu = false;
         try {
-          const h = new URL(origin).hostname.toLowerCase();
-          return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
-        } catch (e) { return false; }
+          const c = document.createElement("canvas");
+          const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+          if (gl) {
+            const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+            const r = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "").toLowerCase() : "";
+            if (/rtx|gtx 16|gtx 2|radeon rx|apple m[1-9]|adreno \(tm\) [78]\d\d|adreno [78]\d\d|mali-g7[89]|immortalis|xclipse/i.test(r)) {
+              flagshipGpu = true;
+            }
+          }
+        } catch (e) {}
+        return flagshipGpu || (mem >= 8 && cores >= 8);
+      }
+
+      function detectHardwareTierAuto() {
+        const reduce = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+        const saveData = Boolean(navigator.connection?.saveData);
+        if (reduce || saveData || localStorage.getItem("tournyx_psm") === "true") return "lite";
+        const mem = Number(navigator.deviceMemory) || 4;
+        const cores = Number(navigator.hardwareConcurrency) || 4;
+        if (mem <= 2 || cores <= 4) return "lite";
+        return "balanced";
+      }
+
+      function updateSidebarGraphicsLabel() {
+        const btn = document.getElementById("txSbGfxBtn");
+        if (!btn) return;
+        const highHzOn = localStorage.getItem("tournyx_game_mode_120hz") === "true";
+        const tier = (document.documentElement.getAttribute("data-perf-tier") || "balanced").toUpperCase();
+        btn.textContent = highHzOn ? `${tier} • MAX HZ` : `${tier} • 60 FPS`;
+      }
+
+      function requestNativeRefreshRate(tier) {
+        try {
+          const explicitHighHz = localStorage.getItem("tournyx_game_mode_120hz") === "true" && tier !== "lite";
+          window.TournyxAndroidBridge?.setHighRefreshRate?.(explicitHighHz);
+        } catch (e) {}
+      }
+
+      function applyAdaptivePerfTier(manualTier) {
+        const isManual = localStorage.getItem("tournyx_perf_auto") === "0";
+        let tier = manualTier || (isManual ? localStorage.getItem("tournyx_perf_tier") : "") || "";
+        if (!tier || !["ultra", "balanced", "lite"].includes(tier)) {
+          tier = detectHardwareTierAuto();
+        }
+        document.documentElement.setAttribute("data-perf-tier", tier);
+        requestNativeRefreshRate(tier);
+        updateSidebarGraphicsLabel();
+        return tier;
+      }
+
+      applyAdaptivePerfTier();
+
+      function maybeSuggestHighRefreshOnce() {
+        if (!isHighSpecDevice()) return;
+        if (localStorage.getItem("tournyx_game_mode_120hz") === "true") return;
+        if (localStorage.getItem("tx_highhz_suggested_v12") === "1") return;
+        try { localStorage.setItem("tx_highhz_suggested_v12", "1"); } catch (e) {}
+        setTimeout(() => {
+          showObsidianToast(
+            "High-spec device detected! Running at smooth 60 FPS for battery — unlock 120Hz anytime in App Engine.",
+            { tag: "SMOOTH 60 FPS", icon: "fa-gauge-high", key: "high_spec_hint", durationMs: 5200 }
+          );
+        }, 4200);
       }
 
       function isLowDataActive() {
@@ -831,67 +1019,275 @@
           !navigator.onLine;
       }
 
-      function hasValidUser() {
+      const POOL_FRAMES = {
+        "index.html": document.getElementById("tx-frame-index"),
+        "explore.html": document.getElementById("tx-frame-explore"),
+        "matches.html": document.getElementById("tx-frame-matches"),
+        "reels.html": document.getElementById("tx-frame-reels"),
+        "clans.html": document.getElementById("tx-frame-clans"),
+        "profile.html": document.getElementById("tx-frame-profile"),
+        "__sub__": document.getElementById("tx-frame-sub")
+      };
+      const ALL_FRAMES = Object.values(POOL_FRAMES).filter(Boolean);
+      const loadedFrameKeys = new Set();
+      const frameUsageOrder = [];
+      const navHistory = [];
+
+      const sidebarEl = document.getElementById("tx-shell-sidebar");
+      const sidebarItems = Array.from(sidebarEl?.querySelectorAll("[data-sb-nav]") || []);
+      const dockEl = document.getElementById("tx-native-dock");
+      const dockLens = document.getElementById("tx-dock-lens");
+      const dockItems = Array.from(dockEl?.querySelectorAll("[data-dock-tab]") || []);
+      const voicePill = document.getElementById("tx-floating-voice-pill");
+      const voiceLiveAlertEl = document.getElementById("tx-voice-live-alert");
+      const bootSkeletonEl = document.getElementById("tx-tab-boot-skeleton");
+      const miniLoaderEl = document.getElementById("tx-shell-mini-loader");
+      const miniPipEl = document.getElementById("tx-mini-reel-pip");
+      const exitConfirmEl = document.getElementById("tx-exit-confirm");
+      const welcomeModalEl = document.getElementById("tx-welcome-modal");
+      const vaultModalEl = document.getElementById("tx-offline-vault-modal");
+      const updateModalEl = document.getElementById("tx-app-update-modal");
+      const tourOverlayEl = document.getElementById("tx-tour-overlay");
+      const toastStackEl = document.getElementById("tx-toast-stack");
+
+      let activeFrameKey = "index.html";
+      let currentPage = "index.html";
+      let isAuthMode = false;
+      let overlayHidesDock = false;
+      let scrollHidesDock = false;
+      let isSecureScreenOn = false;
+      let bootSkelTimer = null;
+      let miniLoaderTimer = null;
+      let frameWatchdogTimer = null;
+      let windowsBlankRecoveryTimer = null;
+      let hangupCooldownUntil = 0;
+      let exitPromptOpenedAt = 0;
+      let lastToastAt = 0;
+      let lastToastKey = "";
+      let lastHapticAt = 0;
+      let pendingVoiceAlertPayload = null;
+      let voiceAlertHideTimer = null;
+      let pendingUpdateDownloadUrl = "";
+      let activeTourStepIdx = 0;
+      let activeMiniReelId = "";
+      let shellSupabase = null;
+      let globalRealtimeChannel = null;
+      let voiceState = {
+        active: false,
+        roomName: "Tournyx Squad Voice",
+        roomId: "",
+        muted: false,
+        speaker: true,
+        sharing: false,
+        deviceAudio: localStorage.getItem("tournyx_stream_device_audio") !== "false"
+      };
+
+      function getActiveFrame() {
+        return POOL_FRAMES[activeFrameKey] || POOL_FRAMES["index.html"];
+      }
+
+      function isTrustedMessageOrigin(origin) {
+        if (!origin || origin === "null" || origin === window.location.origin) return true;
         try {
-          const raw = localStorage.getItem("tournyx_user");
-          if (!raw || raw === "undefined" || raw === "null") return false;
-          const u = JSON.parse(raw);
-          return Boolean(u?.email && String(u.email).toLowerCase() !== "guest@tournyx.com");
+          const h = new URL(origin).hostname.toLowerCase();
+          return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
         } catch (e) { return false; }
       }
 
-      // ========================================================================
-      // 1. ADAPTIVE REFRESH RATE & HARDWARE TIER
-      // ========================================================================
-      function isHighSpecDevice() {
-        const mem = Number(navigator.deviceMemory) || (platform === "windows" || platform === "macos" ? 8 : 4);
-        const cores = Number(navigator.hardwareConcurrency) || 4;
-        return mem >= 8 && cores >= 8;
-      }
-
-      function detectHardwareTierAuto() {
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "lite";
-        if (navigator.connection?.saveData || localStorage.getItem("tournyx_psm") === "true") return "lite";
-        const mem = Number(navigator.deviceMemory) || 4;
-        const cores = Number(navigator.hardwareConcurrency) || 4;
-        return (mem <= 2 || cores <= 4) ? "lite" : "balanced";
-      }
-
-      function applyAdaptivePerfTier(manualTier) {
-        const isManual = localStorage.getItem("tournyx_perf_auto") === "0";
-        let tier = manualTier || (isManual ? localStorage.getItem("tournyx_perf_tier") : "") || "";
-        if (!tier || !["ultra", "balanced", "lite"].includes(tier)) tier = detectHardwareTierAuto();
-        document.documentElement.setAttribute("data-perf-tier", tier);
+      function doHaptic(style = "light") {
+        if (document.hidden) return;
+        if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
+        if (localStorage.getItem("tournyx_haptics") === "false") return;
+        const now = Date.now();
+        if (now - lastHapticAt < 250) return;
+        lastHapticAt = now;
         try {
-          const allowHighHz = tier !== "lite" && localStorage.getItem("tournyx_psm") !== "true";
-          window.TournyxAndroidBridge?.setHighRefreshRate?.(allowHighHz);
+          if (window.Capacitor?.Plugins?.Haptics?.impact) {
+            window.Capacitor.Plugins.Haptics.impact({ style: style === "heavy" ? "MEDIUM" : "LIGHT" });
+            return;
+          }
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 14 : 7);
         } catch (e) {}
-        const btn = document.getElementById("txSbGfxBtn");
-        if (btn) btn.textContent = tier === "lite" ? "LITE • SAVER" : `${tier.toUpperCase()} • FLUID`;
-        return tier;
       }
 
-      applyAdaptivePerfTier();
+      // ========================================================================
+      // 2. ANTI-FREEZE UNIVERSAL IN-FRAME ENHANCER (ZERO SUBTREE STYLE STORM!)
+      // ========================================================================
+      const ACTIVE_OVERLAY_SELECTOR = [
+        ".sheet-overlay.active",
+        ".cmd-modal-overlay.active",
+        ".tourney-detail-overlay.active",
+        ".modal.active",
+        ".modal.show",
+        ".modal-overlay.active",
+        ".auth-popup-overlay.active",
+        "#commandDrawer.active",
+        "#tx-yt-player-overlay.is-active",
+        "#tx-page-guide-overlay.is-active",
+        "#voiceRoomModal.active",
+        "#chatModal.active",
+        "#celebrationOverlay.active"
+      ].join(",");
 
-      // ========================================================================
-      // 2. NON-BLOCKING TOP PROGRESS BAR & MINI LOADER
-      // ========================================================================
-      function startTopProgress() {
-        if (!topProgressEl || !topProgressFillEl) return;
-        clearTimeout(progressTimer);
-        topProgressEl.classList.add("is-active");
-        topProgressFillEl.style.transform = "scaleX(0.68)";
-        progressTimer = setTimeout(finishTopProgress, 3200);
+      function detectFrameHasOpenOverlay(doc) {
+        if (!doc || !doc.body) return false;
+        if (doc.body.classList.contains("modal-open")) return true;
+        if (doc.querySelector(ACTIVE_OVERLAY_SELECTOR)) return true;
+
+        const clanDash = doc.getElementById("hasClanState");
+        if (clanDash && !clanDash.classList.contains("hidden")) return true;
+        const clanCreate = doc.getElementById("createClanState");
+        if (clanCreate && !clanCreate.classList.contains("hidden")) return true;
+
+        return false;
       }
 
-      function finishTopProgress() {
-        clearTimeout(progressTimer);
-        if (!topProgressEl || !topProgressFillEl) return;
-        topProgressFillEl.style.transform = "scaleX(1)";
-        progressTimer = setTimeout(() => {
-          topProgressEl.classList.remove("is-active");
-          topProgressFillEl.style.transform = "scaleX(0)";
-        }, 160);
+      function attachUniversalFrameEnhancer(frame, pageFile, onCssReady) {
+        if (!frame) { if (onCssReady) onCssReady(); return; }
+        let cssReadyCalled = false;
+        const finishCss = () => {
+          if (cssReadyCalled) return;
+          cssReadyCalled = true;
+          if (typeof onCssReady === "function") onCssReady();
+        };
+
+        try {
+          const win = frame.contentWindow;
+          const doc = frame.contentDocument;
+          if (!win || !doc || !doc.documentElement || !doc.body) { finishCss(); return; }
+
+          // 1. Pre-paint native flags + dedicated-app marker (used by Pongal Festival Banner!)
+          doc.documentElement.classList.add("is-native-app");
+          doc.documentElement.dataset.txNative = "true";
+          doc.documentElement.dataset.txDedicatedApp = "1";
+          doc.documentElement.dataset.txPlatform = platform;
+          if (window.innerWidth >= 1024) doc.documentElement.classList.add("tx-in-desktop-shell");
+          doc.body.classList.add("is-native-app");
+          if (pageFile === "reels.html") doc.body.classList.add("tx-page-reels");
+          if (pageFile === "login.html") doc.body.classList.add("tx-page-login");
+
+          // 2. Ensure native-app-shell.css is loaded BEFORE dismissing the centered blur loader
+          const existingNativeCss = doc.querySelector('link[href*="native-app-shell.css"]');
+          if (!existingNativeCss) {
+            const cssLink = doc.createElement("link");
+            cssLink.rel = "stylesheet";
+            cssLink.href = "styles/native-app-shell.css?v=122";
+            cssLink.addEventListener("load", () => requestAnimationFrame(() => requestAnimationFrame(finishCss)), { once: true });
+            cssLink.addEventListener("error", finishCss, { once: true });
+            (doc.head || doc.documentElement).appendChild(cssLink);
+            setTimeout(finishCss, 190);
+          } else {
+            requestAnimationFrame(() => requestAnimationFrame(finishCss));
+          }
+
+          // 3. Inject js/tournyx-guide.js & native-bridge.js if missing
+          if (!win.__txPageGuideLoaded && !doc.querySelector('script[src*="tournyx-guide.js"]')) {
+            const gScript = doc.createElement("script");
+            gScript.src = "js/tournyx-guide.js?v=122";
+            gScript.defer = true;
+            (doc.head || doc.body).appendChild(gScript);
+          }
+          if (!win.TournyxNative && !doc.querySelector('script[src*="native-bridge.js"]')) {
+            const bScript = doc.createElement("script");
+            bScript.src = "native-bridge.js?v=122";
+            bScript.defer = true;
+            (doc.head || doc.body).appendChild(bScript);
+          }
+
+          // 4. Dedicated App Home: ALWAYS mount Pongal Festival Banner script (takes over any fallback strip)
+          if (pageFile === "index.html") {
+            if (!doc.querySelector('script[src*="tournyx-festival-banner.js"]')) {
+              const fScript = doc.createElement("script");
+              fScript.src = "js/tournyx-festival-banner.js?v=122";
+              fScript.defer = true;
+              (doc.head || doc.body).appendChild(fScript);
+            }
+          }
+
+          // 5. Reels Page: Smooth autoplay kick without audio lockouts
+          if (pageFile === "reels.html" && !win.__txShellReelsPatched) {
+            win.__txShellReelsPatched = true;
+            const kickPlay = () => {
+              try {
+                const activeVid = doc.querySelector(".reel-slide video[src]");
+                if (activeVid && activeVid.paused && !detectFrameHasOpenOverlay(doc)) {
+                  activeVid.playsInline = true;
+                  activeVid.setAttribute("playsinline", "");
+                  activeVid.setAttribute("webkit-playsinline", "");
+                  activeVid.play().catch(() => {
+                    activeVid.muted = true;
+                    activeVid.play().catch(() => {});
+                  });
+                }
+              } catch (e) {}
+            };
+            doc.addEventListener("pointerdown", () => {
+              if (typeof win.unlockReelAudioOnce === "function") {
+                try { win.unlockReelAudioOnce(); } catch (e) {}
+              }
+            }, { once: true, passive: true });
+            setTimeout(kickPlay, 420);
+          }
+
+          // 6. LIGHTWEIGHT ANTI-FREEZE OVERLAY OBSERVER
+          if (!win.__txShellOverlayObserverAttached) {
+            win.__txShellOverlayObserverAttached = true;
+            let pendingCheck = false;
+            const runOverlayCheck = () => {
+              pendingCheck = false;
+              if (frame !== getActiveFrame()) return;
+              const open = detectFrameHasOpenOverlay(doc);
+              if (open !== overlayHidesDock) {
+                overlayHidesDock = open;
+                if (!open) scrollHidesDock = false;
+                updateDockAndPillVisibility();
+              }
+            };
+            const scheduleCheck = () => {
+              if (pendingCheck) return;
+              pendingCheck = true;
+              requestAnimationFrame(runOverlayCheck);
+            };
+
+            const bodyObserver = new MutationObserver(scheduleCheck);
+            bodyObserver.observe(doc.body, {
+              attributes: true,
+              attributeFilter: ["class"]
+            });
+
+            ["hasClanState", "createClanState"].forEach((cid) => {
+              const targetEl = doc.getElementById(cid);
+              if (targetEl) {
+                const subObs = new MutationObserver(scheduleCheck);
+                subObs.observe(targetEl, { attributes: true, attributeFilter: ["class"] });
+              }
+            });
+
+            runOverlayCheck();
+          }
+        } catch (e) {
+          finishCss();
+        }
+      }
+
+      // ========================================================================
+      // 3. CENTERED BLUR LOGO LOADER (SMOOTH REVEAL — NEVER FLASHES RAW DOM)
+      // ========================================================================
+      function showTabBootSkeleton(pageFile) {
+        if (!bootSkeletonEl) return;
+        const norm = normalizeHtmlFileName(pageFile);
+        const lbl = document.getElementById("txCenterLoaderLabel");
+        if (lbl) lbl.textContent = PAGE_LOADER_LABELS[norm] || `Loading ${norm.replace(".html", "").toUpperCase()}`;
+
+        clearTimeout(bootSkelTimer);
+        bootSkeletonEl.classList.add("is-active");
+        bootSkelTimer = setTimeout(hideTabBootSkeleton, 1750);
+      }
+
+      function hideTabBootSkeleton() {
+        clearTimeout(bootSkelTimer);
+        bootSkeletonEl?.classList.remove("is-active");
+        hideMiniLoader();
       }
 
       function showMiniLoader(label = "Syncing...") {
@@ -908,9 +1304,851 @@
         miniLoaderEl?.classList.remove("is-active");
       }
 
+      function prefetchPrimaryPagesIdle() {
+        if (!navigator.onLine || isLowDataActive()) return;
+        const run = () => {
+          ["explore.html", "matches.html", "reels.html", "clans.html", "profile.html"].forEach((href) => {
+            if (loadedFrameKeys.has(href)) return;
+            try {
+              const link = document.createElement("link");
+              link.rel = "prefetch";
+              link.as = "document";
+              link.href = href;
+              document.head.appendChild(link);
+            } catch (e) {}
+          });
+        };
+        if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 2600 });
+        else setTimeout(run, 1800);
+      }
+
+      function syncKeepAliveTabFreeze(activeKey) {
+        Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
+          if (!frame || frame.src === "about:blank") return;
+          const isActive = k === activeKey;
+          const keepVoiceAlive = k === "clans.html" && voiceState.active;
+          const shouldFreeze = !isActive && !keepVoiceAlive;
+
+          try {
+            const docEl = frame.contentDocument?.documentElement;
+            if (docEl) docEl.classList.toggle("tx-tab-frozen", shouldFreeze);
+          } catch (e) {}
+
+          try {
+            frame.contentWindow?.postMessage(
+              { type: "TX_TAB_STATE", frozen: shouldFreeze, active: isActive, page: k },
+              window.location.origin
+            );
+          } catch (e) {}
+        });
+      }
+
+      function pauseHiddenFrameVideos(keepKey) {
+        Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
+          if (k === keepKey || k === "clans.html" || !frame) return;
+          try {
+            frame.contentDocument?.querySelectorAll("video")?.forEach((v) => {
+              if (!v.paused) v.pause();
+            });
+          } catch (e) {}
+        });
+      }
+
+      function enforceMemoryBudget(currentKey) {
+        const isDesk = window.innerWidth >= 1024 && (platform === "windows" || platform === "macos" || platform === "linux" || platform === "web");
+        if (isDesk) return;
+
+        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+        const maxAlive = tier === "lite" ? 3 : 5;
+        while (frameUsageOrder.length > maxAlive) {
+          const victim = frameUsageOrder.find(
+            (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active)
+          );
+          if (!victim) break;
+          const f = POOL_FRAMES[victim];
+          if (f) {
+            f.removeAttribute("data-loaded-url");
+            f.src = "about:blank";
+          }
+          loadedFrameKeys.delete(victim);
+          const idx = frameUsageOrder.indexOf(victim);
+          if (idx >= 0) frameUsageOrder.splice(idx, 1);
+        }
+      }
+
+      function resetKeepAliveUserFrames() {
+        Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
+          if (!frame) return;
+          try {
+            frame.removeAttribute("data-loaded-url");
+            frame.src = "about:blank";
+          } catch (e) {}
+          loadedFrameKeys.delete(k);
+        });
+        frameUsageOrder.length = 0;
+        navHistory.length = 0;
+      }
+
       // ========================================================================
-      // 3. LEAN 2-FRAME NAVIGATION (ZERO about:blank, ZERO FROZEN FRAMES!)
+      // 4. ATOMIC 1-TAP SIGN OUT
       // ========================================================================
+      async function performAtomicSignOut() {
+        hideCrossTabVoiceAlert();
+        closeMiniReelPlayer();
+        finishFirstTimeTour(false);
+        voiceState = {
+          active: false, roomName: "Tournyx Squad Voice", roomId: "",
+          muted: false, speaker: true, sharing: false,
+          deviceAudio: localStorage.getItem("tournyx_stream_device_audio") !== "false"
+        };
+        document.title = "Tournyx Esports";
+
+        try { window.TournyxAndroidBridge?.stopVoiceService?.(); } catch (e) {}
+        try { window.TournyxAndroidBridge?.stopScreenShare?.(); } catch (e) {}
+
+        const authKeysToWipe = [
+          "tournyx_user",
+          "tournyx_userData",
+          SUPABASE_AUTH_STORAGE_KEY,
+          "tournyx_my_clans_cache",
+          "tournyx_offline_matches_v10"
+        ];
+
+        authKeysToWipe.forEach((k) => {
+          try { localStorage.removeItem(k); } catch (e) {}
+        });
+        try { sessionStorage.clear(); } catch (e) {}
+
+        if (isCapacitor && window.Capacitor?.Plugins?.Preferences?.remove) {
+          await Promise.race([
+            Promise.allSettled(authKeysToWipe.map((key) => window.Capacitor.Plugins.Preferences.remove({ key }))),
+            new Promise((r) => setTimeout(r, 450))
+          ]);
+        }
+
+        if (globalRealtimeChannel && shellSupabase) {
+          try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {}
+          globalRealtimeChannel = null;
+        }
+
+        isAuthMode = true;
+        overlayHidesDock = false;
+        scrollHidesDock = false;
+        resetKeepAliveUserFrames();
+        navigate("login.html", { force: true, silent: true, fromBack: true });
+        showObsidianToast("Signed out securely.", { tag: "ACCOUNT", icon: "fa-right-from-bracket", key: "signed_out" });
+      }
+
+      // ========================================================================
+      // 5. IN-APP DRAGGABLE FLOATING MINI-REEL PLAYER
+      // ========================================================================
+      function openMiniReelPlayer(payload) {
+        if (!miniPipEl || !payload?.videoUrl || !isSafeHttpUrl(payload.videoUrl)) return;
+        const vid = document.getElementById("txMiniPipVideo");
+        const titleEl = document.getElementById("txMiniPipTitle");
+        const creatorEl = document.getElementById("txMiniPipCreator");
+        const playBtn = document.getElementById("txMiniPipPlay");
+        const muteBtn = document.getElementById("txMiniPipMute");
+
+        activeMiniReelId = String(payload.reelId || "");
+        if (titleEl) titleEl.textContent = String(payload.title || "Tournyx Esports");
+        if (creatorEl) creatorEl.textContent = `Tournyx Esports • ${String(payload.creator || "Reels")}`;
+
+        if (vid) {
+          vid.src = payload.videoUrl;
+          vid.muted = Boolean(payload.muted);
+          vid.currentTime = Math.max(0, Number(payload.currentTime) || 0);
+          vid.play().catch(() => {
+            vid.muted = true;
+            if (muteBtn) muteBtn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
+            vid.play().catch(() => {});
+          });
+          if (playBtn) playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+          if (muteBtn) muteBtn.innerHTML = `<i class="fa-solid ${vid.muted ? "fa-volume-xmark" : "fa-volume-high"}"></i>`;
+        }
+        miniPipEl.classList.add("is-active");
+      }
+
+      function closeMiniReelPlayer() {
+        const vid = document.getElementById("txMiniPipVideo");
+        if (vid) {
+          try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) {}
+        }
+        activeMiniReelId = "";
+        miniPipEl?.classList.remove("is-active");
+      }
+
+      function initMiniReelPlayerControls() {
+        if (!miniPipEl) return;
+        const vid = document.getElementById("txMiniPipVideo");
+        const playBtn = document.getElementById("txMiniPipPlay");
+        const muteBtn = document.getElementById("txMiniPipMute");
+
+        document.getElementById("txMiniPipClose")?.addEventListener("click", closeMiniReelPlayer);
+        playBtn?.addEventListener("click", () => {
+          if (!vid) return;
+          if (vid.paused) { vid.play().catch(() => {}); playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>'; }
+          else { vid.pause(); playBtn.innerHTML = '<i class="fa-solid fa-play"></i>'; }
+        });
+        muteBtn?.addEventListener("click", () => {
+          if (!vid) return;
+          vid.muted = !vid.muted;
+          muteBtn.innerHTML = `<i class="fa-solid ${vid.muted ? "fa-volume-xmark" : "fa-volume-high"}"></i>`;
+        });
+        document.getElementById("txMiniPipExpand")?.addEventListener("click", () => {
+          const rid = activeMiniReelId;
+          closeMiniReelPlayer();
+          if (rid) openReel(rid);
+          else navigate("reels.html");
+        });
+
+        const head = document.getElementById("txMiniPipHead");
+        let dragging = false, startX = 0, startY = 0, startLeft = 0, startTop = 0;
+        head?.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("button")) return;
+          dragging = true;
+          const r = miniPipEl.getBoundingClientRect();
+          startX = e.clientX; startY = e.clientY;
+          startLeft = r.left; startTop = r.top;
+          miniPipEl.style.right = "auto";
+          miniPipEl.style.bottom = "auto";
+          miniPipEl.style.left = `${r.left}px`;
+          miniPipEl.style.top = `${r.top}px`;
+          head.setPointerCapture?.(e.pointerId);
+        });
+        head?.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const nx = Math.max(8, Math.min(window.innerWidth - miniPipEl.offsetWidth - 8, startLeft + (e.clientX - startX)));
+          const ny = Math.max(8, Math.min(window.innerHeight - miniPipEl.offsetHeight - 8, startTop + (e.clientY - startY)));
+          miniPipEl.style.left = `${nx}px`;
+          miniPipEl.style.top = `${ny}px`;
+        });
+        const stopDrag = () => { dragging = false; };
+        head?.addEventListener("pointerup", stopDrag);
+        head?.addEventListener("pointercancel", stopDrag);
+      }
+
+      // ========================================================================
+      // 6. LOCKED DESKTOP SIDEBAR WIRING
+      // ========================================================================
+      function initDesktopSidebarControls() {
+        if (localStorage.getItem("tx_shell_sb_collapsed") === "1") {
+          document.body.classList.add("tx-shell-sidebar-collapsed");
+          const ic = document.querySelector("#txShellSbToggle i");
+          if (ic) ic.className = "fa-solid fa-angles-right";
+        }
+
+        document.getElementById("txShellSbToggle")?.addEventListener("click", () => {
+          const collapsed = document.body.classList.toggle("tx-shell-sidebar-collapsed");
+          try { localStorage.setItem("tx_shell_sb_collapsed", collapsed ? "1" : "0"); } catch (e) {}
+          const ic = document.querySelector("#txShellSbToggle i");
+          if (ic) ic.className = collapsed ? "fa-solid fa-angles-right" : "fa-solid fa-angles-left";
+        });
+
+        sidebarItems.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = btn.dataset.sbNav;
+            if (target) navigate(target);
+          });
+        });
+
+        document.getElementById("txSbGuideBtn")?.addEventListener("click", () => {
+          startFirstTimeTour(true);
+        });
+
+        document.getElementById("txSbGfxBtn")?.addEventListener("click", () => {
+          const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
+          const nextTier = curTier === "balanced" ? "lite" : (curTier === "lite" ? "ultra" : "balanced");
+          window.TournyxShell.setPerfTier(nextTier, false);
+          showObsidianToast(`Graphics: ${nextTier.toUpperCase()} (Smooth 60 FPS)`, { key: "sb_gfx" });
+        });
+
+        document.getElementById("txSbSignOutBtn")?.addEventListener("click", () => {
+          performAtomicSignOut();
+        });
+      }
+
+      function syncSecureScreen(forceState = null) {
+        const pageFile = normalizeHtmlFileName(currentPage);
+        const userFlagOff = localStorage.getItem("tournyx_flag_secure") === "false";
+        const shouldSecure = forceState !== null
+          ? Boolean(forceState)
+          : (!userFlagOff && SECURE_PAYMENT_PAGES.has(pageFile));
+        if (shouldSecure === isSecureScreenOn) return;
+        isSecureScreenOn = shouldSecure;
+        try { window.TournyxAndroidBridge?.setSecureScreen?.(isSecureScreenOn); } catch (e) {}
+      }
+
+      function showObsidianToast(message, opts = {}) {
+        const key = String(opts.key || "");
+        const now = Date.now();
+        if (key && key === lastToastKey && now - lastToastAt < 3400) return;
+        lastToastKey = key;
+        lastToastAt = now;
+
+        if (!toastStackEl) return;
+        const type = opts.error ? "err" : (opts.warn ? "warn" : "ok");
+        const tag = opts.tag
+          ? String(opts.tag)
+          : (!navigator.onLine
+            ? "OFFLINE VAULT • ZERO DATA"
+            : (isLowDataActive() ? "TOURNYX • LOW DATA MODE" : "TOURNYX ARENA"));
+        const icon = opts.icon
+          ? String(opts.icon)
+          : (type === "err" ? "fa-circle-exclamation" : (type === "warn" ? "fa-wifi" : "fa-bolt"));
+
+        const el = document.createElement("div");
+        el.className = `tx-obsidian-toast ${type === "warn" ? "is-warn" : (type === "err" ? "is-err" : "")}`;
+        if (opts.onClick) el.style.cursor = "pointer";
+        el.innerHTML = `
+          <div class="tx-toast-icon"><i class="fa-solid ${escapeHtml(icon)}"></i></div>
+          <div style="min-width:0;flex:1;">
+            <div class="tx-toast-tag">${escapeHtml(tag)}</div>
+            <div class="tx-toast-msg">${escapeHtml(message)}</div>
+          </div>
+        `;
+        if (typeof opts.onClick === "function") {
+          el.addEventListener("click", () => {
+            try { opts.onClick(); } catch (e) {}
+            if (el.parentNode) el.remove();
+          });
+        }
+        toastStackEl.innerHTML = "";
+        toastStackEl.appendChild(el);
+        setTimeout(() => { if (el.parentNode) el.remove(); }, Number(opts.durationMs) || 3600);
+      }
+
+      // ========================================================================
+      // 7. UNIVERSAL CLICKABLE HTTPS SHARE & EXTERNAL LINKS
+      // ========================================================================
+      function buildCleanUniversalHttpsLink(rawUrlOrPage) {
+        const raw = String(rawUrlOrPage || currentPage || "index.html").trim();
+        if (/^https:\/\/(www\.)?tournyx\.in\//i.test(raw)) return raw;
+        const resolved = resolvePageUrl(raw) || "index.html";
+        return `${PUBLIC_ORIGIN}/${resolved.replace(/^\/+/, "")}`;
+      }
+
+      async function shareCleanUniversalLink(payload = {}) {
+        const cleanUrl = buildCleanUniversalHttpsLink(payload.url || payload.page || currentPage);
+        const title = String(payload.title || "Tournyx Esports India").trim();
+        const rawText = String(payload.text || "Join me on Tournyx Esports — 100% Skill-Based Tournaments & 0% Fee UPI Payouts!")
+          .replace(/(?:tournyx:\/\/|intent:\/\/)[^\s]+/gi, "")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+        const shareBody = rawText.includes(cleanUrl) ? rawText : `${rawText}\n\n👉 ${cleanUrl}`;
+
+        try {
+          if (isCapacitor && window.Capacitor?.Plugins?.Share?.share) {
+            await window.Capacitor.Plugins.Share.share({
+              title,
+              text: rawText,
+              url: cleanUrl,
+              dialogTitle: "Share via Tournyx"
+            });
+            return true;
+          }
+          if (navigator.share) {
+            await navigator.share({ title, text: rawText, url: cleanUrl });
+            return true;
+          }
+        } catch (e) {
+          if (String(e?.name || "").includes("Abort")) return false;
+        }
+
+        try {
+          await navigator.clipboard.writeText(shareBody);
+          showObsidianToast("Clickable link copied! Paste anywhere on WhatsApp or Discord.", { key: "share_ok" });
+          return true;
+        } catch (e) {
+          showObsidianToast(cleanUrl, { key: "share_fallback" });
+          return false;
+        }
+      }
+
+      async function openExternalUrl(url) {
+        if (!isSafeHttpUrl(url)) return false;
+        if (isCapacitor && window.Capacitor?.Plugins?.Browser?.open) {
+          try { await window.Capacitor.Plugins.Browser.open({ url, toolbarColor: "#050508" }); return true; } catch (e) {}
+        }
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try { await window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url }); return true; } catch (e) {}
+        }
+        window.open(url, "_blank", "noopener,noreferrer");
+        return true;
+      }
+
+      // ========================================================================
+      // 8. GLOBAL ALL-PAGE REALTIME ALERTS (CLANS, VOICE, TICKETS, MATCHES, PROFILE, HOME)
+      // ========================================================================
+      function showCrossTabVoiceAlert(payload) {
+        if (!voiceLiveAlertEl || !payload || isAuthMode) return;
+        if (localStorage.getItem("tournyx_dnd") === "true") return;
+        if (voiceState.active && payload.roomId && voiceState.roomId === payload.roomId) return;
+
+        pendingVoiceAlertPayload = payload;
+        const clanTag = payload.clanName ? `${payload.clanName} • ` : "";
+        const hostTag = payload.hostIgn ? `by ${payload.hostIgn}` : "Squad Comms Open";
+        document.getElementById("txVoiceAlertMeta").textContent = `● LIVE CLAN VOICE (${clanTag}${payload.memberCount ? payload.memberCount + " IN ROOM" : "ACTIVE"})`;
+        document.getElementById("txVoiceAlertTitle").textContent = `${payload.roomName || "Scrim Comms"} ${hostTag}`;
+
+        voiceLiveAlertEl.classList.add("is-active");
+        clearTimeout(voiceAlertHideTimer);
+        voiceAlertHideTimer = setTimeout(() => hideCrossTabVoiceAlert(), 12000);
+      }
+
+      function hideCrossTabVoiceAlert() {
+        clearTimeout(voiceAlertHideTimer);
+        voiceLiveAlertEl?.classList.remove("is-active");
+      }
+
+      document.getElementById("txVoiceAlertCloseBtn")?.addEventListener("click", hideCrossTabVoiceAlert);
+      document.getElementById("txVoiceAlertJoinBtn")?.addEventListener("click", () => {
+        const info = pendingVoiceAlertPayload || {};
+        hideCrossTabVoiceAlert();
+        const q = info.roomId ? `?join_voice=${encodeURIComponent(info.roomId)}` : "?tab=voice";
+        navigate(`clans.html${q}`);
+        setTimeout(() => {
+          try {
+            POOL_FRAMES["clans.html"]?.contentWindow?.postMessage(
+              { type: "TX_JOIN_VOICE_ROOM", roomId: info.roomId || "", clanId: info.clanId || "" },
+              window.location.origin
+            );
+          } catch (e) {}
+        }, 320);
+      });
+
+      function resolveNotifTargetPage(nType, refId) {
+        const t = normStr(nType);
+        if (t.includes("voice")) return refId ? `clans.html?join_voice=${encodeURIComponent(refId)}` : "clans.html";
+        if (t.includes("clan") || t.includes("scrim") || t.includes("ready_check")) return "clans.html";
+        if (t.includes("ticket") || t.includes("wallet") || t.includes("payout") || t.includes("withdraw")) return "tickets.html";
+        if (t.includes("match") || t.includes("room")) return "matches.html";
+        if (t.includes("reel")) return refId ? `reels.html?id=${encodeURIComponent(refId)}` : "reels.html";
+        if (t.includes("profile") || t.includes("follow")) return "profile.html";
+        return "index.html";
+      }
+
+      function initGlobalRealtimeMonitor() {
+        if (!window.supabase || !hasValidUser()) return;
+        let user = null;
+        try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
+        const myEmail = normStr(user?.email);
+        if (!myEmail) return;
+
+        try {
+          if (!shellSupabase) {
+            shellSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+              auth: { persistSession: false }
+            });
+          }
+          if (globalRealtimeChannel) {
+            try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {}
+          }
+
+          let myClanIds = new Set();
+          try {
+            const cachedClans = JSON.parse(localStorage.getItem("tournyx_my_clans_cache") || "[]");
+            if (Array.isArray(cachedClans)) {
+              cachedClans.forEach((c) => { if (c?.clan_id) myClanIds.add(String(c.clan_id)); });
+            }
+          } catch (e) {}
+          if (user?.clan_id || user?.clanId) myClanIds.add(String(user.clan_id || user.clanId));
+
+          globalRealtimeChannel = shellSupabase.channel("tx-shell-global-realtime-v121")
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "clan_voice_rooms" }, (payload) => {
+              const r = payload?.new;
+              if (!r || isAuthMode) return;
+              if (normStr(r.host_email || r.created_by) === myEmail) return;
+              if (myClanIds.size > 0 && r.clan_id && !myClanIds.has(String(r.clan_id))) return;
+              const vInfo = {
+                roomId: String(r.id || r.room_id || ""),
+                clanId: String(r.clan_id || ""),
+                clanName: String(r.clan_name || "Your Clan"),
+                roomName: String(r.room_name || r.name || "Scrim Comms #1"),
+                hostIgn: String(r.host_ign || r.host_name || "Squadmate"),
+                memberCount: Number(r.active_count || 1)
+              };
+              showCrossTabVoiceAlert(vInfo);
+              try {
+                if (document.hidden && window.TournyxAndroidBridge?.showWelcomeBackNotification) {
+                  window.TournyxAndroidBridge.showWelcomeBackNotification(
+                    `🎧 ${vInfo.clanName} Voice LIVE`,
+                    `${vInfo.hostIgn} started "${vInfo.roomName}" — tap to join!`
+                  );
+                }
+              } catch (e) {}
+            })
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications" }, (payload) => {
+              const row = payload?.new;
+              if (!row || isAuthMode) return;
+              if (normStr(row.recipient_email) !== myEmail) return;
+              if (localStorage.getItem("tournyx_dnd") === "true") return;
+
+              const title = String(row.title || "Tournyx Alert");
+              const body = String(row.body || "");
+              const targetPage = resolveNotifTargetPage(row.notif_type, row.reference_id);
+
+              if (normStr(row.notif_type) === "voice_room_live" && row.reference_id) {
+                showCrossTabVoiceAlert({
+                  roomId: String(row.reference_id),
+                  clanName: title.replace(/🎧|Voice Room LIVE!/gi, "").trim() || "Clan Voice",
+                  roomName: body || "Tap to join Squad Voice",
+                  hostIgn: row.sender_name || "Squadmate"
+                });
+              } else {
+                showObsidianToast(body || title, {
+                  tag: title.toUpperCase().slice(0, 36),
+                  icon: "fa-bell",
+                  key: `un_${row.id || Date.now()}`,
+                  durationMs: 4800,
+                  onClick: () => navigate(targetPage)
+                });
+              }
+
+              try {
+                if (document.hidden && window.TournyxAndroidBridge?.showWelcomeBackNotification) {
+                  window.TournyxAndroidBridge.showWelcomeBackNotification(title, body || "Open Tournyx Esports");
+                }
+              } catch (e) {}
+            })
+            .subscribe();
+        } catch (e) {}
+      }
+
+      // ========================================================================
+      // 9. LIVE BINARY AUTO-UPDATER
+      // ========================================================================
+      async function checkLiveBinaryUpdate() {
+        if (!navigator.onLine || isAuthMode) return;
+        try {
+          if (platform === "android" && typeof window.TournyxAndroidBridge?.checkPlayStoreUpdate === "function") {
+            const handledByPlay = window.TournyxAndroidBridge.checkPlayStoreUpdate();
+            if (handledByPlay) return;
+          }
+        } catch (e) {}
+
+        try {
+          const resp = await fetch(`${PUBLIC_ORIGIN}/app-version.json?t=${Date.now()}`, { cache: "no-store" })
+            .catch(() => fetch("app-version.json", { cache: "no-store" }));
+          if (!resp || !resp.ok) return;
+          const manifest = await resp.json();
+          const remoteBuild = Number(manifest?.build_code) || 0;
+          const localBuild = Number(window.TournyxAndroidBridge?.getVersionCode?.()) || APP_BUILD_CODE;
+
+          if (remoteBuild > localBuild) {
+            const platMeta = manifest[platform] || manifest.android || {};
+            pendingUpdateDownloadUrl = platMeta.download_url || `${PUBLIC_ORIGIN}/download.html`;
+            const ver = String(manifest.latest_version || APP_VERSION_LABEL);
+            const items = Array.isArray(manifest.changelog?.[0]?.items) ? manifest.changelog[0].items : [
+              "60 FPS smooth engine, centered logo loader & Pongal Festival Drop",
+              "Zero-lag adaptive screen share + mobile internal game audio"
+            ];
+
+            document.getElementById("txUpdateTag").textContent = `NEW BUILD v${ver} AVAILABLE`;
+            document.getElementById("txUpdateTitle").textContent = `Update Tournyx (${platMeta.size || "Latest"})`;
+            document.getElementById("txUpdateNotes").innerHTML = items.slice(0, 4).map((line) =>
+              `<div style="margin-bottom:5px;">• ${escapeHtml(line)}</div>`
+            ).join("");
+
+            updateModalEl?.classList.add("is-active");
+            updateDockAndPillVisibility();
+          }
+        } catch (e) {}
+      }
+
+      document.getElementById("txUpdateLaterBtn")?.addEventListener("click", () => {
+        updateModalEl?.classList.remove("is-active");
+        updateDockAndPillVisibility();
+      });
+      document.getElementById("txUpdateNowBtn")?.addEventListener("click", () => {
+        updateModalEl?.classList.remove("is-active");
+        updateDockAndPillVisibility();
+        const url = isSafeHttpUrl(pendingUpdateDownloadUrl) ? pendingUpdateDownloadUrl : `${PUBLIC_ORIGIN}/download.html`;
+        openExternalUrl(url);
+      });
+
+      // ========================================================================
+      // 10. BRIGHT NON-DIMMED SPOTLIGHT WALKTHROUGH (ZERO OVERFLOW!)
+      // ========================================================================
+      function renderTourStep(idx) {
+        if (!tourOverlayEl) return;
+        activeTourStepIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
+        const step = TOUR_STEPS[activeTourStepIdx];
+        const spot = document.getElementById("tx-tour-spotlight");
+        const bubble = document.getElementById("tx-tour-bubble");
+        const btnGrid = document.getElementById("txTourBtnGrid");
+        const backBtn = document.getElementById("txTourBackBtn");
+        const isFirst = activeTourStepIdx === 0;
+
+        document.getElementById("txTourStepTag").textContent = "TOURNYX APP TOUR";
+        document.getElementById("txTourStepNum").textContent = `${activeTourStepIdx + 1} / ${TOUR_STEPS.length}`;
+        document.getElementById("txTourEmoji").textContent = step.emoji;
+        document.getElementById("txTourTitle").textContent = step.title;
+        document.getElementById("txTourBody").textContent = step.body;
+
+        if (btnGrid) btnGrid.classList.toggle("is-single", isFirst);
+        if (backBtn) backBtn.style.display = isFirst ? "none" : "inline-flex";
+        document.getElementById("txTourNextBtn").textContent = activeTourStepIdx === TOUR_STEPS.length - 1 ? "Explore Features 🚀" : "Next →";
+
+        const dotsEl = document.getElementById("txTourDots");
+        if (dotsEl) {
+          dotsEl.innerHTML = TOUR_STEPS.map((_, i) => `
+            <span style="width:${i === activeTourStepIdx ? "18px" : "6px"};height:6px;border-radius:9999px;background:${i === activeTourStepIdx ? "#38BDF8" : "rgba(255,255,255,0.22)"};transition:width 0.2s ease;"></span>
+          `).join("");
+        }
+
+        const isDesk = window.innerWidth >= 1024;
+        const targetBtn = isDesk
+          ? sidebarEl?.querySelector(`[data-sb-idx="${step.tabIdx}"]`)
+          : dockItems[step.tabIdx];
+
+        const vw = window.innerWidth || 390;
+        const vh = window.innerHeight || 800;
+
+        if (targetBtn && targetBtn.getBoundingClientRect().width > 0) {
+          const r = targetBtn.getBoundingClientRect();
+          spot.style.display = "block";
+          spot.style.left = `${Math.max(4, Math.round(r.left - 4))}px`;
+          spot.style.top = `${Math.max(4, Math.round(r.top - 4))}px`;
+          spot.style.width = `${Math.round(r.width + 8)}px`;
+          spot.style.height = `${Math.round(r.height + 8)}px`;
+
+          if (isDesk) {
+            bubble.style.bottom = "auto";
+            bubble.style.transform = "none";
+            bubble.style.left = `${Math.min(vw - 372, Math.round(r.right + 18))}px`;
+            bubble.style.top = `${Math.max(24, Math.min(vh - 240, Math.round(r.top - 14)))}px`;
+          } else {
+            bubble.style.left = "50%";
+            bubble.style.top = "auto";
+            bubble.style.transform = "translateX(-50%)";
+            bubble.style.bottom = `${Math.max(96, Math.round(vh - r.top + 16))}px`;
+          }
+        } else {
+          spot.style.display = "none";
+          bubble.style.left = "50%";
+          bubble.style.bottom = "auto";
+          bubble.style.top = "50%";
+          bubble.style.transform = "translate(-50%, -50%)";
+        }
+      }
+
+      function startFirstTimeTour(force = false) {
+        if (!tourOverlayEl || isAuthMode) return;
+        if (!force && localStorage.getItem("tx_app_tour_v1_done") === "1") return;
+        tourOverlayEl.classList.add("is-active");
+        renderTourStep(0);
+      }
+
+      function finishFirstTimeTour(triggerPageGuide = true) {
+        localStorage.setItem("tx_app_tour_v1_done", "1");
+        try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tx_app_tour_v1_done", value: "1" }); } catch (e) {}
+        tourOverlayEl?.classList.remove("is-active");
+        updateDockAndPillVisibility();
+
+        if (triggerPageGuide) {
+          try {
+            getActiveFrame()?.contentWindow?.postMessage({ type: "TX_SHELL_TOUR_DONE" }, window.location.origin);
+          } catch (e) {}
+        }
+      }
+
+      document.getElementById("tx-tour-skip-btn")?.addEventListener("click", () => finishFirstTimeTour(true));
+      document.getElementById("txTourBackBtn")?.addEventListener("click", () => {
+        if (activeTourStepIdx > 0) renderTourStep(activeTourStepIdx - 1);
+      });
+      document.getElementById("txTourNextBtn")?.addEventListener("click", () => {
+        if (activeTourStepIdx >= TOUR_STEPS.length - 1) finishFirstTimeTour(true);
+        else renderTourStep(activeTourStepIdx + 1);
+      });
+
+      // ========================================================================
+      // 11. OFFLINE VAULT, WELCOME & EXIT CONFIRMATION MODALS
+      // ========================================================================
+      function showLoader(label) { showTabBootSkeleton(label || currentPage); }
+      function hideLoader() { hideTabBootSkeleton(); }
+
+      function openOfflineVault() {
+        if (!vaultModalEl || isAuthMode) return;
+        const body = document.getElementById("txVaultBody");
+        const lowDataBtn = document.getElementById("txVaultLowDataBtn");
+        const lowOn = localStorage.getItem("tournyx_low_data") === "1";
+
+        if (lowDataBtn) {
+          lowDataBtn.textContent = lowOn ? "ON" : "OFF";
+          lowDataBtn.style.background = lowOn ? "rgba(251,191,36,0.28)" : "rgba(255,255,255,0.08)";
+        }
+
+        let user = null;
+        let matches = [];
+        try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
+        try {
+          const rawM = localStorage.getItem("tournyx_offline_matches_v10") || localStorage.getItem("tournyx_my_matches_v10");
+          const parsed = rawM ? JSON.parse(rawM) : [];
+          matches = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.matches) ? parsed.matches : []);
+        } catch (e) {}
+
+        if (body) {
+          const userCard = user && user.email ? `
+            <div style="padding:12px;border-radius:16px;background:rgba(12,15,28,0.92);border:1px solid rgba(56,189,248,0.28);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div style="min-width:0;">
+                <div style="font-size:13.5px;font-weight:800;color:#fff;">${escapeHtml(user.username || user.ign || "Athlete")}</div>
+                <div style="font-size:11px;color:#38BDF8;">IGN: ${escapeHtml(user.ign || "Not Set")} • UID: ${escapeHtml(user.uid || "N/A")}</div>
+              </div>
+              <div style="text-align:right;flex-shrink:0;">
+                <div style="font-size:12px;font-weight:900;color:#FBBF24;">${escapeHtml(user.points ?? 0)} PTS</div>
+                <div style="font-size:11px;font-weight:800;color:#10B981;">₹${escapeHtml(user.winnings ?? 0)}</div>
+              </div>
+            </div>
+          ` : "";
+
+          const matchCards = matches.length ? matches.slice(0, 8).map((m) => {
+            const title = m.title || "Registered Match";
+            const game = m.game || "Free Fire MAX";
+            const slot = String(m.slot_number || m.slotNumber || 1).padStart(2, "0");
+            const roomId = String(m.room_id || m.roomId || "").trim();
+            const roomPass = String(m.room_pass || m.roomPass || "").trim();
+            const unlocked = roomId && !["waiting", "pending", "null", "undefined"].includes(roomId.toLowerCase());
+            return `
+              <div style="padding:12px;border-radius:16px;background:rgba(10,13,24,0.94);border:1px solid ${unlocked ? "rgba(16,185,129,0.45)" : "rgba(255,255,255,0.12)"};">
+                <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;color:${unlocked ? "#10B981" : "#38BDF8"};margin-bottom:4px;">
+                  <span>${unlocked ? "● ROOM UNLOCKED" : "SAVED SLOT"} • #${escapeHtml(slot)}</span>
+                  <span>${escapeHtml(game)}</span>
+                </div>
+                <div style="font-size:13px;font-weight:800;color:#fff;margin-bottom:6px;">${escapeHtml(title)}</div>
+                ${unlocked ? `
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                    <div style="padding:7px 9px;border-radius:10px;background:#05060C;border:1px solid rgba(255,255,255,0.08);">
+                      <div style="font-size:8.5px;color:#94A3B8;">ROOM ID</div>
+                      <div style="font-size:12px;font-weight:900;color:#FBBF24;">${escapeHtml(roomId)}</div>
+                    </div>
+                    <div style="padding:7px 9px;border-radius:10px;background:#05060C;border:1px solid rgba(255,255,255,0.08);">
+                      <div style="font-size:8.5px;color:#94A3B8;">PASSWORD</div>
+                      <div style="font-size:12px;font-weight:900;color:#FBBF24;">${escapeHtml(roomPass || "NONE")}</div>
+                    </div>
+                  </div>
+                  <button type="button" data-vault-launch="${escapeHtml(game)}" data-vault-rid="${escapeHtml(roomId)}" data-vault-pass="${escapeHtml(roomPass)}" data-vault-slot="SLOT #${escapeHtml(slot)}"
+                    style="width:100%;min-height:38px;border-radius:11px;border:none;background:#10B981;color:#050508;font-size:11px;font-weight:900;cursor:pointer;">
+                    COPY ID &amp; LAUNCH ${escapeHtml(game.toUpperCase())}
+                  </button>
+                ` : `<div style="font-size:11px;color:#94A3B8;">Room ID &amp; Password will sync here once published by host.</div>`}
+              </div>
+            `;
+          }).join("") : `
+            <div style="padding:18px;border-radius:16px;background:rgba(10,13,24,0.9);border:1px solid rgba(255,255,255,0.1);text-align:center;font-size:12px;color:#94A3B8;">
+              Open <strong>My Matches</strong> once while online — your Room IDs, Passwords &amp; Slots stay cached here even with zero internet.
+            </div>
+          `;
+
+          body.innerHTML = userCard + matchCards;
+          body.querySelectorAll("[data-vault-launch]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const game = btn.dataset.vaultLaunch || "Free Fire MAX";
+              const rid = btn.dataset.vaultRid || "";
+              const pass = btn.dataset.vaultPass || "";
+              const slot = btn.dataset.vaultSlot || "";
+              try { navigator.clipboard?.writeText?.(rid); } catch (e) {}
+              try { window.TournyxAndroidBridge?.pinRoomPassword?.(game, rid, pass, slot); } catch (e) {}
+              const g = game.toLowerCase();
+              const pkg = g.includes("bgmi") ? "com.pubg.imobile" : (g.includes("cod") ? "com.activision.callofduty.shooter" : "com.dts.freefiremax");
+              const launched = window.TournyxAndroidBridge?.launchGamePackage?.(pkg);
+              showObsidianToast(launched ? `Launching ${game} • Password pinned for 60s` : `Room ID (${rid}) copied & Password pinned!`);
+            });
+          });
+        }
+
+        vaultModalEl.classList.add("is-active");
+        updateDockAndPillVisibility();
+      }
+
+      function closeOfflineVault() {
+        vaultModalEl?.classList.remove("is-active");
+        updateDockAndPillVisibility();
+      }
+
+      document.getElementById("txVaultCloseBtn")?.addEventListener("click", closeOfflineVault);
+      vaultModalEl?.addEventListener("click", (e) => { if (e.target === vaultModalEl) closeOfflineVault(); });
+      document.getElementById("txVaultLowDataBtn")?.addEventListener("click", () => {
+        const next = localStorage.getItem("tournyx_low_data") !== "1";
+        localStorage.setItem("tournyx_low_data", next ? "1" : "0");
+        try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tournyx_low_data", value: next ? "1" : "0" }); } catch (e) {}
+        broadcastToFrames("tournyx:low-data-change", { enabled: next });
+        showObsidianToast(next ? "Low-Data Saver ON — Media & Screen Share Capped" : "Low-Data Saver OFF — Full HD Arena", { warn: next });
+        openOfflineVault();
+      });
+
+      function showWelcomeModal(info = {}) {
+        if (!welcomeModalEl || isAuthMode) return;
+        const ign = String(info.ign || "Athlete");
+        const dossier = String(info.dossierId || "TRNX-PRO");
+        document.getElementById("txWelcomeTitle").textContent = `Welcome to Tournyx, ${ign}!`;
+        document.getElementById("txWelcomeDossier").textContent = `OFFICIAL DOSSIER • ${dossier}`;
+        const ch = document.getElementById("txWelcomeChannels");
+        if (ch) {
+          const pills = ['<span class="tx-pill-chip">App Push ✓</span>'];
+          if (info.emailSent) pills.push('<span class="tx-pill-chip" style="color:#C4B5FD;border-color:rgba(139,92,246,0.45);background:rgba(139,92,246,0.16);">Welcome Email ✓</span>');
+          if (info.whatsappSent) pills.push('<span class="tx-pill-chip" style="color:#10B981;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);">WhatsApp ✓</span>');
+          ch.innerHTML = pills.join("");
+        }
+        welcomeModalEl.classList.add("is-active");
+        updateDockAndPillVisibility();
+      }
+
+      function closeWelcomeModal() {
+        welcomeModalEl?.classList.remove("is-active");
+        updateDockAndPillVisibility();
+        setTimeout(() => startFirstTimeTour(false), 380);
+      }
+
+      document.getElementById("txWelcomeCloseBtn")?.addEventListener("click", closeWelcomeModal);
+      document.getElementById("txWelcomeUidBtn")?.addEventListener("click", () => { closeWelcomeModal(); navigate("profile.html"); });
+      document.getElementById("txWelcomeScrimBtn")?.addEventListener("click", () => { closeWelcomeModal(); navigate("explore.html?tab=scrims"); });
+
+      function toggleExitConfirm(show) {
+        if (!exitConfirmEl) return;
+        const open = Boolean(show);
+        exitConfirmEl.classList.toggle("is-active", open);
+        if (open) exitPromptOpenedAt = Date.now();
+        updateDockAndPillVisibility();
+      }
+
+      document.getElementById("txExitStayBtn")?.addEventListener("click", () => toggleExitConfirm(false));
+      document.getElementById("txExitNowBtn")?.addEventListener("click", () => {
+        toggleExitConfirm(false);
+        window.Capacitor?.Plugins?.App?.exitApp?.();
+      });
+      exitConfirmEl?.addEventListener("click", (e) => { if (e.target === exitConfirmEl) toggleExitConfirm(false); });
+
+      function hasValidUser() {
+        try {
+          const raw = localStorage.getItem("tournyx_user");
+          if (!raw || raw === "undefined" || raw === "null") return false;
+          const u = JSON.parse(raw);
+          return Boolean(u?.email && String(u.email).toLowerCase() !== "guest@tournyx.com");
+        } catch (e) { return false; }
+      }
+
+      async function hydrateNativePreferences() {
+        if (!isCapacitor) return;
+        const prefs = window.Capacitor?.Plugins?.Preferences;
+        if (!prefs?.get) return;
+        const missing = PERSISTED_KEYS.filter((key) => {
+          const cur = localStorage.getItem(key);
+          return !cur || cur === "undefined" || cur === "null";
+        });
+        if (!missing.length) return;
+
+        await Promise.race([
+          Promise.allSettled(missing.map(async (key) => {
+            const res = await prefs.get({ key });
+            if (res?.value && res.value !== "undefined" && res.value !== "null") {
+              localStorage.setItem(key, res.value);
+            }
+          })),
+          new Promise((resolve) => setTimeout(resolve, 500))
+        ]);
+      }
+
       function resolvePageUrl(raw) {
         const s = String(raw || "index.html").trim();
         let candidate = s;
@@ -947,10 +2185,17 @@
         return 0;
       }
 
-      function positionDockLens(tabIdx) {
-        if (!dockLens) return;
-        const clamped = Math.max(0, Math.min(DOCK_ORDER.length - 1, Number(tabIdx) || 0));
-        dockLens.style.setProperty("--tx-tab-idx", String(clamped));
+      function positionDockLens(tabIdx, scrubPx = null) {
+        if (!dockEl || !dockLens) return;
+        const clampedIdx = Math.max(0, Math.min(DOCK_ORDER.length - 1, Number(tabIdx) || 0));
+        dockLens.style.setProperty("--tx-tab-idx", String(clampedIdx));
+        if (scrubPx !== null) {
+          const pad = dockEl.classList.contains("is-reels-compact") ? 6 : 10;
+          const innerWidth = Math.max(0, dockEl.clientWidth - pad);
+          const slotWidth = innerWidth / DOCK_ORDER.length;
+          const x = Math.max(0, Math.min(innerWidth - slotWidth, scrubPx));
+          dockLens.style.setProperty("--tx-lens-x", `${x.toFixed(1)}px`);
+        }
       }
 
       function hasShellModalOpen() {
@@ -962,19 +2207,10 @@
         );
       }
 
-      function syncSecureScreen(forceState = null) {
-        const pageFile = normalizeHtmlFileName(currentPage);
-        const userFlagOff = localStorage.getItem("tournyx_flag_secure") === "false";
-        const shouldSecure = forceState !== null ? Boolean(forceState) : (!userFlagOff && SECURE_PAYMENT_PAGES.has(pageFile));
-        if (shouldSecure === isSecureScreenOn) return;
-        isSecureScreenOn = shouldSecure;
-        try { window.TournyxAndroidBridge?.setSecureScreen?.(isSecureScreenOn); } catch (e) {}
-      }
-
       function updateDockAndPillVisibility() {
         const pageFile = normalizeHtmlFileName(currentPage);
         const isAuth = isAuthMode || pageFile === "login.html";
-        const isSubPage = !isAuth && !PRIMARY_DOCK_SET.has(pageFile);
+        const isSubPage = !isAuth && (!PRIMARY_DOCK_SET.has(pageFile) || activeFrameKey === "__sub__");
 
         document.documentElement.classList.toggle("tx-auth-locked", isAuth);
         document.body.classList.toggle("tx-auth-locked", isAuth);
@@ -982,12 +2218,16 @@
         document.body.classList.toggle("tx-subpage-locked", isSubPage);
 
         const hideDockPermanent = isAuth || isSubPage;
-        const hideForModal = overlayHidesDock || hasShellModalOpen();
+        const hideForActiveModal = overlayHidesDock || hasShellModalOpen();
         const isReelsPage = pageFile === "reels.html";
+        const hideForScroll = !isReelsPage && scrollHidesDock;
         const activeIdx = getCurrentTabIndex();
 
+        document.body.classList.toggle("tx-overlay-open", hideForActiveModal || hideDockPermanent);
+
         sidebarItems.forEach((btn) => {
-          btn.classList.toggle("is-active", normalizeHtmlFileName(btn.dataset.sbNav) === pageFile);
+          const navTarget = normalizeHtmlFileName(btn.dataset.sbNav);
+          btn.classList.toggle("is-active", navTarget === pageFile);
         });
 
         if (dockEl) {
@@ -996,22 +2236,20 @@
           } else {
             dockEl.style.display = "grid";
             dockEl.classList.toggle("is-reels-compact", isReelsPage);
-            dockEl.classList.toggle("is-hidden-for-overlay", hideForModal);
-            dockEl.classList.remove("is-scroll-hidden");
+            dockEl.classList.toggle("is-hidden-for-overlay", hideForActiveModal);
+            dockEl.classList.toggle("is-scroll-hidden", !hideForActiveModal && hideForScroll);
             dockItems.forEach((btn, i) => btn.classList.toggle("is-active", i === activeIdx));
             positionDockLens(activeIdx);
           }
         }
 
-        const showPill = voiceState.active && !isAuth && activeFrame !== voiceFrame && !hasShellModalOpen();
+        const showPill = voiceState.active && !isAuth && activeFrameKey !== "clans.html" && !hasShellModalOpen();
         if (voicePill) {
           voicePill.classList.toggle("is-active", showPill);
-          if (!voicePill.style.left) {
-            const dockShown = !hideDockPermanent && !hideForModal;
-            voicePill.style.bottom = dockShown
-              ? (isReelsPage ? "calc(62px + env(safe-area-inset-bottom, 0px))" : "calc(78px + env(safe-area-inset-bottom, 0px))")
-              : "calc(16px + env(safe-area-inset-bottom, 0px))";
-          }
+          const dockVisibleNow = !hideDockPermanent && !hideForActiveModal && !hideForScroll;
+          voicePill.style.bottom = dockVisibleNow
+            ? (isReelsPage ? "calc(62px + env(safe-area-inset-bottom, 0px))" : "calc(78px + env(safe-area-inset-bottom, 0px))")
+            : "calc(16px + env(safe-area-inset-bottom, 0px))";
         }
 
         const dotEl = document.getElementById("txFvDot");
@@ -1043,28 +2281,163 @@
         }
       }
 
-      function pauseVideosInFrame(frame) {
-        if (!frame || frame === voiceFrame) return;
-        try {
-          frame.contentDocument?.querySelectorAll("video")?.forEach((v) => {
-            if (!v.paused) v.pause();
+      function initLiquidDockScrubbing() {
+        if (!dockEl) return;
+        let activePointer = null;
+        let startX = 0;
+        let isDragging = false;
+        let hoveredIdx = getCurrentTabIndex();
+
+        const indexFromClientX = (clientX) => {
+          const rect = dockEl.getBoundingClientRect();
+          const pad = dockEl.classList.contains("is-reels-compact") ? 6 : 10;
+          const innerW = Math.max(1, rect.width - pad);
+          const relX = Math.max(0, Math.min(innerW - 1, clientX - rect.left - pad / 2));
+          const slotW = innerW / DOCK_ORDER.length;
+          const idx = Math.max(0, Math.min(DOCK_ORDER.length - 1, Math.floor(relX / slotW)));
+          return { idx, lensPx: relX - slotW / 2 };
+        };
+
+        dockEl.addEventListener("touchstart", (e) => {
+          if (e.touches.length !== 1 || isAuthMode) return;
+          activePointer = e.touches[0].identifier;
+          startX = e.touches[0].clientX;
+          isDragging = false;
+          hoveredIdx = getCurrentTabIndex();
+        }, { passive: true });
+
+        dockEl.addEventListener("touchmove", (e) => {
+          if (activePointer === null || isAuthMode) return;
+          const t = Array.from(e.touches).find((x) => x.identifier === activePointer);
+          if (!t) return;
+          if (!isDragging && Math.abs(t.clientX - startX) > 9) {
+            isDragging = true;
+            dockEl.classList.add("is-scrubbing");
+          }
+          if (!isDragging) return;
+          e.preventDefault();
+          const { idx, lensPx } = indexFromClientX(t.clientX);
+          positionDockLens(idx, lensPx);
+          if (idx !== hoveredIdx) {
+            hoveredIdx = idx;
+            dockItems.forEach((b, i) => b.classList.toggle("is-active", i === idx));
+          }
+        }, { passive: false });
+
+        const endScrub = () => {
+          if (activePointer === null) return;
+          const wasDragging = isDragging;
+          const targetIdx = hoveredIdx;
+          activePointer = null;
+          isDragging = false;
+          dockEl.classList.remove("is-scrubbing");
+          if (wasDragging) {
+            positionDockLens(targetIdx);
+            navigate(DOCK_ORDER[targetIdx]);
+          }
+        };
+
+        dockEl.addEventListener("touchend", endScrub, { passive: true });
+        dockEl.addEventListener("touchcancel", endScrub, { passive: true });
+
+        dockItems.forEach((btn, idx) => {
+          btn.addEventListener("click", () => {
+            if (isAuthMode) return;
+            const targetTab = btn.dataset.dockTab;
+            const curFile = normalizeHtmlFileName(currentPage);
+            if (curFile === targetTab && activeFrameKey === targetTab) {
+              try {
+                const win = getActiveFrame()?.contentWindow;
+                if (win && win.scrollY > 40) {
+                  win.scrollTo({ top: 0, behavior: "smooth" });
+                  scrollHidesDock = false;
+                  updateDockAndPillVisibility();
+                  return;
+                }
+              } catch (e) {}
+            }
+            positionDockLens(idx);
+            navigate(targetTab);
           });
-        } catch (e) {}
+        });
+
+        window.addEventListener("resize", () => {
+          positionDockLens(getCurrentTabIndex());
+          if (tourOverlayEl?.classList.contains("is-active")) renderTourStep(activeTourStepIdx);
+        }, { passive: true });
       }
 
-      function stampMinimalNativeFlags(frame, fileOnly) {
-        try {
-          const doc = frame?.contentDocument;
-          if (!doc || !doc.documentElement || !doc.body) return;
-          doc.documentElement.classList.add("is-native-app");
-          doc.documentElement.dataset.txNative = "true";
-          doc.documentElement.dataset.txDedicatedApp = "1";
-          doc.documentElement.dataset.txPlatform = platform;
-          if (window.innerWidth >= 1024) doc.documentElement.classList.add("tx-in-desktop-shell");
-          doc.body.classList.add("is-native-app");
-          if (fileOnly === "reels.html") doc.body.classList.add("tx-page-reels");
-          if (fileOnly === "login.html") doc.body.classList.add("tx-page-login");
-        } catch (e) {}
+      // ========================================================================
+      // 12. 0ms KEEP-ALIVE NAVIGATION + WINDOWS BLACK-SCREEN RECOVERY WATCHDOG
+      // ========================================================================
+      function armFrameSelfHealWatchdog(frame, resolvedUrl) {
+        clearTimeout(frameWatchdogTimer);
+        frameWatchdogTimer = setTimeout(() => {
+          if (frame !== getActiveFrame()) return;
+          try {
+            const ready = frame.contentDocument?.readyState;
+            const emptyBody = frame.contentDocument?.body && frame.contentDocument.body.children.length === 0;
+            if ((ready === "complete" && emptyBody) || frame.src === "about:blank") {
+              frame.src = resolvedUrl;
+            }
+          } catch (e) {}
+          hideTabBootSkeleton();
+        }, 4200);
+      }
+
+      function armWindowsColdPaintRecovery(initialTarget) {
+        if (!isTauri) return;
+        clearTimeout(windowsBlankRecoveryTimer);
+        windowsBlankRecoveryTimer = setTimeout(() => {
+          const f = getActiveFrame();
+          if (!f) return;
+          try {
+            const bodyLen = f.contentDocument?.body?.innerHTML?.trim()?.length || 0;
+            if (bodyLen < 40 || f.src === "about:blank") {
+              f.setAttribute("data-loaded-url", initialTarget);
+              f.src = initialTarget;
+            }
+          } catch (e) {}
+          hideTabBootSkeleton();
+        }, 2800);
+      }
+
+      function openReel(reelId) {
+        const cleanId = String(reelId || "").trim();
+        if (!cleanId) {
+          navigate("reels.html");
+          return;
+        }
+        const targetUrl = `reels.html?id=${encodeURIComponent(cleanId)}`;
+        const reelsFrame = POOL_FRAMES["reels.html"];
+
+        if (currentPage && normalizeHtmlFileName(currentPage) !== "reels.html" && normalizeHtmlFileName(currentPage) !== "login.html") {
+          const last = navHistory[navHistory.length - 1];
+          if (last !== currentPage) {
+            navHistory.push(currentPage);
+            if (navHistory.length > 24) navHistory.shift();
+          }
+        }
+
+        if (loadedFrameKeys.has("reels.html") && reelsFrame && reelsFrame.src !== "about:blank") {
+          navigate("reels.html", { fromBack: true, silent: true });
+          currentPage = targetUrl;
+          try {
+            reelsFrame.contentWindow?.postMessage({ type: "TX_FOCUS_REEL", reelId: cleanId }, window.location.origin);
+          } catch (e) {}
+          setTimeout(() => {
+            try {
+              const loc = reelsFrame.contentWindow?.location;
+              if (loc && !String(loc.search || "").includes(cleanId)) {
+                reelsFrame.setAttribute("data-loaded-url", targetUrl);
+                reelsFrame.src = targetUrl;
+              }
+            } catch (e) {}
+          }, 180);
+          return;
+        }
+
+        navigate(targetUrl, { fromBack: true });
       }
 
       function navigate(rawHref, options = {}) {
@@ -1080,285 +2453,122 @@
         if (enteringAuth) hideCrossTabVoiceAlert();
         if (fileOnly === "reels.html") closeMiniReelPlayer();
 
+        const targetKey = enteringAuth
+          ? "__sub__"
+          : (Object.prototype.hasOwnProperty.call(POOL_FRAMES, fileOnly) ? fileOnly : "__sub__");
+        const targetFrame = POOL_FRAMES[targetKey];
+        if (!targetFrame) return;
+
         if (enteringAuth) {
           navHistory.length = 0;
         } else if (!options.fromBack && currentPage !== resolved) {
           const last = navHistory[navHistory.length - 1];
           if (last !== currentPage && currentPage && !normalizeHtmlFileName(currentPage).startsWith("login.html")) {
             navHistory.push(currentPage);
-            if (navHistory.length > 20) navHistory.shift();
+            if (navHistory.length > 24) navHistory.shift();
           }
         }
 
         overlayHidesDock = false;
+        scrollHidesDock = false;
         exitConfirmEl?.classList.remove("is-active");
 
-        const useVoiceFrame = fileOnly === "clans.html";
-        const targetFrame = useVoiceFrame ? voiceFrame : mainFrame;
-        const otherFrame = useVoiceFrame ? mainFrame : voiceFrame;
-
-        if (otherFrame && otherFrame !== targetFrame) {
-          pauseVideosInFrame(otherFrame);
-          otherFrame.classList.remove("is-visible");
-        }
-        targetFrame.classList.add("is-visible");
-        activeFrame = targetFrame;
+        ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+        activeFrameKey = targetKey;
         currentPage = resolved;
 
-        syncSecureScreen();
-        updateDockAndPillVisibility();
+        const ordIdx = frameUsageOrder.indexOf(targetKey);
+        if (ordIdx >= 0) frameUsageOrder.splice(ordIdx, 1);
+        frameUsageOrder.push(targetKey);
+        enforceMemoryBudget(targetKey);
+        pauseHiddenFrameVideos(targetKey);
 
-        const loadedUrl = targetFrame.getAttribute("data-loaded-url") || "";
-        const skipReloadForLiveVoice = useVoiceFrame && voiceFrameLoaded && voiceState.active && !options.force && !resolved.includes("join_voice");
+        const prevUrl = targetFrame.getAttribute("data-loaded-url") || "";
+        const hasQuery = resolved.includes("?");
+        const needsFreshLoad =
+          !loadedFrameKeys.has(targetKey) ||
+          options.force === true ||
+          targetKey === "__sub__" ||
+          (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
 
-        if (skipReloadForLiveVoice || (loadedUrl === resolved && !options.force)) {
-          finishTopProgress();
+        if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
+          if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
+          targetFrame.setAttribute("data-loaded-url", resolved);
+          loadedFrameKeys.add(targetKey);
+          targetFrame.src = resolved;
+          armFrameSelfHealWatchdog(targetFrame, resolved);
+        } else {
+          hideTabBootSkeleton();
+          attachUniversalFrameEnhancer(targetFrame, fileOnly);
           try {
+            overlayHidesDock = detectFrameHasOpenOverlay(targetFrame.contentDocument);
             targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, window.location.origin);
           } catch (e) {}
-          return;
         }
 
-        if (!options.silent) startTopProgress();
-        targetFrame.removeAttribute("srcdoc");
-        targetFrame.setAttribute("data-loaded-url", resolved);
-        if (useVoiceFrame) voiceFrameLoaded = true;
-        targetFrame.src = resolved;
-      }
-
-      function openReel(reelId) {
-        const cleanId = String(reelId || "").trim();
-        if (!cleanId) { navigate("reels.html"); return; }
-        if (normalizeHtmlFileName(currentPage) === "reels.html" && activeFrame === mainFrame) {
-          try {
-            mainFrame.contentWindow?.postMessage({ type: "TX_FOCUS_REEL", reelId: cleanId }, window.location.origin);
-            return;
-          } catch (e) {}
-        }
-        navigate(`reels.html?id=${encodeURIComponent(cleanId)}`);
+        syncKeepAliveTabFreeze(targetKey);
+        syncSecureScreen();
+        updateDockAndPillVisibility();
       }
 
       function stepTab(delta) {
         if (isAuthMode) return;
-        const nextIdx = getCurrentTabIndex() + (delta > 0 ? 1 : -1);
+        const curIdx = getCurrentTabIndex();
+        const nextIdx = curIdx + (delta > 0 ? 1 : -1);
         if (nextIdx < 0 || nextIdx >= DOCK_ORDER.length) return;
         navigate(DOCK_ORDER[nextIdx]);
       }
 
       ALL_FRAMES.forEach((frame) => {
         frame.addEventListener("load", () => {
-          if (!frame.getAttribute("src") || frame.hasAttribute("srcdoc")) return;
+          if (frame.src === "about:blank") return;
+          const poolKey = frame.dataset.poolKey;
+
           try {
-            const seg = frame.contentWindow?.location?.pathname?.split("/").pop() || "";
-            const search = frame.contentWindow?.location?.search || "";
-            const fileOnly = seg ? normalizeHtmlFileName(seg) : normalizeHtmlFileName(currentPage);
-            const loaded = `${fileOnly}${search}`;
-            stampMinimalNativeFlags(frame, fileOnly);
-            if (frame === activeFrame) {
+            const rawSeg = frame.contentWindow?.location?.pathname?.split("/").pop() || "";
+            const s = frame.contentWindow?.location?.search || "";
+            const p = rawSeg ? normalizeHtmlFileName(rawSeg) : (poolKey && poolKey !== "__sub__" ? poolKey : normalizeHtmlFileName(currentPage));
+            const loaded = `${p}${s}`;
+
+            if (poolKey && poolKey !== "__sub__" && p !== poolKey) {
+              frame.setAttribute("data-loaded-url", poolKey);
+              frame.src = poolKey;
+              if (p === "reels.html") {
+                const rid = new URLSearchParams(s).get("id");
+                if (rid) openReel(rid);
+                else navigate("reels.html");
+              } else {
+                navigate(loaded, { force: p === "login.html", silent: p === "login.html" });
+              }
+              return;
+            }
+
+            attachUniversalFrameEnhancer(frame, p, () => {
+              if (frame !== getActiveFrame()) return;
+              clearTimeout(frameWatchdogTimer);
+              clearTimeout(windowsBlankRecoveryTimer);
+              overlayHidesDock = detectFrameHasOpenOverlay(frame.contentDocument);
+              scrollHidesDock = false;
               frame.setAttribute("data-loaded-url", loaded);
               currentPage = loaded;
-              if (fileOnly === "login.html") isAuthMode = true;
+              if (p === "login.html") isAuthMode = true;
+              syncKeepAliveTabFreeze(activeFrameKey);
               syncSecureScreen();
               updateDockAndPillVisibility();
-              finishTopProgress();
-              hideMiniLoader();
-              // Gentle Windows WebView2 repaint nudge if needed
-              if (isTauri) {
-                try { frame.contentWindow?.dispatchEvent(new Event("resize")); } catch (err) {}
-              }
-            }
+              hideTabBootSkeleton();
+              try {
+                frame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: loaded }, window.location.origin);
+              } catch (err) {}
+            });
           } catch (e) {
-            if (frame === activeFrame) {
-              finishTopProgress();
-              hideMiniLoader();
+            if (frame === getActiveFrame()) {
+              clearTimeout(frameWatchdogTimer);
+              hideTabBootSkeleton();
+              updateDockAndPillVisibility();
             }
           }
         });
       });
-
-      // ========================================================================
-      // 4. ATOMIC SIGN OUT
-      // ========================================================================
-      async function performAtomicSignOut() {
-        hideCrossTabVoiceAlert();
-        closeMiniReelPlayer();
-        finishFirstTimeTour(false);
-        voiceState = {
-          active: false, roomName: "Tournyx Squad Voice", roomId: "",
-          muted: false, speaker: true, sharing: false,
-          deviceAudio: localStorage.getItem("tournyx_stream_device_audio") !== "false"
-        };
-        document.title = "Tournyx Esports";
-
-        try { window.TournyxAndroidBridge?.stopVoiceService?.(); } catch (e) {}
-        try { window.TournyxAndroidBridge?.stopScreenShare?.(); } catch (e) {}
-
-        const wipeKeys = [
-          "tournyx_user", "tournyx_userData", SUPABASE_AUTH_STORAGE_KEY,
-          "tournyx_my_clans_cache", "tournyx_offline_matches_v10"
-        ];
-        wipeKeys.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
-        try { sessionStorage.clear(); } catch (e) {}
-
-        if (isCapacitor && window.Capacitor?.Plugins?.Preferences?.remove) {
-          await Promise.race([
-            Promise.allSettled(wipeKeys.map((key) => window.Capacitor.Plugins.Preferences.remove({ key }))),
-            new Promise((r) => setTimeout(r, 400))
-          ]);
-        }
-
-        if (globalRealtimeChannel && shellSupabase) {
-          try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {}
-          globalRealtimeChannel = null;
-        }
-
-        // Clear voice frame cleanly with dark srcdoc (never white about:blank)
-        voiceFrameLoaded = false;
-        voiceFrame.removeAttribute("data-loaded-url");
-        voiceFrame.removeAttribute("src");
-        voiceFrame.srcdoc = DARK_EMPTY_SRCDOC;
-
-        isAuthMode = true;
-        overlayHidesDock = false;
-        navHistory.length = 0;
-        navigate("login.html", { force: true, silent: true, fromBack: true });
-        showObsidianToast("Signed out securely.", { tag: "ACCOUNT", icon: "fa-right-from-bracket", key: "signed_out" });
-      }
-
-      // ========================================================================
-      // 5. VOICE PILL, MINI-REEL PIP, TOASTS, SHARE & EXTERNAL LINKS
-      // ========================================================================
-      function showObsidianToast(message, opts = {}) {
-        const key = String(opts.key || "");
-        const now = Date.now();
-        if (key && key === lastToastKey && now - lastToastAt < 3400) return;
-        lastToastKey = key;
-        lastToastAt = now;
-
-        if (!toastStackEl) return;
-        const type = opts.error ? "err" : (opts.warn ? "warn" : "ok");
-        const tag = opts.tag
-          ? String(opts.tag)
-          : (!navigator.onLine ? "OFFLINE VAULT" : (isLowDataActive() ? "LOW DATA MODE" : "TOURNYX ARENA"));
-        const icon = opts.icon || (type === "err" ? "fa-circle-exclamation" : (type === "warn" ? "fa-wifi" : "fa-bolt"));
-
-        const el = document.createElement("div");
-        el.className = `tx-obsidian-toast ${type === "warn" ? "is-warn" : (type === "err" ? "is-err" : "")}`;
-        if (opts.onClick) el.style.cursor = "pointer";
-        el.innerHTML = `
-          <div class="tx-toast-icon"><i class="fa-solid ${escapeHtml(icon)}"></i></div>
-          <div style="min-width:0;flex:1;">
-            <div class="tx-toast-tag">${escapeHtml(tag)}</div>
-            <div class="tx-toast-msg">${escapeHtml(message)}</div>
-          </div>
-        `;
-        if (typeof opts.onClick === "function") {
-          el.addEventListener("click", () => { try { opts.onClick(); } catch (e) {} el.remove(); });
-        }
-        toastStackEl.innerHTML = "";
-        toastStackEl.appendChild(el);
-        setTimeout(() => { if (el.parentNode) el.remove(); }, Number(opts.durationMs) || 3500);
-      }
-
-      function buildCleanUniversalHttpsLink(rawUrlOrPage) {
-        const raw = String(rawUrlOrPage || currentPage || "index.html").trim();
-        if (/^https:\/\/(www\.)?tournyx\.in\//i.test(raw)) return raw;
-        const resolved = resolvePageUrl(raw) || "index.html";
-        return `${PUBLIC_ORIGIN}/${resolved.replace(/^\/+/, "")}`;
-      }
-
-      async function shareCleanUniversalLink(payload = {}) {
-        const cleanUrl = buildCleanUniversalHttpsLink(payload.url || payload.page || currentPage);
-        const title = String(payload.title || "Tournyx Esports India").trim();
-        const rawText = String(payload.text || "Join me on Tournyx Esports — 100% Skill-Based Tournaments & 0% Fee UPI Payouts!")
-          .replace(/(?:tournyx:\/\/|intent:\/\/)[^\s]+/gi, "").replace(/\s{2,}/g, " ").trim();
-        const shareBody = rawText.includes(cleanUrl) ? rawText : `${rawText}\n\n👉 ${cleanUrl}`;
-
-        try {
-          if (isCapacitor && window.Capacitor?.Plugins?.Share?.share) {
-            await window.Capacitor.Plugins.Share.share({ title, text: rawText, url: cleanUrl, dialogTitle: "Share via Tournyx" });
-            return true;
-          }
-          if (navigator.share) {
-            await navigator.share({ title, text: rawText, url: cleanUrl });
-            return true;
-          }
-        } catch (e) {
-          if (String(e?.name || "").includes("Abort")) return false;
-        }
-        try {
-          await navigator.clipboard.writeText(shareBody);
-          showObsidianToast("Clickable link copied!", { key: "share_ok" });
-          return true;
-        } catch (e) {
-          showObsidianToast(cleanUrl, { key: "share_fallback" });
-          return false;
-        }
-      }
-
-      async function openExternalUrl(url) {
-        if (!isSafeHttpUrl(url)) return false;
-        if (isCapacitor && window.Capacitor?.Plugins?.Browser?.open) {
-          try { await window.Capacitor.Plugins.Browser.open({ url, toolbarColor: "#050508" }); return true; } catch (e) {}
-        }
-        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
-          try { await window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url }); return true; } catch (e) {}
-        }
-        window.open(url, "_blank", "noopener,noreferrer");
-        return true;
-      }
-
-      async function openNativeOAuth(url) {
-        if (!isSafeHttpUrl(url)) return false;
-        if (platform === "android" && window.TournyxAndroidBridge?.openOAuthUrl) {
-          try { window.TournyxAndroidBridge.openOAuthUrl(url); return true; } catch (e) {}
-        }
-        return openExternalUrl(url);
-      }
-
-      function openMiniReelPlayer(payload) {
-        if (!miniPipEl || !payload?.videoUrl || !isSafeHttpUrl(payload.videoUrl)) return;
-        const vid = document.getElementById("txMiniPipVideo");
-        activeMiniReelId = String(payload.reelId || "");
-        document.getElementById("txMiniPipTitle").textContent = String(payload.title || "Tournyx Esports");
-        document.getElementById("txMiniPipCreator").textContent = `Tournyx Esports • ${String(payload.creator || "Reels")}`;
-        if (vid) {
-          vid.src = payload.videoUrl;
-          vid.muted = Boolean(payload.muted);
-          vid.currentTime = Math.max(0, Number(payload.currentTime) || 0);
-          vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
-        }
-        miniPipEl.classList.add("is-active");
-      }
-
-      function closeMiniReelPlayer() {
-        const vid = document.getElementById("txMiniPipVideo");
-        if (vid) { try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) {} }
-        activeMiniReelId = "";
-        miniPipEl?.classList.remove("is-active");
-      }
-
-      function initMiniReelPlayerControls() {
-        const vid = document.getElementById("txMiniPipVideo");
-        const playBtn = document.getElementById("txMiniPipPlay");
-        const muteBtn = document.getElementById("txMiniPipMute");
-        document.getElementById("txMiniPipClose")?.addEventListener("click", closeMiniReelPlayer);
-        playBtn?.addEventListener("click", () => {
-          if (!vid) return;
-          if (vid.paused) { vid.play().catch(() => {}); playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>'; }
-          else { vid.pause(); playBtn.innerHTML = '<i class="fa-solid fa-play"></i>'; }
-        });
-        muteBtn?.addEventListener("click", () => {
-          if (!vid) return;
-          vid.muted = !vid.muted;
-          muteBtn.innerHTML = `<i class="fa-solid ${vid.muted ? "fa-volume-xmark" : "fa-volume-high"}"></i>`;
-        });
-        document.getElementById("txMiniPipExpand")?.addEventListener("click", () => {
-          const rid = activeMiniReelId;
-          closeMiniReelPlayer();
-          if (rid) openReel(rid); else navigate("reels.html");
-        });
-      }
 
       function setVoiceState(patch, source = "page") {
         const nextActive = patch?.active !== undefined ? Boolean(patch.active) : voiceState.active;
@@ -1366,22 +2576,44 @@
 
         const wasActive = voiceState.active;
         voiceState = Object.assign({}, voiceState, patch || {}, { active: nextActive });
-        if (!voiceState.active) overlayHidesDock = false;
+        if (!voiceState.active) {
+          overlayHidesDock = false;
+          scrollHidesDock = false;
+        }
         document.title = voiceState.sharing ? "tournyx.in" : "Tournyx Esports";
+
         updateDockAndPillVisibility();
+        syncKeepAliveTabFreeze(activeFrameKey);
 
         if (source === "native") return;
+
         try {
           const ab = window.TournyxAndroidBridge;
           if (!ab) return;
-          if (typeof voiceState.deviceAudio === "boolean") ab.setStreamDeviceAudio?.(voiceState.deviceAudio);
+          if (typeof voiceState.deviceAudio === "boolean") {
+            ab.setStreamDeviceAudio?.(voiceState.deviceAudio);
+          }
           if (voiceState.active && !wasActive) {
             ab.startVoiceService(String(voiceState.roomName || "Tournyx Squad Voice"));
             setTimeout(() => {
-              try { if (voiceState.active && ab.isVoiceServiceActive?.()) ab.updateVoiceService(String(voiceState.roomName || "Tournyx Squad Voice"), Boolean(voiceState.muted), Boolean(voiceState.speaker)); } catch (e) {}
+              try {
+                if (voiceState.active && ab.isVoiceServiceActive?.()) {
+                  ab.updateVoiceService(
+                    String(voiceState.roomName || "Tournyx Squad Voice"),
+                    Boolean(voiceState.muted),
+                    Boolean(voiceState.speaker)
+                  );
+                }
+              } catch (e) {}
             }, 220);
           } else if (voiceState.active && wasActive) {
-            if (ab.isVoiceServiceActive?.()) ab.updateVoiceService(String(voiceState.roomName || "Tournyx Squad Voice"), Boolean(voiceState.muted), Boolean(voiceState.speaker));
+            if (ab.isVoiceServiceActive?.()) {
+              ab.updateVoiceService(
+                String(voiceState.roomName || "Tournyx Squad Voice"),
+                Boolean(voiceState.muted),
+                Boolean(voiceState.speaker)
+              );
+            }
           } else if (!voiceState.active && (wasActive || ab.isVoiceServiceActive?.())) {
             hangupCooldownUntil = Date.now() + 5000;
             ab.stopVoiceService();
@@ -1391,26 +2623,58 @@
 
       function forwardVoiceActionToClans(action, explicitState = null, fromNative = false) {
         if (action === "mute") {
-          const m = explicitState && typeof explicitState.muted === "boolean" ? explicitState.muted : !voiceState.muted;
-          setVoiceState({ active: voiceState.active, muted: m }, fromNative ? "native" : "shell");
+          const nextMuted = explicitState && typeof explicitState.muted === "boolean"
+            ? explicitState.muted
+            : !voiceState.muted;
+          setVoiceState({ active: voiceState.active, muted: nextMuted }, fromNative ? "native" : "shell");
         } else if (action === "speaker") {
-          const sp = explicitState && typeof explicitState.speaker === "boolean" ? explicitState.speaker : !voiceState.speaker;
-          if (!fromNative) { try { window.TournyxAndroidBridge?.setSpeakerphone?.(sp); } catch (e) {} }
-          setVoiceState({ active: voiceState.active, speaker: sp }, fromNative ? "native" : "shell");
+          const nextSpeaker = explicitState && typeof explicitState.speaker === "boolean"
+            ? explicitState.speaker
+            : !voiceState.speaker;
+          if (!fromNative) {
+            try { window.TournyxAndroidBridge?.setSpeakerphone?.(nextSpeaker); } catch (e) {}
+          }
+          setVoiceState({ active: voiceState.active, speaker: nextSpeaker }, fromNative ? "native" : "shell");
         } else if (action === "device_audio") {
-          const da = explicitState && typeof explicitState.deviceAudio === "boolean" ? explicitState.deviceAudio : !voiceState.deviceAudio;
-          try { localStorage.setItem("tournyx_stream_device_audio", da ? "true" : "false"); } catch (e) {}
-          if (!fromNative) { try { window.TournyxAndroidBridge?.setStreamDeviceAudio?.(da); } catch (e) {} }
-          setVoiceState({ active: voiceState.active, deviceAudio: da }, fromNative ? "native" : "shell");
+          const nextDevAudio = explicitState && typeof explicitState.deviceAudio === "boolean"
+            ? explicitState.deviceAudio
+            : !voiceState.deviceAudio;
+          try { localStorage.setItem("tournyx_stream_device_audio", nextDevAudio ? "true" : "false"); } catch (e) {}
+          if (!fromNative) {
+            try { window.TournyxAndroidBridge?.setStreamDeviceAudio?.(nextDevAudio); } catch (e) {}
+          }
+          setVoiceState({ active: voiceState.active, deviceAudio: nextDevAudio }, fromNative ? "native" : "shell");
         } else if (action === "leave") {
           hangupCooldownUntil = Date.now() + 5000;
           setVoiceState({ active: false, muted: false, sharing: false, roomId: "" }, fromNative ? "native" : "shell");
         }
 
-        const msgPayload = { type: "TX_SHELL_VOICE_ACTION", action, state: Object.assign({}, voiceState) };
-        ALL_FRAMES.forEach((f) => {
-          try { f?.contentWindow?.postMessage(msgPayload, window.location.origin); } catch (e) {}
-        });
+        try {
+          POOL_FRAMES["clans.html"]?.contentWindow?.postMessage(
+            { type: "TX_SHELL_VOICE_ACTION", action, state: Object.assign({}, voiceState) },
+            window.location.origin
+          );
+        } catch (e) {}
+      }
+
+      async function openNativeOAuth(url) {
+        if (!isSafeHttpUrl(url)) return false;
+        if (platform === "android" && window.TournyxAndroidBridge?.openOAuthUrl) {
+          try { window.TournyxAndroidBridge.openOAuthUrl(url); return true; } catch (e) {}
+        }
+        if (isCapacitor && window.Capacitor?.Plugins?.Browser?.open) {
+          try {
+            await window.Capacitor.Plugins.Browser.open({ url, toolbarColor: "#000000", presentationStyle: "popover" });
+            return true;
+          } catch (e) {}
+        }
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try {
+            await window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url });
+            return true;
+          } catch (e) {}
+        }
+        return false;
       }
 
       document.getElementById("txFvReturnBtn")?.addEventListener("click", () => navigate("clans.html"));
@@ -1419,334 +2683,33 @@
       document.getElementById("txFvSpeakerBtn")?.addEventListener("click", () => forwardVoiceActionToClans("speaker"));
       document.getElementById("txFvLeaveBtn")?.addEventListener("click", () => forwardVoiceActionToClans("leave"));
 
-      function initDraggableVoicePill() {
-        if (!voicePill || voicePill.dataset.txDragReady === "1") return;
-        voicePill.dataset.txDragReady = "1";
-        voicePill.style.touchAction = "none";
-        let pid = null, sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
-
-        voicePill.addEventListener("pointerdown", (e) => {
-          if (e.target.closest(".tx-fv-btn")) return;
-          const r = voicePill.getBoundingClientRect();
-          pid = e.pointerId; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; moved = false;
-          try { voicePill.setPointerCapture?.(e.pointerId); } catch (err) {}
-        }, { passive: true });
-        voicePill.addEventListener("pointermove", (e) => {
-          if (pid === null || e.pointerId !== pid) return;
-          const dx = e.clientX - sx, dy = e.clientY - sy;
-          if (!moved && Math.hypot(dx, dy) < 7) return;
-          if (!moved) { moved = true; voicePill.style.right = "auto"; voicePill.style.bottom = "auto"; voicePill.style.transform = "none"; }
-          e.preventDefault();
-          voicePill.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - voicePill.offsetWidth - 8, ox + dx)))}px`;
-          voicePill.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - voicePill.offsetHeight - 8, oy + dy)))}px`;
-        }, { passive: false });
-        const stop = (e) => {
-          if (pid === null || e.pointerId !== pid) return;
-          try { voicePill.releasePointerCapture?.(e.pointerId); } catch (err) {}
-          pid = null;
-          if (moved) { voicePill.dataset.txJustDragged = "1"; setTimeout(() => { delete voicePill.dataset.txJustDragged; }, 160); }
-          moved = false;
-        };
-        voicePill.addEventListener("pointerup", stop, { passive: true });
-        voicePill.addEventListener("pointercancel", stop, { passive: true });
-        voicePill.addEventListener("click", (e) => { if (voicePill.dataset.txJustDragged === "1") { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-      }
-
-      // ========================================================================
-      // 6. SIDEBAR, DOCK CLICKS, REALTIME ALERTS, UPDATES, TOUR & MODALS
-      // ========================================================================
-      function initDesktopSidebarAndDock() {
-        if (localStorage.getItem("tx_shell_sb_collapsed") === "1") {
-          document.body.classList.add("tx-shell-sidebar-collapsed");
-          const ic = document.querySelector("#txShellSbToggle i");
-          if (ic) ic.className = "fa-solid fa-angles-right";
-        }
-        document.getElementById("txShellSbToggle")?.addEventListener("click", () => {
-          const collapsed = document.body.classList.toggle("tx-shell-sidebar-collapsed");
-          try { localStorage.setItem("tx_shell_sb_collapsed", collapsed ? "1" : "0"); } catch (e) {}
-          const ic = document.querySelector("#txShellSbToggle i");
-          if (ic) ic.className = collapsed ? "fa-solid fa-angles-right" : "fa-solid fa-angles-left";
-        });
-        sidebarItems.forEach((btn) => btn.addEventListener("click", () => { if (btn.dataset.sbNav) navigate(btn.dataset.sbNav); }));
-        document.getElementById("txSbGuideBtn")?.addEventListener("click", () => startFirstTimeTour(true));
-        document.getElementById("txSbGfxBtn")?.addEventListener("click", () => {
-          const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-          const next = cur === "balanced" ? "lite" : (cur === "lite" ? "ultra" : "balanced");
-          window.TournyxShell.setPerfTier(next, false);
-          showObsidianToast(`Graphics: ${next.toUpperCase()}`, { key: "sb_gfx" });
-        });
-        document.getElementById("txSbSignOutBtn")?.addEventListener("click", performAtomicSignOut);
-
-        // Simple 0ms tap navigation on mobile dock (no blocking touchmove listener!)
-        dockItems.forEach((btn, idx) => {
-          btn.addEventListener("click", () => {
-            if (isAuthMode) return;
-            const targetTab = btn.dataset.dockTab;
-            if (normalizeHtmlFileName(currentPage) === targetTab) {
-              try {
-                const win = activeFrame?.contentWindow;
-                if (win && win.scrollY > 40) { win.scrollTo({ top: 0, behavior: "smooth" }); return; }
-              } catch (e) {}
-            }
-            positionDockLens(idx);
-            navigate(targetTab);
-          });
-        });
-      }
-
-      function showCrossTabVoiceAlert(payload) {
-        if (!voiceLiveAlertEl || !payload || isAuthMode || localStorage.getItem("tournyx_dnd") === "true") return;
-        if (voiceState.active && payload.roomId && voiceState.roomId === payload.roomId) return;
-        pendingVoiceAlertPayload = payload;
-        const clanTag = payload.clanName ? `${payload.clanName} • ` : "";
-        document.getElementById("txVoiceAlertMeta").textContent = `● LIVE CLAN VOICE (${clanTag}${payload.memberCount ? payload.memberCount + " IN ROOM" : "ACTIVE"})`;
-        document.getElementById("txVoiceAlertTitle").textContent = `${payload.roomName || "Scrim Comms"} ${payload.hostIgn ? "by " + payload.hostIgn : ""}`;
-        voiceLiveAlertEl.classList.add("is-active");
-        clearTimeout(voiceAlertHideTimer);
-        voiceAlertHideTimer = setTimeout(hideCrossTabVoiceAlert, 12000);
-      }
-
-      function hideCrossTabVoiceAlert() {
-        clearTimeout(voiceAlertHideTimer);
-        voiceLiveAlertEl?.classList.remove("is-active");
-      }
-
-      document.getElementById("txVoiceAlertCloseBtn")?.addEventListener("click", hideCrossTabVoiceAlert);
-      document.getElementById("txVoiceAlertJoinBtn")?.addEventListener("click", () => {
-        const info = pendingVoiceAlertPayload || {};
-        hideCrossTabVoiceAlert();
-        navigate(info.roomId ? `clans.html?join_voice=${encodeURIComponent(info.roomId)}` : "clans.html?tab=voice");
-      });
-
-      function resolveNotifTargetPage(nType, refId) {
-        const t = normStr(nType);
-        if (t.includes("voice")) return refId ? `clans.html?join_voice=${encodeURIComponent(refId)}` : "clans.html";
-        if (t.includes("clan") || t.includes("scrim") || t.includes("ready_check")) return "clans.html";
-        if (t.includes("ticket") || t.includes("wallet") || t.includes("payout") || t.includes("withdraw")) return "tickets.html";
-        if (t.includes("match") || t.includes("room")) return "matches.html";
-        if (t.includes("reel")) return refId ? `reels.html?id=${encodeURIComponent(refId)}` : "reels.html";
-        if (t.includes("profile") || t.includes("follow")) return "profile.html";
-        return "index.html";
-      }
-
-      function initGlobalRealtimeMonitor() {
-        if (!window.supabase || !hasValidUser()) return;
-        let user = null;
-        try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
-        const myEmail = normStr(user?.email);
-        if (!myEmail) return;
-
-        try {
-          if (!shellSupabase) shellSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-          if (globalRealtimeChannel) { try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {} }
-
-          globalRealtimeChannel = shellSupabase.channel("tx-shell-rt-v130")
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "clan_voice_rooms" }, (payload) => {
-              const r = payload?.new;
-              if (!r || isAuthMode || normStr(r.host_email || r.created_by) === myEmail) return;
-              showCrossTabVoiceAlert({
-                roomId: String(r.id || r.room_id || ""),
-                clanId: String(r.clan_id || ""),
-                clanName: String(r.clan_name || "Your Clan"),
-                roomName: String(r.room_name || r.name || "Scrim Comms #1"),
-                hostIgn: String(r.host_ign || r.host_name || "Squadmate"),
-                memberCount: Number(r.active_count || 1)
-              });
-            })
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications" }, (payload) => {
-              const row = payload?.new;
-              if (!row || isAuthMode || normStr(row.recipient_email) !== myEmail || localStorage.getItem("tournyx_dnd") === "true") return;
-              const title = String(row.title || "Tournyx Alert");
-              const body = String(row.body || "");
-              if (normStr(row.notif_type) === "voice_room_live" && row.reference_id) {
-                showCrossTabVoiceAlert({ roomId: String(row.reference_id), clanName: "Clan Voice", roomName: body || "Squad Voice Live", hostIgn: row.sender_name || "Squadmate" });
-              } else {
-                showObsidianToast(body || title, { tag: title.toUpperCase().slice(0, 36), icon: "fa-bell", key: `un_${row.id || Date.now()}`, durationMs: 4600, onClick: () => navigate(resolveNotifTargetPage(row.notif_type, row.reference_id)) });
-              }
-            })
-            .subscribe();
-        } catch (e) {}
-      }
-
-      async function checkLiveBinaryUpdate() {
-        if (!navigator.onLine || isAuthMode) return;
-        try {
-          if (platform === "android" && window.TournyxAndroidBridge?.checkPlayStoreUpdate?.()) return;
-          const resp = await fetch(`${PUBLIC_ORIGIN}/app-version.json?t=${Date.now()}`, { cache: "no-store" });
-          if (!resp || !resp.ok) return;
-          const manifest = await resp.json();
-          const remoteBuild = Number(manifest?.build_code) || 0;
-          const localBuild = Number(window.TournyxAndroidBridge?.getVersionCode?.()) || APP_BUILD_CODE;
-          if (remoteBuild > localBuild) {
-            const platMeta = manifest[platform] || manifest.android || {};
-            pendingUpdateDownloadUrl = platMeta.download_url || `${PUBLIC_ORIGIN}/download.html`;
-            document.getElementById("txUpdateTag").textContent = `NEW BUILD v${manifest.latest_version || APP_VERSION_LABEL} AVAILABLE`;
-            document.getElementById("txUpdateTitle").textContent = `Update Tournyx (${platMeta.size || "Latest"})`;
-            const items = Array.isArray(manifest.changelog?.[0]?.items) ? manifest.changelog[0].items : ["Ultra-fast v13.0 lean engine with zero lag & instant scrolling"];
-            document.getElementById("txUpdateNotes").innerHTML = items.slice(0, 4).map((l) => `<div style="margin-bottom:5px;">• ${escapeHtml(l)}</div>`).join("");
-            updateModalEl?.classList.add("is-active");
-            updateDockAndPillVisibility();
-          }
-        } catch (e) {}
-      }
-
-      document.getElementById("txUpdateLaterBtn")?.addEventListener("click", () => { updateModalEl?.classList.remove("is-active"); updateDockAndPillVisibility(); });
-      document.getElementById("txUpdateNowBtn")?.addEventListener("click", () => {
-        updateModalEl?.classList.remove("is-active"); updateDockAndPillVisibility();
-        openExternalUrl(isSafeHttpUrl(pendingUpdateDownloadUrl) ? pendingUpdateDownloadUrl : `${PUBLIC_ORIGIN}/download.html`);
-      });
-
-      function renderTourStep(idx) {
-        if (!tourOverlayEl) return;
-        activeTourStepIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
-        const step = TOUR_STEPS[activeTourStepIdx];
-        const spot = document.getElementById("tx-tour-spotlight");
-        const bubble = document.getElementById("tx-tour-bubble");
-        const isFirst = activeTourStepIdx === 0;
-
-        document.getElementById("txTourStepTag").textContent = "TOURNYX APP TOUR";
-        document.getElementById("txTourStepNum").textContent = `${activeTourStepIdx + 1} / ${TOUR_STEPS.length}`;
-        document.getElementById("txTourEmoji").textContent = step.emoji;
-        document.getElementById("txTourTitle").textContent = step.title;
-        document.getElementById("txTourBody").textContent = step.body;
-        document.getElementById("txTourBtnGrid")?.classList.toggle("is-single", isFirst);
-        const backBtn = document.getElementById("txTourBackBtn");
-        if (backBtn) backBtn.style.display = isFirst ? "none" : "inline-flex";
-        document.getElementById("txTourNextBtn").textContent = activeTourStepIdx === TOUR_STEPS.length - 1 ? "Explore Arena 🚀" : "Next →";
-
-        const dotsEl = document.getElementById("txTourDots");
-        if (dotsEl) dotsEl.innerHTML = TOUR_STEPS.map((_, i) => `<span style="width:${i === activeTourStepIdx ? "18px" : "6px"};height:6px;border-radius:9999px;background:${i === activeTourStepIdx ? "#38BDF8" : "rgba(255,255,255,0.22)"};"></span>`).join("");
-
-        const isDesk = window.innerWidth >= 1024;
-        const targetBtn = isDesk ? sidebarEl?.querySelector(`[data-sb-idx="${step.tabIdx}"]`) : dockItems[step.tabIdx];
-        if (targetBtn && targetBtn.getBoundingClientRect().width > 0) {
-          const r = targetBtn.getBoundingClientRect();
-          spot.style.display = "block";
-          spot.style.left = `${Math.max(4, Math.round(r.left - 4))}px`;
-          spot.style.top = `${Math.max(4, Math.round(r.top - 4))}px`;
-          spot.style.width = `${Math.round(r.width + 8)}px`;
-          spot.style.height = `${Math.round(r.height + 8)}px`;
-          if (isDesk) {
-            bubble.style.bottom = "auto"; bubble.style.transform = "none";
-            bubble.style.left = `${Math.min(window.innerWidth - 372, Math.round(r.right + 18))}px`;
-            bubble.style.top = `${Math.max(24, Math.min(window.innerHeight - 240, Math.round(r.top - 14)))}px`;
-          } else {
-            bubble.style.left = "50%"; bubble.style.top = "auto"; bubble.style.transform = "translateX(-50%)";
-            bubble.style.bottom = `${Math.max(96, Math.round(window.innerHeight - r.top + 16))}px`;
-          }
-        } else {
-          spot.style.display = "none";
-          bubble.style.left = "50%"; bubble.style.top = "50%"; bubble.style.bottom = "auto"; bubble.style.transform = "translate(-50%, -50%)";
-        }
-      }
-
-      function startFirstTimeTour(force = false) {
-        if (!tourOverlayEl || isAuthMode) return;
-        if (!force && localStorage.getItem("tx_app_tour_v1_done") === "1") return;
-        tourOverlayEl.classList.add("is-active");
-        renderTourStep(0);
-      }
-
-      function finishFirstTimeTour(triggerPageGuide = true) {
-        localStorage.setItem("tx_app_tour_v1_done", "1");
-        try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tx_app_tour_v1_done", value: "1" }); } catch (e) {}
-        tourOverlayEl?.classList.remove("is-active");
-        updateDockAndPillVisibility();
-        if (triggerPageGuide) {
-          try { activeFrame?.contentWindow?.postMessage({ type: "TX_SHELL_TOUR_DONE" }, window.location.origin); } catch (e) {}
-        }
-      }
-
-      document.getElementById("tx-tour-skip-btn")?.addEventListener("click", () => finishFirstTimeTour(true));
-      document.getElementById("txTourBackBtn")?.addEventListener("click", () => { if (activeTourStepIdx > 0) renderTourStep(activeTourStepIdx - 1); });
-      document.getElementById("txTourNextBtn")?.addEventListener("click", () => { if (activeTourStepIdx >= TOUR_STEPS.length - 1) finishFirstTimeTour(true); else renderTourStep(activeTourStepIdx + 1); });
-
-      function openOfflineVault() {
-        if (!vaultModalEl || isAuthMode) return;
-        const body = document.getElementById("txVaultBody");
-        const lowDataBtn = document.getElementById("txVaultLowDataBtn");
-        const lowOn = localStorage.getItem("tournyx_low_data") === "1";
-        if (lowDataBtn) { lowDataBtn.textContent = lowOn ? "ON" : "OFF"; lowDataBtn.style.background = lowOn ? "rgba(251,191,36,0.28)" : "rgba(255,255,255,0.08)"; }
-
-        let user = null, matches = [];
-        try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
-        try {
-          const rawM = localStorage.getItem("tournyx_offline_matches_v10") || localStorage.getItem("tournyx_my_matches_v10");
-          const parsed = rawM ? JSON.parse(rawM) : [];
-          matches = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.matches) ? parsed.matches : []);
-        } catch (e) {}
-
-        if (body) {
-          const userCard = user?.email ? `<div style="padding:12px;border-radius:16px;background:rgba(12,15,28,0.92);border:1px solid rgba(56,189,248,0.28);display:flex;justify-content:space-between;align-items:center;"><div><div style="font-size:13.5px;font-weight:800;color:#fff;">${escapeHtml(user.username || user.ign || "Athlete")}</div><div style="font-size:11px;color:#38BDF8;">IGN: ${escapeHtml(user.ign || "Not Set")} • UID: ${escapeHtml(user.uid || "N/A")}</div></div><div style="text-align:right;"><div style="font-size:12px;font-weight:900;color:#FBBF24;">${escapeHtml(user.points ?? 0)} PTS</div><div style="font-size:11px;font-weight:800;color:#10B981;">₹${escapeHtml(user.winnings ?? 0)}</div></div></div>` : "";
-          const matchCards = matches.length ? matches.slice(0, 8).map((m) => {
-            const roomId = String(m.room_id || m.roomId || "").trim();
-            const roomPass = String(m.room_pass || m.roomPass || "").trim();
-            const unlocked = roomId && !["waiting", "pending", "null", "undefined"].includes(roomId.toLowerCase());
-            return `<div style="padding:12px;border-radius:16px;background:rgba(10,13,24,0.94);border:1px solid ${unlocked ? "rgba(16,185,129,0.45)" : "rgba(255,255,255,0.12)"};"><div style="font-size:13px;font-weight:800;color:#fff;margin-bottom:4px;">${escapeHtml(m.title || "Registered Match")}</div>${unlocked ? `<div style="font-size:11.5px;color:#FBBF24;font-weight:800;">ID: ${escapeHtml(roomId)} • PASS: ${escapeHtml(roomPass || "NONE")}</div>` : `<div style="font-size:11px;color:#94A3B8;">Room details sync here once published.</div>`}</div>`;
-          }).join("") : `<div style="padding:18px;border-radius:16px;background:rgba(10,13,24,0.9);border:1px solid rgba(255,255,255,0.1);text-align:center;font-size:12px;color:#94A3B8;">Open My Matches once online to cache Room IDs for offline access.</div>`;
-          body.innerHTML = userCard + matchCards;
-        }
-        vaultModalEl.classList.add("is-active");
-        updateDockAndPillVisibility();
-      }
-
-      function closeOfflineVault() { vaultModalEl?.classList.remove("is-active"); updateDockAndPillVisibility(); }
-      document.getElementById("txVaultCloseBtn")?.addEventListener("click", closeOfflineVault);
-      vaultModalEl?.addEventListener("click", (e) => { if (e.target === vaultModalEl) closeOfflineVault(); });
-      document.getElementById("txVaultLowDataBtn")?.addEventListener("click", () => {
-        const next = localStorage.getItem("tournyx_low_data") !== "1";
-        localStorage.setItem("tournyx_low_data", next ? "1" : "0");
-        try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tournyx_low_data", value: next ? "1" : "0" }); } catch (e) {}
-        broadcastToFrames("tournyx:low-data-change", { enabled: next });
-        showObsidianToast(next ? "Low-Data Saver ON" : "Low-Data Saver OFF", { warn: next });
-        openOfflineVault();
-      });
-
-      function showWelcomeModal(info = {}) {
-        if (!welcomeModalEl || isAuthMode) return;
-        document.getElementById("txWelcomeTitle").textContent = `Welcome to Tournyx, ${String(info.ign || "Athlete")}!`;
-        document.getElementById("txWelcomeDossier").textContent = `OFFICIAL DOSSIER • ${String(info.dossierId || "TRNX-PRO")}`;
-        welcomeModalEl.classList.add("is-active");
-        updateDockAndPillVisibility();
-      }
-      function closeWelcomeModal() { welcomeModalEl?.classList.remove("is-active"); updateDockAndPillVisibility(); setTimeout(() => startFirstTimeTour(false), 380); }
-      document.getElementById("txWelcomeCloseBtn")?.addEventListener("click", closeWelcomeModal);
-      document.getElementById("txWelcomeUidBtn")?.addEventListener("click", () => { closeWelcomeModal(); navigate("profile.html"); });
-      document.getElementById("txWelcomeScrimBtn")?.addEventListener("click", () => { closeWelcomeModal(); navigate("explore.html?tab=scrims"); });
-
-      function toggleExitConfirm(show) {
-        if (!exitConfirmEl) return;
-        const open = Boolean(show);
-        exitConfirmEl.classList.toggle("is-active", open);
-        if (open) exitPromptOpenedAt = Date.now();
-        updateDockAndPillVisibility();
-      }
-      document.getElementById("txExitStayBtn")?.addEventListener("click", () => toggleExitConfirm(false));
-      document.getElementById("txExitNowBtn")?.addEventListener("click", () => { toggleExitConfirm(false); window.Capacitor?.Plugins?.App?.exitApp?.(); });
-      exitConfirmEl?.addEventListener("click", (e) => { if (e.target === exitConfirmEl) toggleExitConfirm(false); });
-
-      // ========================================================================
-      // 7. CROSS-FRAME BRIDGE MESSAGES & NATIVE EVENT FORWARDING
-      // ========================================================================
       function broadcastToFrames(eventName, detail) {
         ALL_FRAMES.forEach((f) => {
           try { f?.contentWindow?.dispatchEvent(new CustomEvent(eventName, { detail })); } catch (err) {}
         });
       }
 
+      function dispatchToClansOnly(eventName, detail) {
+        try {
+          POOL_FRAMES["clans.html"]?.contentWindow?.dispatchEvent(new CustomEvent(eventName, { detail }));
+        } catch (err) {}
+      }
+
       window.addEventListener("tournyx:native-location", (e) => broadcastToFrames("tournyx:native-location", e.detail));
       window.addEventListener("tournyx:native-location-error", (e) => broadcastToFrames("tournyx:native-location-error", e.detail));
       window.addEventListener("tournyx:permissions-result", (e) => broadcastToFrames("tournyx:permissions-result", e.detail));
-      window.addEventListener("tournyx:screen-frame", (e) => broadcastToFrames("tournyx:screen-frame", e.detail));
-      window.addEventListener("tournyx:screen-audio", (e) => broadcastToFrames("tournyx:screen-audio", e.detail));
+
+      window.addEventListener("tournyx:screen-frame", (e) => dispatchToClansOnly("tournyx:screen-frame", e.detail));
+      window.addEventListener("tournyx:screen-audio", (e) => dispatchToClansOnly("tournyx:screen-audio", e.detail));
       window.addEventListener("tournyx:screen-share-ready", (e) => {
         setVoiceState({ sharing: true, deviceAudio: e?.detail?.deviceAudio !== false }, "page");
-        broadcastToFrames("tournyx:screen-share-ready", e.detail);
+        dispatchToClansOnly("tournyx:screen-share-ready", e.detail);
       });
       window.addEventListener("tournyx:screen-share-denied", () => {
         setVoiceState({ sharing: false }, "page");
-        broadcastToFrames("tournyx:screen-share-denied", {});
+        dispatchToClansOnly("tournyx:screen-share-denied", {});
       });
+
       window.addEventListener("tournyx:native-voice-action", (e) => {
         const d = e?.detail || {};
         if (d.action === "mute" || d.action === "speaker" || d.action === "device_audio" || d.action === "leave") {
@@ -1761,37 +2724,71 @@
         const msg = e?.data;
         if (!msg || typeof msg !== "object") return;
 
-        if (msg.type === "TX_PAGE_READY") { finishTopProgress(); hideMiniLoader(); return; }
-        if (msg.type === "TX_SOFT_RELOAD_TAB") { if (activeFrame && currentPage) { showMiniLoader("Refreshing..."); activeFrame.src = currentPage; } return; }
-        if (msg.type === "TX_SIGN_OUT") { performAtomicSignOut(); return; }
-        if (msg.type === "TX_OPEN_MINI_REEL" && msg.payload) { openMiniReelPlayer(msg.payload); return; }
-        if (msg.type === "TX_AUTH_SCREEN_ACTIVE") { isAuthMode = Boolean(msg.active); updateDockAndPillVisibility(); return; }
+        if (msg.type === "TX_PAGE_READY") {
+          if (e.source === getActiveFrame()?.contentWindow) hideTabBootSkeleton();
+          return;
+        }
+
+        if (msg.type === "TX_SIGN_OUT") {
+          performAtomicSignOut();
+          return;
+        }
+
+        if (msg.type === "TX_OPEN_MINI_REEL" && msg.payload) {
+          openMiniReelPlayer(msg.payload);
+          return;
+        }
+
+        if (msg.type === "TX_AUTH_SCREEN_ACTIVE") {
+          isAuthMode = Boolean(msg.active);
+          updateDockAndPillVisibility();
+          return;
+        }
+
         if (msg.type === "TX_AUTH_SUCCESS") {
-          if (msg.profile?.email) {
+          if (msg.profile && msg.profile.email) {
             const safeProfile = Object.assign({}, msg.profile);
-            delete safeProfile.password; delete safeProfile.password_hash;
+            delete safeProfile.password;
+            delete safeProfile.password_hash;
             const ser = JSON.stringify(safeProfile);
             localStorage.setItem("tournyx_user", ser);
             localStorage.setItem("tournyx_userData", ser);
             try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tournyx_user", value: ser }); } catch (err) {}
           }
           isAuthMode = false;
-          navHistory.length = 0;
-          navigate(resolvePageUrl(msg.targetUrl || "index.html") || "index.html", { force: true, fromBack: true });
+          resetKeepAliveUserFrames();
+          const dest = resolvePageUrl(msg.targetUrl || "index.html") || "index.html";
+          navigate(dest, { force: true, fromBack: true });
           initGlobalRealtimeMonitor();
           setTimeout(() => startFirstTimeTour(false), 900);
           return;
         }
+
         if (msg.type === "TX_VOICE_DISBANDED" || msg.type === "TX_FORCE_UNLOCK") {
           setVoiceState({ active: false, muted: false, sharing: false, roomId: "" }, "page");
           overlayHidesDock = false;
-          finishTopProgress();
+          scrollHidesDock = false;
+          hideTabBootSkeleton();
+          exitConfirmEl?.classList.remove("is-active");
           updateDockAndPillVisibility();
           return;
         }
-        if (msg.type === "TX_CLAN_VOICE_CREATED" && msg.payload) { showCrossTabVoiceAlert(msg.payload); return; }
-        if (msg.type === "TX_SHARE") { shareCleanUniversalLink(msg); return; }
-        if (msg.type === "TX_START_TOUR") { startFirstTimeTour(true); return; }
+
+        if (msg.type === "TX_CLAN_VOICE_CREATED" && msg.payload) {
+          showCrossTabVoiceAlert(msg.payload);
+          return;
+        }
+
+        if (msg.type === "TX_SHARE") {
+          shareCleanUniversalLink(msg);
+          return;
+        }
+
+        if (msg.type === "TX_START_TOUR") {
+          startFirstTimeTour(true);
+          return;
+        }
+
         if (msg.type === "TX_NAVIGATE" && msg.href) navigate(msg.href, msg.options);
         else if (msg.type === "TX_STEP_TAB") stepTab(Number(msg.delta) || 0);
         else if (msg.type === "TX_VOICE_STATE") setVoiceState(msg.state, "page");
@@ -1800,9 +2797,17 @@
         else if (msg.type === "TX_SHOW_WELCOME") showWelcomeModal(msg.info || {});
         else if (msg.type === "TX_OPEN_VAULT") openOfflineVault();
         else if (msg.type === "TX_SET_SECURE_SCREEN") syncSecureScreen(Boolean(msg.secure));
-        else if (msg.type === "TX_OVERLAY_STATE" || msg.type === "TX_MODAL_STATE") {
-          if (!isAuthMode && (!e.source || e.source === activeFrame?.contentWindow)) {
+        else if (msg.type === "TX_DOCK_SCROLL") {
+          const activeWin = getActiveFrame()?.contentWindow;
+          if (!isAuthMode && (!e.source || e.source === activeWin)) {
+            scrollHidesDock = Boolean(msg.hidden);
+            updateDockAndPillVisibility();
+          }
+        } else if (msg.type === "TX_OVERLAY_STATE" || msg.type === "TX_MODAL_STATE") {
+          const activeWin = getActiveFrame()?.contentWindow;
+          if (!isAuthMode && (!e.source || e.source === activeWin)) {
             overlayHidesDock = Boolean(msg.hidden ?? msg.open);
+            if (!overlayHidesDock) scrollHidesDock = false;
             updateDockAndPillVisibility();
           }
         }
@@ -1812,15 +2817,7 @@
         const url = String(rawUrl || "").trim();
         if (!url) return;
         if (url.toLowerCase().startsWith(OAUTH_CALLBACK_URI)) {
-          try { window.Capacitor?.Plugins?.Browser?.close?.(); } catch (e) {}
-          try {
-            const parsed = new URL(url);
-            const q = new URLSearchParams(parsed.search || "");
-            const h = new URLSearchParams((parsed.hash || "").replace(/^#/, ""));
-            if (q.get("code")) navigate(`login.html?code=${encodeURIComponent(q.get("code"))}&native_oauth=1`, { force: true, silent: true });
-            else if (h.get("access_token") && h.get("refresh_token")) navigate(`login.html?native_oauth=1#access_token=${encodeURIComponent(h.get("access_token"))}&refresh_token=${encodeURIComponent(h.get("refresh_token"))}`, { force: true, silent: true });
-            else navigate("login.html?native_oauth=1", { force: true, silent: true });
-          } catch (e) { navigate("login.html", { force: true, silent: true }); }
+          handleOAuthReturn(url);
           return;
         }
         const resolved = resolvePageUrl(url);
@@ -1833,7 +2830,11 @@
       }
 
       window.TournyxShell = {
-        navigate, openReel, handleDeepLink, signOut: performAtomicSignOut, stepTab,
+        navigate,
+        openReel,
+        handleDeepLink,
+        signOut: performAtomicSignOut,
+        stepTab,
         setVoiceState: (st) => setVoiceState(st, "page"),
         getVoiceState: () => Object.assign({}, voiceState),
         forwardVoiceAction: (act) => forwardVoiceActionToClans(act),
@@ -1841,9 +2842,16 @@
         showVoiceAlert: showCrossTabVoiceAlert,
         startTour: () => startFirstTimeTour(true),
         checkUpdate: checkLiveBinaryUpdate,
-        openNativeOAuth, openExternalUrl, openMiniReelPlayer, closeMiniReelPlayer,
-        showLoader: startTopProgress, hideLoader: finishTopProgress,
-        showToast: showObsidianToast, showWelcomeModal, openOfflineVault, isHighSpecDevice,
+        openNativeOAuth,
+        openExternalUrl,
+        openMiniReelPlayer,
+        closeMiniReelPlayer,
+        showLoader,
+        hideLoader,
+        showToast: showObsidianToast,
+        showWelcomeModal,
+        openOfflineVault,
+        isHighSpecDevice,
         setSecureScreen: (on) => syncSecureScreen(Boolean(on)),
         setPerfTier: (t, isAuto = false) => {
           localStorage.setItem("tournyx_perf_auto", isAuto ? "1" : "0");
@@ -1854,95 +2862,26 @@
         }
       };
 
-      // ========================================================================
-      // 8. NATIVE CAPACITOR BACK BUTTON, SPLASH DISMISS & CLEAN BOOT
-      // ========================================================================
-      async function hydrateNativePreferences() {
-        if (!isCapacitor) return;
-        const prefs = window.Capacitor?.Plugins?.Preferences;
-        if (!prefs?.get) return;
-        const missing = PERSISTED_KEYS.filter((key) => {
-          const cur = localStorage.getItem(key);
-          return !cur || cur === "undefined" || cur === "null";
-        });
-        if (!missing.length) return;
-        await Promise.race([
-          Promise.allSettled(missing.map(async (key) => {
-            const res = await prefs.get({ key });
-            if (res?.value && res.value !== "undefined" && res.value !== "null") localStorage.setItem(key, res.value);
-          })),
-          new Promise((r) => setTimeout(r, 400))
-        ]);
-      }
-
-      function dismissColdSplash(onComplete) {
-        let finished = false;
-        const done = () => {
-          if (finished) return;
-          finished = true;
-          const el = document.getElementById("tx-animated-splash");
-          if (el) {
-            el.classList.add("is-hiding");
-            setTimeout(() => { try { el.remove(); } catch (e) {} }, 400);
-          }
-          try { onComplete(); } catch (e) {}
-        };
-
-        try { window.Capacitor?.Plugins?.SplashScreen?.hide?.(); } catch (e) {}
-        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        // 0.15s delay + 3 x 0.90s shine = 2.85s -> clean exit at 3.05s
-        const durationMs = reduce ? 350 : 3050;
-        setTimeout(done, durationMs);
-      }
-
-      function initNativeHooks() {
-        if (!isCapacitor) return;
-        const plugins = window.Capacitor?.Plugins || {};
+      async function handleOAuthReturn(urlStr) {
+        try { await window.Capacitor?.Plugins?.Browser?.close?.(); } catch (e) {}
         try {
-          plugins.StatusBar?.setBackgroundColor?.({ color: "#000000" });
-          plugins.StatusBar?.setStyle?.({ style: "DARK" });
-          plugins.App?.addListener?.("appUrlOpen", (event) => { if (event?.url) handleDeepLink(event.url); });
-          plugins.App?.addListener?.("backButton", () => {
-            try { if (window.TournyxAndroidBridge?.isFullscreenVideoActive?.()) { window.TournyxAndroidBridge.exitFullscreenVideo(); return; } } catch (e) {}
-            if (miniPipEl?.classList.contains("is-active")) { closeMiniReelPlayer(); return; }
-            if (tourOverlayEl?.classList.contains("is-active")) { finishFirstTimeTour(true); return; }
-            if (updateModalEl?.classList.contains("is-active")) { updateModalEl.classList.remove("is-active"); updateDockAndPillVisibility(); return; }
-            if (voiceLiveAlertEl?.classList.contains("is-active")) { hideCrossTabVoiceAlert(); return; }
-            if (vaultModalEl?.classList.contains("is-active")) { closeOfflineVault(); return; }
-            if (welcomeModalEl?.classList.contains("is-active")) { closeWelcomeModal(); return; }
+          const parsed = new URL(urlStr);
+          const q = new URLSearchParams(parsed.search || "");
+          const h = new URLSearchParams((parsed.hash || "").replace(/^#/, ""));
+          const code = q.get("code");
+          const accessToken = h.get("access_token") || q.get("access_token");
+          const refreshToken = h.get("refresh_token") || q.get("refresh_token");
 
-            if (exitConfirmEl?.classList.contains("is-active")) {
-              if (Date.now() - exitPromptOpenedAt > 250) { toggleExitConfirm(false); plugins.App?.exitApp?.(); }
-              return;
-            }
-
-            const win = activeFrame?.contentWindow;
-            try {
-              const handlers = [
-                win?.__txHandleGuideBack, win?.__txHandlePageBack, win?.__txHandleClanBack,
-                win?.__txHandleProfileBack, win?.__txHandleWithdrawBack, win?.__txHandleSettingsBack,
-                win?.__txHandleRedeemBack, win?.__txHandleReferBack, win?.__txHandleTournamentBack
-              ];
-              for (const fn of handlers) {
-                if (typeof fn === "function" && fn() === true) {
-                  overlayHidesDock = false;
-                  updateDockAndPillVisibility();
-                  return;
-                }
-              }
-            } catch (e) {}
-
-            if (navHistory.length > 0) {
-              const prev = navHistory.pop();
-              if (prev && prev !== currentPage) { navigate(prev, { fromBack: true }); return; }
-            }
-
-            const pageFile = normalizeHtmlFileName(currentPage);
-            if (pageFile !== "index.html" && pageFile !== "login.html") { navigate("index.html", { fromBack: true }); return; }
-            if (voiceState.active && window.TournyxAndroidBridge?.moveToBackground) { window.TournyxAndroidBridge.moveToBackground(); return; }
-            toggleExitConfirm(true);
-          });
-        } catch (e) {}
+          if (code) {
+            navigate(`login.html?code=${encodeURIComponent(code)}&native_oauth=1`, { force: true, silent: true });
+          } else if (accessToken && refreshToken) {
+            navigate(`login.html?native_oauth=1#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`, { force: true, silent: true });
+          } else {
+            navigate("login.html?native_oauth=1", { force: true, silent: true });
+          }
+        } catch (e) {
+          navigate("login.html", { force: true, silent: true });
+        }
       }
 
       function initNetworkTelemetry() {
@@ -1952,14 +2891,26 @@
             if (!pill) {
               pill = document.createElement("div");
               pill.id = "tx-offline-pill";
-              pill.innerHTML = `<i class="fa-solid fa-wifi" style="color:#FBBF24;"></i><span>Offline • Cached Mode</span><button id="txOfflineVaultBtn" type="button" style="padding:4px 9px;border-radius:8px;border:none;background:#FBBF24;color:#050508;font-weight:900;font-size:10.5px;cursor:pointer;">Vault</button>`;
+              pill.innerHTML = `
+                <i class="fa-solid fa-wifi" style="color:#FBBF24;"></i>
+                <span>Offline • Cached Mode</span>
+                <button id="txOfflineVaultBtn" type="button" style="padding:4px 9px;border-radius:8px;border:none;background:#FBBF24;color:#050508;font-weight:900;font-size:10.5px;cursor:pointer;">Vault</button>
+              `;
               document.body.appendChild(pill);
               pill.querySelector("#txOfflineVaultBtn")?.addEventListener("click", openOfflineVault);
             }
-            if (announce) showObsidianToast("Offline — Viewing Saved Vault", { warn: true, key: "net_off" });
+            if (announce) {
+              showObsidianToast("No Internet — Viewing Saved Offline Vault (Zero Data Used)", { warn: true, key: "net_off" });
+            }
           } else {
             if (pill) pill.remove();
-            if (announce) { showObsidianToast("Back Online — Synced", { key: "net_on" }); initGlobalRealtimeMonitor(); }
+            if (announce) {
+              showObsidianToast(
+                isLowDataActive() ? "Back Online — Low-Data Saver Active" : "Back Online — Synced Live Tournyx Arena",
+                { key: "net_on" }
+              );
+              initGlobalRealtimeMonitor();
+            }
           }
         };
         window.addEventListener("offline", () => update(false, true));
@@ -1967,19 +2918,224 @@
         if (!navigator.onLine) update(false, false);
       }
 
+      function triggerStartupNativePermissions() {
+        if (platform === "android" && window.TournyxAndroidBridge) {
+          try {
+            if (localStorage.getItem("tx_perms_boot_v2") !== "1") {
+              localStorage.setItem("tx_perms_boot_v2", "1");
+              window.TournyxAndroidBridge.requestAllAppPermissions();
+            }
+          } catch (e) {}
+        } else if (platform === "ios" && window.Capacitor?.Plugins?.Geolocation?.requestPermissions) {
+          try {
+            if (localStorage.getItem("tx_perms_boot_v2") !== "1") {
+              localStorage.setItem("tx_perms_boot_v2", "1");
+              window.Capacitor.Plugins.Geolocation.requestPermissions().catch(() => {});
+            }
+          } catch (e) {}
+        }
+      }
+
+      // ========================================================================
+      // 13. PURE #000000 FRAMELESS LOGO (3x SHINE) + ANIMATED TYPOGRAPHY SPLASH
+      // ========================================================================
+      function runColdSplash(onComplete) {
+        let finished = false;
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          const el = document.getElementById("tx-animated-splash");
+          if (el) {
+            el.classList.add("is-hiding");
+            setTimeout(() => { try { el.remove(); } catch (e) {} }, 450);
+          }
+          try { onComplete(); } catch (e) {}
+        };
+
+        const splash = document.createElement("div");
+        splash.id = "tx-animated-splash";
+        splash.setAttribute("aria-label", "Tournyx Esports — Build Your Arena");
+        splash.innerHTML = `
+          <div class="tx-splash-aura" aria-hidden="true"></div>
+          <div class="tx-splash-emblem-stage">
+            <img class="tx-splash-emblem-img" src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx Esports">
+            <div class="tx-splash-shine" aria-hidden="true"></div>
+          </div>
+          <div class="tx-splash-copy">
+            <div class="tx-splash-brand">TOURNYX ESPORTS</div>
+            <div class="tx-splash-tagline">BUILD YOUR ARENA</div>
+          </div>
+        `;
+        document.body.appendChild(splash);
+        try { window.Capacitor?.Plugins?.SplashScreen?.hide?.(); } catch (e) {}
+
+        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        // 0.24s delay + 3 × 0.82s shine sweeps = 2.70s -> holds cleanly to 2.95s so both texts & all 3 shines finish
+        const durationMs = reduce ? 420 : 2950;
+
+        setTimeout(done, durationMs);
+        setTimeout(() => {
+          document.getElementById("tx-animated-splash")?.remove();
+          done();
+        }, durationMs + 1200);
+      }
+
+      // ========================================================================
+      // 14. UNIFIED HARDWARE BACK HANDLER
+      // ========================================================================
+      function initNativeHooks() {
+        if (!isCapacitor) return;
+        const plugins = window.Capacitor?.Plugins || {};
+        try {
+          plugins.StatusBar?.setBackgroundColor?.({ color: "#000000" });
+          plugins.StatusBar?.setStyle?.({ style: "DARK" });
+
+          plugins.App?.addListener?.("appUrlOpen", (event) => {
+            if (event?.url) handleDeepLink(event.url);
+          });
+
+          plugins.App?.addListener?.("backButton", () => {
+            try {
+              if (window.TournyxAndroidBridge?.isFullscreenVideoActive?.()) {
+                window.TournyxAndroidBridge.exitFullscreenVideo();
+                overlayHidesDock = false;
+                scrollHidesDock = false;
+                updateDockAndPillVisibility();
+                return;
+              }
+            } catch (e) {}
+
+            if (miniPipEl?.classList.contains("is-active")) { closeMiniReelPlayer(); return; }
+            if (tourOverlayEl?.classList.contains("is-active")) { finishFirstTimeTour(true); return; }
+            if (updateModalEl?.classList.contains("is-active")) { updateModalEl.classList.remove("is-active"); updateDockAndPillVisibility(); return; }
+            if (voiceLiveAlertEl?.classList.contains("is-active")) { hideCrossTabVoiceAlert(); return; }
+            if (vaultModalEl?.classList.contains("is-active")) { closeOfflineVault(); return; }
+            if (welcomeModalEl?.classList.contains("is-active")) { closeWelcomeModal(); return; }
+
+            if (exitConfirmEl?.classList.contains("is-active")) {
+              if (Date.now() - exitPromptOpenedAt > 250) {
+                toggleExitConfirm(false);
+                plugins.App?.exitApp?.();
+              }
+              return;
+            }
+
+            const activeWin = getActiveFrame()?.contentWindow;
+            try {
+              const doc = activeWin?.document;
+
+              if (typeof activeWin?.__txHandleGuideBack === "function" && activeWin.__txHandleGuideBack() === true) {
+                overlayHidesDock = detectFrameHasOpenOverlay(doc);
+                scrollHidesDock = false;
+                updateDockAndPillVisibility();
+                return;
+              }
+
+              const ytPlayer = doc?.getElementById("tx-yt-player-overlay");
+              if (ytPlayer?.classList.contains("is-active")) {
+                if (typeof activeWin.TournyxVideoEngine?.close === "function") activeWin.TournyxVideoEngine.close();
+                else ytPlayer.classList.remove("is-active");
+                overlayHidesDock = detectFrameHasOpenOverlay(doc);
+                updateDockAndPillVisibility();
+                return;
+              }
+
+              const drawer = doc?.getElementById("commandDrawer");
+              if (drawer?.classList.contains("active")) {
+                if (typeof activeWin.toggleCommandDrawer === "function") activeWin.toggleCommandDrawer(false);
+                else drawer.classList.remove("active");
+                overlayHidesDock = detectFrameHasOpenOverlay(doc);
+                updateDockAndPillVisibility();
+                return;
+              }
+
+              const sheets = doc?.querySelectorAll(
+                ".sheet-overlay.active, .cmd-modal-overlay.active, .modal.active, .modal.show, .modal-overlay.active, .auth-popup-overlay.active"
+              );
+              if (sheets && sheets.length > 0) {
+                const top = sheets[sheets.length - 1];
+                if (top.id && typeof activeWin.closeModal === "function") activeWin.closeModal(top.id);
+                else if (typeof activeWin.closeModals === "function") activeWin.closeModals();
+                else top.classList.remove("active", "show");
+                doc.body.classList.remove("modal-open");
+                overlayHidesDock = detectFrameHasOpenOverlay(doc);
+                scrollHidesDock = false;
+                updateDockAndPillVisibility();
+                return;
+              }
+
+              const detailCard = doc?.querySelector(".tourney-detail-overlay.active, #tourneyDetailModal.active");
+              if (detailCard) {
+                if (typeof activeWin.closeDetailModal === "function") activeWin.closeDetailModal();
+                else detailCard.classList.remove("active");
+                doc.body.classList.remove("modal-open");
+                overlayHidesDock = detectFrameHasOpenOverlay(doc);
+                scrollHidesDock = false;
+                updateDockAndPillVisibility();
+                return;
+              }
+
+              const pageBackHandlers = [
+                activeWin?.__txHandlePageBack,
+                activeWin?.__txHandleClanBack,
+                activeWin?.__txHandleProfileBack,
+                activeWin?.__txHandleWithdrawBack,
+                activeWin?.__txHandleSettingsBack,
+                activeWin?.__txHandleRedeemBack,
+                activeWin?.__txHandleReferBack,
+                activeWin?.__txHandleTournamentBack
+              ];
+              for (const fn of pageBackHandlers) {
+                if (typeof fn === "function" && fn() === true) {
+                  overlayHidesDock = detectFrameHasOpenOverlay(doc);
+                  scrollHidesDock = false;
+                  updateDockAndPillVisibility();
+                  return;
+                }
+              }
+            } catch (e) {}
+
+            if (navHistory.length > 0) {
+              const prevPage = navHistory.pop();
+              if (prevPage && prevPage !== currentPage) {
+                navigate(prevPage, { fromBack: true });
+                return;
+              }
+            }
+
+            const pageFile = normalizeHtmlFileName(currentPage);
+            if (pageFile !== "index.html" && pageFile !== "login.html") {
+              navigate("index.html", { fromBack: true });
+              return;
+            }
+
+            if (voiceState.active && window.TournyxAndroidBridge?.moveToBackground) {
+              window.TournyxAndroidBridge.moveToBackground();
+              return;
+            }
+
+            toggleExitConfirm(true);
+          });
+        } catch (e) {}
+      }
+
       window.addEventListener("pagehide", () => {
-        clearTimeout(progressTimer);
+        clearTimeout(bootSkelTimer);
         clearTimeout(miniLoaderTimer);
+        clearTimeout(frameWatchdogTimer);
+        clearTimeout(windowsBlankRecoveryTimer);
         clearTimeout(voiceAlertHideTimer);
         closeMiniReelPlayer();
-        if (globalRealtimeChannel && shellSupabase) { try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {} }
+        if (globalRealtimeChannel && shellSupabase) {
+          try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {}
+        }
       });
 
       window.addEventListener("DOMContentLoaded", async () => {
         initNativeHooks();
-        initDesktopSidebarAndDock();
+        initDesktopSidebarControls();
         initMiniReelPlayerControls();
-        initDraggableVoicePill();
+        initLiquidDockScrubbing();
         initNetworkTelemetry();
         await hydrateNativePreferences();
 
@@ -1994,17 +3150,17 @@
         const initialTarget = hasValidUser() ? requested : "login.html";
 
         navigate(initialTarget, { force: true, silent: true, fromBack: true });
+        armWindowsColdPaintRecovery(initialTarget);
 
-        dismissColdSplash(() => {
+        runColdSplash(() => {
           updateDockAndPillVisibility();
-          if (platform === "android" && window.TournyxAndroidBridge && localStorage.getItem("tx_perms_boot_v2") !== "1") {
-            localStorage.setItem("tx_perms_boot_v2", "1");
-            try { window.TournyxAndroidBridge.requestAllAppPermissions(); } catch (e) {}
-          }
+          triggerStartupNativePermissions();
           initGlobalRealtimeMonitor();
-          setTimeout(checkLiveBinaryUpdate, 2200);
+          prefetchPrimaryPagesIdle();
+          maybeSuggestHighRefreshOnce();
+          setTimeout(checkLiveBinaryUpdate, 1800);
           if (hasValidUser() && !welcomeModalEl?.classList.contains("is-active")) {
-            setTimeout(() => startFirstTimeTour(false), 750);
+            setTimeout(() => startFirstTimeTour(false), 700);
           }
         });
       });
