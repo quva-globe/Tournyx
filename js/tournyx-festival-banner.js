@@ -174,9 +174,6 @@
 
   // =========================================================================
   // 2. DUAL-LAYER NON-CROPPING ILLUSTRATED PONGAL PANORAMA ARTWORK
-  //    Layer A: Full-width swaying Thoranam + Horizon Hills & Drifting Clouds
-  //    Layer B: Aspect-locked Centerpiece (preserveAspectRatio="xMidYMax meet")
-  //             so Cow, Horns, Boiling Pot, Steam, Diyas & Sugarcane NEVER crop!
   // =========================================================================
   const THORANAM_SVG = `
     <svg class="tx-pf-thoranam-svg" viewBox="0 0 640 46" preserveAspectRatio="none" aria-hidden="true">
@@ -226,7 +223,6 @@
           <stop offset="100%" stop-color="#0B0612" stop-opacity="1"/>
         </linearGradient>
       </defs>
-      <!-- Drifting Golden Sunrise Clouds -->
       <g class="tx-pf-cloud-1" opacity="0.22">
         <ellipse cx="140" cy="48" rx="68" ry="12" fill="#FDBA74"/>
         <ellipse cx="176" cy="44" rx="44" ry="9" fill="#FEF08A"/>
@@ -235,7 +231,6 @@
         <ellipse cx="640" cy="42" rx="76" ry="11" fill="#F9A8D4"/>
         <ellipse cx="600" cy="39" rx="46" ry="8" fill="#FDE68A"/>
       </g>
-      <!-- Distant Village Hills & Courtyard Ground -->
       <path d="M0 144 Q140 108 290 132 Q450 102 620 130 Q720 118 800 138 L800 185 L0 185 Z" fill="url(#txHillFar)"/>
       <path d="M0 154 Q220 136 420 148 Q620 138 800 154 L800 185 L0 185 Z" fill="url(#txGroundDeck)"/>
     </svg>
@@ -304,7 +299,7 @@
         <circle cx="0" cy="8" r="1.9" fill="#FFFFFF"/>
       </g>
 
-      <!-- Flickering Traditional Clay Diyas (Agal Vilakku) Flanking the Kolam -->
+      <!-- Flickering Traditional Clay Diyas (Agal Vilakku) -->
       <g transform="translate(210 163)">
         <ellipse cx="10" cy="12" rx="14" ry="4" fill="#F97316" opacity="0.28"/>
         <path d="M2 8 Q10 15 18 8 Z" fill="#C2410C" stroke="#FDBA74" stroke-width="0.8"/>
@@ -336,18 +331,15 @@
         </g>
       </g>
 
-      <!-- DECORATED MATTU PONGAL COW (NEVER CROPPED — FULL HORNS, GARLAND, BELL & BLINK!) -->
+      <!-- DECORATED MATTU PONGAL COW -->
       <g class="tx-pf-cow" transform="translate(100 76)">
         <ellipse cx="56" cy="96" rx="48" ry="7" fill="#000000" opacity="0.48"/>
-        <!-- Swishing Tail -->
         <g class="tx-pf-cow-tail">
           <path d="M13 46 Q-2 60 5 78" fill="none" stroke="#E7D8C0" stroke-width="3.2" stroke-linecap="round"/>
           <ellipse cx="5" cy="80" rx="3.8" ry="5.5" fill="#78350F"/>
         </g>
-        <!-- Legs & Hooves -->
         <path d="M24 66 L21 93 M36 67 L35 93 M72 66 L72 93 M85 64 L88 93" stroke="#E5D4B8" stroke-width="6.5" stroke-linecap="round"/>
         <path d="M19 93 L23 93 M33 93 L37 93 M70 93 L74 93 M86 93 L90 93" stroke="#451A03" stroke-width="4.2" stroke-linecap="round"/>
-        <!-- Breathing Body + Sacred Hump + Silk Blanket -->
         <g class="tx-pf-cow-breath">
           <path d="M15 46 C15 27 35 25 54 26 C61 15 74 14 81 25 C92 27 97 38 96 54 C94 68 78 71 54 70 C30 70 15 64 15 46 Z" fill="url(#txCowBody)" stroke="#FDE68A" stroke-width="1"/>
           <path d="M30 27 Q50 23 68 27 L64 55 Q49 60 32 55 Z" fill="#DC2626" stroke="#FBBF24" stroke-width="1.8"/>
@@ -355,29 +347,22 @@
           <circle cx="49" cy="41" r="4" fill="#FBBF24"/>
           <circle cx="49" cy="41" r="1.8" fill="#FEF9C3"/>
         </g>
-        <!-- Expressive Cow Head (Nod + Blink + Ear Twitch + Swinging Bell) -->
         <g class="tx-pf-cow-head">
-          <!-- Painted Festive Horns -->
           <path d="M91 24 Q102 5 93 0" fill="none" stroke="#EF4444" stroke-width="3.8" stroke-linecap="round"/>
           <path d="M101 25 Q116 9 111 2" fill="none" stroke="#10B981" stroke-width="3.8" stroke-linecap="round"/>
           <circle cx="93" cy="1" r="2.5" fill="#FBBF24"/>
           <circle cx="111" cy="2" r="2.5" fill="#FBBF24"/>
-          <!-- Twitching Ear -->
           <ellipse class="tx-pf-cow-ear" cx="88" cy="30" rx="6.8" ry="3.5" transform="rotate(-24 88 30)" fill="#E7D5B9"/>
-          <!-- Face -->
           <path d="M87 24 C96 20 109 24 114 37 C116 46 109 53 100 53 C91 53 85 44 87 24 Z" fill="url(#txCowBody)" stroke="#E2C799" stroke-width="1"/>
-          <!-- Warm Snout -->
           <ellipse cx="108" cy="45" rx="6.5" ry="5" fill="#FDA4AF"/>
           <circle cx="106" cy="44.5" r="1.1" fill="#451A03"/>
           <circle cx="111" cy="44.5" r="1.1" fill="#451A03"/>
-          <!-- Blinking Eye + Traditional Tilak -->
           <g class="tx-pf-cow-eye">
             <circle cx="99" cy="34" r="2.3" fill="#0F172A"/>
             <circle cx="99.7" cy="33.2" r="0.8" fill="#FFFFFF"/>
           </g>
           <ellipse cx="100" cy="26" rx="1.8" ry="3.4" fill="#F59E0B"/>
           <circle cx="100" cy="26.5" r="1.4" fill="#DC2626"/>
-          <!-- Marigold Garland + Swinging Brass Bell -->
           <path d="M80 37 Q89 52 98 49" fill="none" stroke="#F97316" stroke-width="4.5" stroke-linecap="round"/>
           <path d="M81 38 Q89 51 97 49" fill="none" stroke="#FEF08A" stroke-width="2.2" stroke-dasharray="2.8 2.5"/>
           <g class="tx-pf-cow-bell">
@@ -387,29 +372,23 @@
         </g>
       </g>
 
-      <!-- PONGAL PAANAI (BOILING OVER CRACKLING WOODFIRE + BUBBLING FOAM + STEAM + EMBERS) -->
+      <!-- PONGAL PAANAI (BOILING OVER CRACKLING WOODFIRE + FOAM + STEAM + EMBERS) -->
       <g class="tx-pf-pot-group" transform="translate(388 46)">
-        <!-- Pulsing Warm Hearth Light -->
         <ellipse class="tx-pf-hearth-glow" cx="54" cy="120" rx="54" ry="15" fill="url(#txHearthRad)"/>
-
-        <!-- Multi-Layer Curling Golden Steam Plumes -->
         <path class="tx-pf-steam s1" d="M38 44 Q29 28 40 12" fill="none" stroke="#FEF08A" stroke-width="2.6" stroke-linecap="round"/>
         <path class="tx-pf-steam s2" d="M54 38 Q62 22 52 4" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
         <path class="tx-pf-steam s3" d="M70 44 Q78 28 68 12" fill="none" stroke="#FDE68A" stroke-width="2.6" stroke-linecap="round"/>
 
-        <!-- Rising Fire Embers -->
         <circle class="tx-pf-ember e1" cx="28" cy="108" r="2" fill="#FEF08A"/>
         <circle class="tx-pf-ember e2" cx="80" cy="104" r="2.2" fill="#FB923C"/>
         <circle class="tx-pf-ember e3" cx="54" cy="98" r="1.7" fill="#FDE047"/>
         <circle class="tx-pf-ember e4" cx="38" cy="102" r="1.5" fill="#FFFFFF"/>
 
-        <!-- Three-Stone Aduppu Hearth & Burning Firewood -->
         <rect x="20" y="114" width="68" height="7.5" rx="3.8" fill="#78350F" transform="rotate(-6 54 118)"/>
         <rect x="20" y="114" width="68" height="7.5" rx="3.8" fill="#92400E" transform="rotate(6 54 118)"/>
         <ellipse cx="24" cy="120" rx="11" ry="6.5" fill="#475569"/>
         <ellipse cx="84" cy="120" rx="11" ry="6.5" fill="#475569"/>
 
-        <!-- Dual-Layer Crackling Flames -->
         <g class="tx-pf-flames-outer">
           <path d="M30 118 Q35 92 44 104 Q54 84 64 104 Q73 92 78 118 Z" fill="url(#txFireOuter)"/>
         </g>
@@ -417,16 +396,13 @@
           <path d="M39 118 Q46 98 54 107 Q62 98 69 118 Z" fill="#FEF9C3" opacity="0.94"/>
         </g>
 
-        <!-- Hand-Painted Clay Pongal Pot (Paanai) -->
         <ellipse cx="54" cy="88" rx="34" ry="27" fill="url(#txClayPot)" stroke="#FDBA74" stroke-width="1.5"/>
         <path d="M23 81 Q54 93 85 81" fill="none" stroke="#FEF08A" stroke-width="2.6" stroke-dasharray="4.5 3"/>
         <path d="M26 93 Q54 103 82 93" fill="none" stroke="#FFFFFF" stroke-width="1.8"/>
         <circle cx="54" cy="87" r="3.4" fill="#DC2626" stroke="#FEF08A" stroke-width="1.1"/>
-        <!-- Pot Rim + Turmeric Leaf Garland -->
         <rect x="34" y="55" width="40" height="11" rx="5.5" fill="#9A3412" stroke="#FDBA74" stroke-width="1.3"/>
         <path d="M29 64 Q54 71 79 64" fill="none" stroke="#22C55E" stroke-width="3.6" stroke-linecap="round"/>
         <path d="M70 65 Q84 72 86 84" fill="none" stroke="#4ADE80" stroke-width="3" stroke-linecap="round"/>
-        <!-- Bubbling & Overflowing Sweet Milk Foam + Popping Bubbles -->
         <g class="tx-pf-foam">
           <path d="M30 58 C30 45 43 40 54 46 C65 40 78 45 78 58 C74 64 70 58 68 71 C64 62 58 62 54 75 C50 62 44 62 40 70 C38 58 34 64 30 58 Z" fill="#FFFBEB"/>
           <circle class="tx-pf-bubble b1" cx="42" cy="49" r="2.6" fill="#FEF08A"/>
@@ -476,12 +452,12 @@
   }
 
   // =========================================================================
-  // 3. MASTER-LEVEL 24+ ANIMATIONS & RESPONSIVE ZERO-CROP FESTIVAL STYLES
+  // 3. GPU-OPTIMIZED FESTIVAL STYLES (ZERO FILTER THRASH + ZERO THORANAM CLIP)
   // =========================================================================
   function injectPongalFestivalStyles() {
-    if (document.getElementById("tx-pongal-fest-v125-css")) return;
+    if (document.getElementById("tx-pongal-fest-v126-css")) return;
     const st = document.createElement("style");
-    st.id = "tx-pongal-fest-v125-css";
+    st.id = "tx-pongal-fest-v126-css";
     st.textContent = `
       #tx-festival-spotlight {
         position: relative;
@@ -496,9 +472,9 @@
         background: linear-gradient(180deg, #0D071E 0%, #240D1C 36%, #3D1708 72%, #110814 100%);
         border: 1.5px solid rgba(251, 191, 36, 0.62) !important;
         box-shadow:
-          0 20px 42px -14px rgba(0, 0, 0, 0.90),
-          0 0 32px -10px rgba(249, 115, 22, 0.45),
-          inset 0 1px 0 rgba(254, 240, 138, 0.48);
+          0 16px 34px -14px rgba(0, 0, 0, 0.85),
+          0 0 24px -10px rgba(249, 115, 22, 0.38),
+          inset 0 1px 0 rgba(254, 240, 138, 0.45);
         isolation: isolate;
         contain: layout style paint;
       }
@@ -509,16 +485,22 @@
         clear: both;
       }
 
-      /* Animated Cinema Stage (Fireworks Canvas + Thoranam + Horizon + Non-Cropping Centerpiece) */
+      /* Pause all SVG/CSS animations automatically when scrolled out of viewport */
+      #tx-festival-spotlight.is-offscreen *,
+      #tx-festival-spotlight.is-offscreen *::after {
+        animation-play-state: paused !important;
+      }
+
+      /* Animated Cinema Stage (44px top clearance keeps Pongal pill below 38px Thoranam!) */
       .tx-pf-cinema-stage {
         position: relative;
         width: 100%;
-        min-height: 246px;
+        min-height: 256px;
         overflow: hidden;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        padding: 28px 14px 12px;
+        padding: 44px 14px 12px;
         background:
           radial-gradient(circle at 50% 68%, rgba(251, 191, 36, 0.30) 0%, transparent 58%),
           radial-gradient(circle at 18% 20%, rgba(168, 85, 247, 0.24) 0%, transparent 48%),
@@ -551,13 +533,14 @@
         0%   { transform: skewX(-1.8deg) translateY(0px); }
         100% { transform: skewX(1.8deg) translateY(1.2px); }
       }
+      /* GPU-only opacity pulse (removed animated filter: drop-shadow that stalled mobile GPUs) */
       .tx-pf-bloom {
         animation: txMarigoldGlow 2.4s ease-in-out infinite alternate;
       }
       .tx-pf-bloom.b2 { animation-delay: 0.9s; }
       @keyframes txMarigoldGlow {
-        0%   { opacity: 0.85; }
-        100% { opacity: 1; filter: drop-shadow(0 0 4px #FDE047); }
+        0%   { opacity: 0.78; }
+        100% { opacity: 1; }
       }
 
       .tx-pf-horizon-svg {
@@ -570,12 +553,8 @@
         z-index: 2;
         pointer-events: none;
       }
-      .tx-pf-cloud-1 {
-        animation: txCloudDrift1 16s ease-in-out infinite alternate;
-      }
-      .tx-pf-cloud-2 {
-        animation: txCloudDrift2 20s ease-in-out infinite alternate;
-      }
+      .tx-pf-cloud-1 { animation: txCloudDrift1 16s ease-in-out infinite alternate; }
+      .tx-pf-cloud-2 { animation: txCloudDrift2 20s ease-in-out infinite alternate; }
       @keyframes txCloudDrift1 {
         0%   { transform: translateX(-14px); }
         100% { transform: translateX(26px); }
@@ -585,7 +564,6 @@
         100% { transform: translateX(-24px); }
       }
 
-      /* Non-Cropping Centerpiece SVG (Always Fits Cow, Horns, Pot, Steam & Diyas Cleanly!) */
       .tx-pf-village-svg {
         position: absolute;
         left: 0;
@@ -599,7 +577,7 @@
 
       .tx-pf-sun-rays {
         transform-origin: 300px 112px;
-        animation: txSunSpin 24s linear infinite;
+        animation: txSunSpin 28s linear infinite;
       }
       @keyframes txSunSpin {
         from { transform: translate(300px, 112px) rotate(0deg); }
@@ -614,141 +592,48 @@
         100% { transform: scale(1.07); opacity: 1; }
       }
 
-      .tx-pf-birds {
-        animation: txBirdFlock 9s ease-in-out infinite alternate;
-      }
+      .tx-pf-birds { animation: txBirdFlock 9s ease-in-out infinite alternate; }
       @keyframes txBirdFlock {
         0%   { transform: translate3d(-12px, 3px, 0); }
         50%  { transform: translate3d(8px, -4px, 0); }
         100% { transform: translate3d(20px, 2px, 0); }
       }
 
-      .tx-pf-cane-left {
-        transform-origin: 38px 180px;
-        animation: txCaneSwayL 3.8s ease-in-out infinite alternate;
-      }
-      .tx-pf-cane-right {
-        transform-origin: 562px 180px;
-        animation: txCaneSwayR 4.2s ease-in-out infinite alternate;
-      }
-      @keyframes txCaneSwayL {
-        0%   { transform: rotate(-2.2deg); }
-        100% { transform: rotate(2.8deg); }
-      }
-      @keyframes txCaneSwayR {
-        0%   { transform: rotate(2.5deg); }
-        100% { transform: rotate(-2.5deg); }
-      }
-      .tx-pf-leaf-flutter {
-        transform-origin: 30px 30px;
-        animation: txLeafFlutter 2.2s ease-in-out infinite alternate;
-      }
-      .tx-pf-leaf-flutter.f2 {
-        transform-origin: 570px 30px;
-        animation-delay: 0.6s;
-      }
-      @keyframes txLeafFlutter {
-        0%   { transform: rotate(-3deg); }
-        100% { transform: rotate(3.5deg); }
-      }
+      .tx-pf-cane-left { transform-origin: 38px 180px; animation: txCaneSwayL 3.8s ease-in-out infinite alternate; }
+      .tx-pf-cane-right { transform-origin: 562px 180px; animation: txCaneSwayR 4.2s ease-in-out infinite alternate; }
+      @keyframes txCaneSwayL { 0% { transform: rotate(-2.2deg); } 100% { transform: rotate(2.8deg); } }
+      @keyframes txCaneSwayR { 0% { transform: rotate(2.5deg); } 100% { transform: rotate(-2.5deg); } }
 
-      /* Realistic Mattu Pongal Cow Micro-Animations */
-      .tx-pf-cow-breath {
-        transform-origin: 54px 56px;
-        animation: txCowBreath 3.4s ease-in-out infinite alternate;
-      }
-      @keyframes txCowBreath {
-        0%   { transform: scale(1, 0.99); }
-        100% { transform: scale(1.015, 1.02); }
-      }
-      .tx-pf-cow-head {
-        transform-origin: 89px 38px;
-        animation: txCowNod 3.4s ease-in-out infinite;
-      }
-      @keyframes txCowNod {
-        0%, 100% { transform: rotate(0deg); }
-        42%      { transform: rotate(4.2deg); }
-        70%      { transform: rotate(-1.6deg); }
-      }
-      .tx-pf-cow-eye {
-        transform-origin: 99px 34px;
-        animation: txCowBlink 4.6s ease-in-out infinite;
-      }
-      @keyframes txCowBlink {
-        0%, 92%, 100% { transform: scaleY(1); }
-        96%           { transform: scaleY(0.1); }
-      }
-      .tx-pf-cow-ear {
-        transform-origin: 92px 30px;
-        animation: txCowEarTwitch 3.8s ease-in-out infinite;
-      }
-      @keyframes txCowEarTwitch {
-        0%, 84%, 100% { transform: rotate(-24deg); }
-        90%           { transform: rotate(-12deg); }
-      }
-      .tx-pf-cow-bell {
-        transform-origin: 89px 51px;
-        animation: txBellSwing 1.45s ease-in-out infinite alternate;
-      }
-      @keyframes txBellSwing {
-        0%   { transform: rotate(-13deg); }
-        100% { transform: rotate(13deg); }
-      }
-      .tx-pf-cow-tail {
-        transform-origin: 13px 46px;
-        animation: txTailSwish 2.1s ease-in-out infinite alternate;
-      }
-      @keyframes txTailSwish {
-        0%   { transform: rotate(-9deg); }
-        100% { transform: rotate(11deg); }
-      }
+      .tx-pf-leaf-flutter { transform-origin: 30px 30px; animation: txLeafFlutter 2.2s ease-in-out infinite alternate; }
+      .tx-pf-leaf-flutter.f2 { transform-origin: 570px 30px; animation-delay: 0.6s; }
+      @keyframes txLeafFlutter { 0% { transform: rotate(-3deg); } 100% { transform: rotate(3.5deg); } }
 
-      /* Pongal Pot Hearth, Flames, Bubbling Milk Foam, Steam, Embers & Clay Diyas */
-      .tx-pf-hearth-glow {
-        transform-origin: 54px 120px;
-        animation: txHearthPulse 1.1s ease-in-out infinite alternate;
-      }
-      @keyframes txHearthPulse {
-        0%   { transform: scale(0.92); opacity: 0.72; }
-        100% { transform: scale(1.10); opacity: 1; }
-      }
-      .tx-pf-flames-outer {
-        transform-origin: 54px 118px;
-        animation: txFireOuterFlicker 0.52s ease-in-out infinite alternate;
-      }
-      .tx-pf-flames-inner {
-        transform-origin: 54px 118px;
-        animation: txFireInnerFlicker 0.38s ease-in-out infinite alternate;
-      }
-      @keyframes txFireOuterFlicker {
-        0%   { transform: scale(0.95, 0.90) skewX(-2deg); }
-        100% { transform: scale(1.06, 1.12) skewX(2deg); }
-      }
-      @keyframes txFireInnerFlicker {
-        0%   { transform: scale(0.92, 0.94); opacity: 0.85; }
-        100% { transform: scale(1.08, 1.10); opacity: 1; }
-      }
-      .tx-pf-diya-flame {
-        transform-origin: 10px 8px;
-        animation: txDiyaFlicker 0.62s ease-in-out infinite alternate;
-      }
+      .tx-pf-cow-breath { transform-origin: 54px 56px; animation: txCowBreath 3.4s ease-in-out infinite alternate; }
+      @keyframes txCowBreath { 0% { transform: scale(1, 0.99); } 100% { transform: scale(1.015, 1.02); } }
+      .tx-pf-cow-head { transform-origin: 89px 38px; animation: txCowNod 3.4s ease-in-out infinite; }
+      @keyframes txCowNod { 0%, 100% { transform: rotate(0deg); } 42% { transform: rotate(4.2deg); } 70% { transform: rotate(-1.6deg); } }
+      .tx-pf-cow-eye { transform-origin: 99px 34px; animation: txCowBlink 4.6s ease-in-out infinite; }
+      @keyframes txCowBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+      .tx-pf-cow-ear { transform-origin: 92px 30px; animation: txCowEarTwitch 3.8s ease-in-out infinite; }
+      @keyframes txCowEarTwitch { 0%, 84%, 100% { transform: rotate(-24deg); } 90% { transform: rotate(-12deg); } }
+      .tx-pf-cow-bell { transform-origin: 89px 51px; animation: txBellSwing 1.45s ease-in-out infinite alternate; }
+      @keyframes txBellSwing { 0% { transform: rotate(-13deg); } 100% { transform: rotate(13deg); } }
+      .tx-pf-cow-tail { transform-origin: 13px 46px; animation: txTailSwish 2.1s ease-in-out infinite alternate; }
+      @keyframes txTailSwish { 0% { transform: rotate(-9deg); } 100% { transform: rotate(11deg); } }
+
+      .tx-pf-hearth-glow { transform-origin: 54px 120px; animation: txHearthPulse 1.1s ease-in-out infinite alternate; }
+      @keyframes txHearthPulse { 0% { transform: scale(0.92); opacity: 0.72; } 100% { transform: scale(1.10); opacity: 1; } }
+      .tx-pf-flames-outer { transform-origin: 54px 118px; animation: txFireOuterFlicker 0.56s ease-in-out infinite alternate; }
+      .tx-pf-flames-inner { transform-origin: 54px 118px; animation: txFireInnerFlicker 0.42s ease-in-out infinite alternate; }
+      @keyframes txFireOuterFlicker { 0% { transform: scale(0.95, 0.90) skewX(-2deg); } 100% { transform: scale(1.06, 1.12) skewX(2deg); } }
+      @keyframes txFireInnerFlicker { 0% { transform: scale(0.92, 0.94); opacity: 0.85; } 100% { transform: scale(1.08, 1.10); opacity: 1; } }
+      .tx-pf-diya-flame { transform-origin: 10px 8px; animation: txDiyaFlicker 0.62s ease-in-out infinite alternate; }
       .tx-pf-diya-flame.d2 { animation-delay: 0.25s; }
-      @keyframes txDiyaFlicker {
-        0%   { transform: scale(0.90, 0.88) rotate(-4deg); opacity: 0.86; }
-        100% { transform: scale(1.08, 1.14) rotate(4deg); opacity: 1; }
-      }
+      @keyframes txDiyaFlicker { 0% { transform: scale(0.90, 0.88) rotate(-4deg); opacity: 0.86; } 100% { transform: scale(1.08, 1.14) rotate(4deg); opacity: 1; } }
 
-      .tx-pf-foam {
-        transform-origin: 54px 56px;
-        animation: txPongalOverflow 1.35s ease-in-out infinite alternate;
-      }
-      @keyframes txPongalOverflow {
-        0%   { transform: scale(0.97, 0.95) translateY(1px); }
-        100% { transform: scale(1.04, 1.09) translateY(-1.8px); }
-      }
-      .tx-pf-bubble {
-        animation: txBubblePop 1.6s ease-out infinite;
-      }
+      .tx-pf-foam { transform-origin: 54px 56px; animation: txPongalOverflow 1.35s ease-in-out infinite alternate; }
+      @keyframes txPongalOverflow { 0% { transform: scale(0.97, 0.95) translateY(1px); } 100% { transform: scale(1.04, 1.09) translateY(-1.8px); } }
+      .tx-pf-bubble { animation: txBubblePop 1.6s ease-out infinite; }
       .tx-pf-bubble.b2 { animation-delay: 0.5s; }
       .tx-pf-bubble.b3 { animation-delay: 1.0s; }
       @keyframes txBubblePop {
@@ -757,9 +642,7 @@
         100% { transform: scale(0.4) translateY(-6px); opacity: 0; }
       }
 
-      .tx-pf-steam {
-        animation: txSteamFloat 2.4s ease-in-out infinite;
-      }
+      .tx-pf-steam { animation: txSteamFloat 2.4s ease-in-out infinite; }
       .tx-pf-steam.s2 { animation-delay: 0.55s; }
       .tx-pf-steam.s3 { animation-delay: 1.1s; }
       @keyframes txSteamFloat {
@@ -768,9 +651,7 @@
         100% { opacity: 0.06; transform: translateY(-14px) scale(1.12); }
       }
 
-      .tx-pf-ember {
-        animation: txEmberRise 1.85s ease-out infinite;
-      }
+      .tx-pf-ember { animation: txEmberRise 1.85s ease-out infinite; }
       .tx-pf-ember.e2 { animation-delay: 0.45s; }
       .tx-pf-ember.e3 { animation-delay: 0.95s; }
       .tx-pf-ember.e4 { animation-delay: 1.4s; }
@@ -780,15 +661,9 @@
         100% { opacity: 0; transform: translate(6px, -40px) scale(0.35); }
       }
 
-      .tx-pf-kolam {
-        animation: txKolamGlow 2.8s ease-in-out infinite alternate;
-      }
-      @keyframes txKolamGlow {
-        0%   { opacity: 0.48; }
-        100% { opacity: 0.95; }
-      }
+      .tx-pf-kolam { animation: txKolamGlow 2.8s ease-in-out infinite alternate; }
+      @keyframes txKolamGlow { 0% { opacity: 0.48; } 100% { opacity: 0.95; } }
 
-      /* Scrim Overlay For Crisp Headline Readability Over Fireworks & Village Art */
       .tx-pf-stage-scrim {
         position: absolute;
         inset: 0;
@@ -810,10 +685,10 @@
         width: 100%;
       }
       .tx-pf-hero-content.is-anim {
-        animation: txSceneReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: txSceneReveal 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       @keyframes txSceneReveal {
-        from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
+        from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); }
         to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
       }
 
@@ -832,14 +707,12 @@
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--tx-pf-accent, #FBBF24);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.50);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .tx-pf-pill-sun {
-        animation: txPillSunSpin 8s linear infinite;
-      }
+      .tx-pf-pill-sun { animation: txPillSunSpin 8s linear infinite; }
       @keyframes txPillSunSpin { to { transform: rotate(360deg); } }
 
       .tx-pf-title {
@@ -849,17 +722,16 @@
         line-height: 1.12;
         letter-spacing: 0.05em;
         margin: 0;
-        text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+        text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
         background: linear-gradient(95deg, #FFFFFF 8%, var(--tx-pf-accent, #FDE047) 46%, var(--tx-pf-accent2, #FB923C) 72%, #FFFFFF 94%);
         background-size: 220% auto;
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
-        animation: txPfTitleShine 3s linear infinite;
+        animation: txPfTitleShine 3.6s linear infinite;
       }
-      @keyframes txPfTitleShine {
-        to { background-position: 220% center; }
-      }
+      @keyframes txPfTitleShine { to { background-position: 220% center; } }
+
       .tx-pf-sub {
         font-size: 11px;
         font-weight: 600;
@@ -867,10 +739,9 @@
         max-width: 460px;
         margin: 0;
         line-height: 1.38;
-        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
       }
 
-      /* Animated Main Festival CTA Button With Shimmer Sweep */
       .tx-pf-main-cta {
         position: relative;
         overflow: hidden;
@@ -890,8 +761,7 @@
         font-weight: 900;
         letter-spacing: 0.03em;
         cursor: pointer;
-        box-shadow: 0 8px 22px rgba(249, 115, 22, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.65);
-        animation: txCtaBreath 2.4s ease-in-out infinite;
+        box-shadow: 0 8px 20px rgba(249, 115, 22, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.62);
       }
       .tx-pf-main-cta::after {
         content: "";
@@ -902,20 +772,15 @@
         width: 42%;
         background: linear-gradient(108deg, transparent, rgba(255, 255, 255, 0.72), transparent);
         transform: skewX(-22deg);
-        animation: txBtnShimmer 2.8s ease-in-out infinite;
+        animation: txBtnShimmer 3.2s ease-in-out infinite;
         pointer-events: none;
       }
       .tx-pf-main-cta:active { transform: scale(0.94); }
-      @keyframes txCtaBreath {
-        0%, 100% { box-shadow: 0 8px 20px rgba(249, 115, 22, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.62); }
-        50%      { box-shadow: 0 10px 28px rgba(251, 191, 36, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
-      }
       @keyframes txBtnShimmer {
-        0%   { left: -65%; }
-        45%, 100% { left: 145%; }
+        0%   { transform: translate3d(0, 0, 0) skewX(-22deg); }
+        45%, 100% { transform: translate3d(420%, 0, 0) skewX(-22deg); }
       }
 
-      /* Animated Scene Progress Dots */
       .tx-pf-scene-dots {
         position: relative;
         z-index: 7;
@@ -937,9 +802,7 @@
         cursor: pointer;
         transition: width 0.24s ease;
       }
-      .tx-pf-dot.is-active {
-        width: 32px;
-      }
+      .tx-pf-dot.is-active { width: 32px; }
       .tx-pf-dot.is-active::after {
         content: "";
         position: absolute;
@@ -948,12 +811,8 @@
         transform-origin: left center;
         animation: txDotFill ${SCENE_DURATION_MS}ms linear both;
       }
-      @keyframes txDotFill {
-        from { transform: scaleX(0); }
-        to   { transform: scaleX(1); }
-      }
+      @keyframes txDotFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-      /* Festival Interactive Deck Below Stage */
       .tx-pf-deck {
         position: relative;
         z-index: 6;
@@ -1016,21 +875,7 @@
         gap: 9px;
         text-align: left;
         cursor: pointer;
-        transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-      }
-      .tx-pf-action-card:hover { transform: translateY(-1.5px); }
-      .tx-pf-action-card::after {
-        content: "";
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: -80%;
-        width: 48%;
-        background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.13), transparent);
-        transform: skewX(-20deg);
-        animation: txBtnShimmer 4.4s ease-in-out infinite;
-        animation-delay: calc(var(--ci, 0) * 0.7s);
-        pointer-events: none;
+        transition: transform 0.15s ease, border-color 0.2s ease;
       }
       .tx-pf-action-card:active { transform: scale(0.95); }
       .tx-pf-action-ico {
@@ -1044,12 +889,6 @@
         justify-content: center;
         font-size: 14px;
         flex-shrink: 0;
-        animation: txIconBob 2.8s ease-in-out infinite;
-        animation-delay: calc(var(--ci, 0) * 0.35s);
-      }
-      @keyframes txIconBob {
-        0%, 100% { transform: translateY(0px); }
-        50%      { transform: translateY(-2.5px); }
       }
       .tx-pf-card-badge {
         display: inline-block;
@@ -1139,9 +978,8 @@
         50%      { transform: scale(1.35); opacity: 0.65; }
       }
 
-      /* Desktop & Fullscreen Responsive Proportions — Zero Artwork Cropping */
       @media (min-width: 768px) {
-        .tx-pf-cinema-stage { min-height: 274px; padding: 34px 24px 14px; }
+        .tx-pf-cinema-stage { min-height: 280px; padding: 46px 24px 14px; }
         .tx-pf-horizon-svg { height: 196px; }
         .tx-pf-village-svg { height: 214px; }
         .tx-pf-action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -1149,7 +987,7 @@
       }
 
       @media (min-width: 1200px) {
-        .tx-pf-cinema-stage { min-height: 294px; padding: 36px 28px 16px; }
+        .tx-pf-cinema-stage { min-height: 298px; padding: 48px 28px 16px; }
         .tx-pf-village-svg { height: 230px; }
       }
 
@@ -1157,7 +995,6 @@
         .tx-pf-quick-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
 
-      /* Lite Performance & Reduced Motion: Clean Static Festive Panorama */
       html[data-perf-tier="lite"] #tx-festival-spotlight *,
       html[data-perf-tier="lite"] #tx-festival-spotlight *::after {
         animation: none !important;
@@ -1171,19 +1008,20 @@
     `;
     (document.head || document.documentElement).appendChild(st);
   }
-// === END FESTIVAL BANNER PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+// === END FESTIVAL BANNER v12.6 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
  // =========================================================================
-  // 4. MASTER-LEVEL MULTI-TYPE FIREWORKS, PETALS & SHOCKWAVES CANVAS ENGINE
-  //    - Chrysanthemum, Golden Willow, Double-Ring & Crackling Bursts
-  //    - Interactive Sky-Tap Burst + Expanding Light Shockwave
-  //    - Drifting Marigold/Rose Petals, Twinkling Stars & Shooting Stars
-  //    - Auto-Pauses Off-Screen, Hidden, Scrolling, Modal-Open, or Lite Mode
+  // 4. ON-DEMAND 30-FPS FIREWORKS, PETALS & SHOCKWAVES CANVAS ENGINE
+  //    - Completely halts requestAnimationFrame when off-screen, frozen, or modal-open
+  //    - Pauses drawing cleanly during active scroll without touching root <html> classes
   // =========================================================================
   let fwRafId = null;
+  let fwTickFn = null;
   let fwResizeObserver = null;
   let fwIntersectionObserver = null;
   let fwInitTimer = null;
+  let fwScrollPauseTimer = null;
   let isBannerInView = true;
+  let isLocalScrolling = false;
   let fwLaunchAt = null;
 
   function isLiteOrReduced() {
@@ -1193,22 +1031,32 @@
     );
   }
 
-  function isTabPaused() {
+  function isCanvasHalted() {
     return (
       document.hidden ||
       !isBannerInView ||
       document.body?.classList.contains("modal-open") ||
-      document.documentElement.classList.contains("tx-tab-frozen") ||
-      document.documentElement.classList.contains("tx-scrolling")
+      document.documentElement.classList.contains("tx-tab-frozen")
     );
+  }
+
+  function isTabPaused() {
+    return isCanvasHalted() || isLocalScrolling;
+  }
+
+  function resumeFireworksLoopIfNeeded() {
+    if (!fwTickFn || fwRafId || isLiteOrReduced() || isCanvasHalted()) return;
+    fwRafId = requestAnimationFrame(fwTickFn);
   }
 
   function stopPongalFireworks() {
     clearTimeout(fwInitTimer);
+    clearTimeout(fwScrollPauseTimer);
     if (fwRafId) {
       cancelAnimationFrame(fwRafId);
       fwRafId = null;
     }
+    fwTickFn = null;
     if (fwResizeObserver) {
       try { fwResizeObserver.disconnect(); } catch (e) {}
       fwResizeObserver = null;
@@ -1219,6 +1067,20 @@
     }
     fwLaunchAt = null;
   }
+
+  // Lightweight local scroll pause (never mutates <html> classes!)
+  const onLocalScrollActivity = () => {
+    isLocalScrolling = true;
+    clearTimeout(fwScrollPauseTimer);
+    fwScrollPauseTimer = setTimeout(() => {
+      isLocalScrolling = false;
+      resumeFireworksLoopIfNeeded();
+    }, 160);
+  };
+  window.addEventListener("scroll", onLocalScrollActivity, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) resumeFireworksLoopIfNeeded();
+  });
 
   function startPongalFireworks(canvas, hostSection) {
     stopPongalFireworks();
@@ -1233,9 +1095,10 @@
     }
 
     const isUltra = document.documentElement.getAttribute("data-perf-tier") === "ultra";
+    const isMobile = window.innerWidth < 768;
     let cssW = 360;
-    let cssH = 250;
-    const dpr = Math.min(window.devicePixelRatio || 1, isUltra ? 1.75 : 1.4);
+    let cssH = 256;
+    const dpr = Math.min(window.devicePixelRatio || 1, isUltra ? 1.5 : (isMobile ? 1.15 : 1.3));
 
     const resizeCanvas = () => {
       const rect = canvas.getBoundingClientRect();
@@ -1257,6 +1120,8 @@
       fwIntersectionObserver = new IntersectionObserver(
         (entries) => {
           isBannerInView = entries.some((en) => en.isIntersecting);
+          hostSection.classList.toggle("is-offscreen", !isBannerInView);
+          if (isBannerInView) resumeFireworksLoopIfNeeded();
         },
         { threshold: 0.05 }
       );
@@ -1277,124 +1142,120 @@
     const shockwaves = [];
     const shootingStars = [];
 
-    const starCount = isUltra ? 34 : 22;
+    const starCount = isUltra ? 28 : 18;
     const stars = Array.from({ length: starCount }, () => ({
       x: Math.random(),
       y: Math.random() * 0.56,
-      r: Math.random() * 1.35 + 0.45,
+      r: Math.random() * 1.3 + 0.45,
       phase: Math.random() * Math.PI * 2,
-      speed: 0.0022 + Math.random() * 0.0025
+      speed: 0.0022 + Math.random() * 0.0024
     }));
 
-    const petalCount = isUltra ? 16 : 10;
+    const petalCount = isUltra ? 12 : 7;
     const petals = Array.from({ length: petalCount }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      w: 3.4 + Math.random() * 3.0,
-      h: 2.0 + Math.random() * 1.8,
-      vy: 0.22 + Math.random() * 0.34,
+      w: 3.4 + Math.random() * 2.8,
+      h: 2.0 + Math.random() * 1.6,
+      vy: 0.24 + Math.random() * 0.34,
       vx: -0.18 + Math.random() * 0.36,
       rot: Math.random() * Math.PI * 2,
       vrot: (Math.random() - 0.5) * 0.045,
       swayPhase: Math.random() * Math.PI * 2,
       color: PETAL_COLORS[i % PETAL_COLORS.length],
-      alpha: 0.42 + Math.random() * 0.40
+      alpha: 0.42 + Math.random() * 0.38
     }));
 
-    const MAX_SPARKS = isUltra ? 260 : 170;
+    const MAX_SPARKS = isUltra ? 180 : 110;
 
     const spawnBurst = (bx, by, paletteIdx, styleType) => {
       const pal = CRACKER_PALETTES[paletteIdx % CRACKER_PALETTES.length];
       const kind = styleType !== undefined ? styleType : Math.floor(Math.random() * 3);
 
-      // Expanding celebratory shockwave halo
-      if (shockwaves.length < 8) {
+      if (shockwaves.length < 6) {
         shockwaves.push({
           x: bx,
           y: by,
           r: 4,
-          maxR: cssW >= 640 ? 52 : 38,
+          maxR: cssW >= 640 ? 48 : 34,
           life: 1.0,
           color: pal[0]
         });
       }
 
       if (sparks.length > MAX_SPARKS) {
-        sparks.splice(0, sparks.length - MAX_SPARKS + 28);
+        sparks.splice(0, sparks.length - MAX_SPARKS + 20);
       }
 
-      const baseCount = cssW >= 640 ? (isUltra ? 34 : 26) : (isUltra ? 24 : 18);
+      const baseCount = cssW >= 640 ? (isUltra ? 28 : 20) : (isUltra ? 20 : 14);
 
       if (kind === 0) {
-        // Chrysanthemum Burst + Golden Inner Core
         for (let i = 0; i < baseCount; i++) {
           const angle = (Math.PI * 2 * i) / baseCount + (Math.random() - 0.5) * 0.16;
-          const speed = 1.3 + Math.random() * 2.5;
+          const speed = 1.3 + Math.random() * 2.4;
           sparks.push({
             x: bx, y: by, px: bx, py: by,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
-            gravity: 0.042,
-            drag: 0.962,
+            gravity: 0.045,
+            drag: 0.96,
             life: 1.0,
-            decay: 0.016 + Math.random() * 0.012,
-            size: 1.5 + Math.random() * 1.5,
+            decay: 0.02 + Math.random() * 0.012,
+            size: 1.5 + Math.random() * 1.4,
             color: pal[i % pal.length],
-            twinkle: Math.random() > 0.4,
+            twinkle: Math.random() > 0.45,
             trail: true
           });
         }
       } else if (kind === 1) {
-        // Golden Willow (Long Graceful Drooping Trails)
         const willowCount = Math.round(baseCount * 0.85);
         for (let i = 0; i < willowCount; i++) {
           const angle = (Math.PI * 2 * i) / willowCount + (Math.random() - 0.5) * 0.12;
-          const speed = 1.1 + Math.random() * 2.0;
+          const speed = 1.1 + Math.random() * 1.9;
           sparks.push({
             x: bx, y: by, px: bx, py: by,
             vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - 0.35,
+            vy: Math.sin(angle) * speed - 0.32,
             gravity: 0.068,
-            drag: 0.972,
+            drag: 0.97,
             life: 1.0,
-            decay: 0.013 + Math.random() * 0.008,
-            size: 1.4 + Math.random() * 1.2,
+            decay: 0.016 + Math.random() * 0.008,
+            size: 1.4 + Math.random() * 1.1,
             color: i % 3 === 0 ? "#FFFFFF" : "#FEF08A",
             twinkle: true,
             trail: true
           });
         }
       } else {
-        // Double-Ring Starburst (Outer Colored Ring + Inner Crisp Diamond Ring)
         for (let i = 0; i < baseCount; i++) {
           const angle = (Math.PI * 2 * i) / baseCount;
-          const speed = 2.4 + (Math.random() - 0.5) * 0.45;
+          const speed = 2.3 + (Math.random() - 0.5) * 0.4;
           sparks.push({
             x: bx, y: by, px: bx, py: by,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
-            gravity: 0.036,
-            drag: 0.958,
+            gravity: 0.038,
+            drag: 0.956,
             life: 1.0,
-            decay: 0.018 + Math.random() * 0.009,
+            decay: 0.022 + Math.random() * 0.009,
             size: 1.6,
             color: pal[i % pal.length],
             twinkle: i % 2 === 0,
             trail: false
           });
         }
-        const innerCount = 10;
+        const innerCount = 8;
         for (let j = 0; j < innerCount; j++) {
           const a2 = (Math.PI * 2 * j) / innerCount;
           sparks.push({
             x: bx, y: by, px: bx, py: by,
             vx: Math.cos(a2) * 1.1,
             vy: Math.sin(a2) * 1.1,
-            gravity: 0.025,
+            gravity: 0.026,
             drag: 0.96,
-            life: 0.92,
-            decay: 0.022,
-            size: 1.8,
+            life: 0.9,
+            decay: 0.025,
+            size: 1.7,
             color: "#FFFFFF",
             twinkle: false,
             trail: false
@@ -1404,15 +1265,15 @@
     };
 
     const launchRocket = (customTargetX, customTargetY) => {
-      if (rockets.length >= 4) return;
+      if (rockets.length >= 3) return;
       const startX = customTargetX !== undefined
         ? Math.max(24, Math.min(cssW - 24, customTargetX + (Math.random() - 0.5) * 28))
         : cssW * (0.12 + Math.random() * 0.76);
       const targetX = customTargetX !== undefined ? customTargetX : startX + (Math.random() - 0.5) * 44;
       const targetY = customTargetY !== undefined
         ? Math.max(24, Math.min(cssH * 0.52, customTargetY))
-        : cssH * (0.14 + Math.random() * 0.30);
-      const frames = 22 + Math.floor(Math.random() * 12);
+        : cssH * (0.16 + Math.random() * 0.28);
+      const frames = 18 + Math.floor(Math.random() * 10);
 
       rockets.push({
         x: startX,
@@ -1427,27 +1288,32 @@
     };
 
     fwLaunchAt = (x, y) => {
-      if (!isTabPaused()) {
+      if (!isCanvasHalted()) {
         spawnBurst(x, y, Math.floor(Math.random() * CRACKER_PALETTES.length), Math.floor(Math.random() * 3));
+        resumeFireworksLoopIfNeeded();
       }
     };
 
-    // Initial celebratory twin rockets right after mount
     fwInitTimer = setTimeout(() => {
       if (!isTabPaused()) {
-        launchRocket(cssW * 0.22, cssH * 0.24);
-        launchRocket(cssW * 0.78, cssH * 0.22);
+        launchRocket(cssW * 0.22, cssH * 0.26);
+        launchRocket(cssW * 0.78, cssH * 0.24);
       }
-    }, 240);
+    }, 280);
 
     let lastLaunchTs = 0;
     let lastShootingTs = 0;
     let lastDrawTs = 0;
-    const minFrameMs = isUltra ? 16 : 24;
+    // Locked 30 FPS on mobile / balanced (~65% less GPU work while staying silky smooth)
+    const minFrameMs = isUltra && !isMobile ? 24 : 33;
 
     const tick = (ts) => {
+      if (isCanvasHalted()) {
+        fwRafId = null;
+        return;
+      }
       fwRafId = requestAnimationFrame(tick);
-      if (isTabPaused()) return;
+      if (isLocalScrolling) return;
       if (ts - lastDrawTs < minFrameMs) return;
       lastDrawTs = ts;
 
@@ -1456,7 +1322,7 @@
       // 1. Twinkling Night-Sky Stars
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
-        const alpha = 0.20 + 0.58 * (0.5 + 0.5 * Math.sin(ts * s.speed + s.phase));
+        const alpha = 0.20 + 0.55 * (0.5 + 0.5 * Math.sin(ts * s.speed + s.phase));
         ctx.fillStyle = `rgba(254, 240, 138, ${alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(s.x * cssW, s.y * cssH, s.r, 0, Math.PI * 2);
@@ -1464,12 +1330,12 @@
       }
 
       // 2. Occasional Dawn Shooting Star
-      if (ts - lastShootingTs > 5600 + Math.random() * 4400 && shootingStars.length < 1) {
+      if (ts - lastShootingTs > 6200 + Math.random() * 4400 && shootingStars.length < 1) {
         lastShootingTs = ts;
         shootingStars.push({
           x: cssW * (0.15 + Math.random() * 0.55),
-          y: cssH * (0.06 + Math.random() * 0.16),
-          vx: 5.2 + Math.random() * 2.4,
+          y: cssH * (0.08 + Math.random() * 0.16),
+          vx: 5.5 + Math.random() * 2.2,
           vy: 1.5 + Math.random() * 1.1,
           life: 1.0
         });
@@ -1478,7 +1344,7 @@
         const st = shootingStars[i];
         st.x += st.vx;
         st.y += st.vy;
-        st.life -= 0.045;
+        st.life -= 0.055;
         if (st.life <= 0) {
           shootingStars.splice(i, 1);
           continue;
@@ -1487,7 +1353,7 @@
         grad.addColorStop(0, `rgba(255, 255, 255, ${st.life.toFixed(2)})`);
         grad.addColorStop(1, "rgba(254, 240, 138, 0)");
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(st.x, st.y);
         ctx.lineTo(st.x - st.vx * 5, st.y - st.vy * 5);
@@ -1500,10 +1366,7 @@
         pt.y += pt.vy / Math.max(120, cssH);
         pt.x += (pt.vx + Math.sin(ts * 0.0018 + pt.swayPhase) * 0.22) / Math.max(240, cssW);
         pt.rot += pt.vrot;
-        if (pt.y > 1.04) {
-          pt.y = -0.05;
-          pt.x = Math.random();
-        }
+        if (pt.y > 1.04) { pt.y = -0.05; pt.x = Math.random(); }
         if (pt.x < -0.04) pt.x = 1.04;
         if (pt.x > 1.04) pt.x = -0.04;
 
@@ -1520,7 +1383,7 @@
       ctx.globalAlpha = 1;
 
       // 4. Auto-Launch Festive Cracker Rockets
-      if (ts - lastLaunchTs > 1100 + Math.random() * 680) {
+      if (ts - lastLaunchTs > 1550 + Math.random() * 850) {
         lastLaunchTs = ts;
         launchRocket();
       }
@@ -1528,7 +1391,7 @@
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.trail.push({ x: r.x, y: r.y });
-        if (r.trail.length > 8) r.trail.shift();
+        if (r.trail.length > 6) r.trail.shift();
 
         r.x += r.vx;
         r.y += r.vy;
@@ -1536,15 +1399,15 @@
         for (let t = 0; t < r.trail.length; t++) {
           const tp = r.trail[t];
           const ratio = (t + 1) / r.trail.length;
-          ctx.fillStyle = `rgba(254, 240, 138, ${(ratio * 0.78).toFixed(2)})`;
+          ctx.fillStyle = `rgba(254, 240, 138, ${(ratio * 0.72).toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(tp.x, tp.y, 1.0 + ratio * 1.3, 0, Math.PI * 2);
+          ctx.arc(tp.x, tp.y, 1.0 + ratio * 1.2, 0, Math.PI * 2);
           ctx.fill();
         }
 
         ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        ctx.arc(r.x, r.y, 2.3, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
         ctx.fill();
 
         if (r.y <= r.targetY) {
@@ -1556,16 +1419,16 @@
       // 5. Expanding Shockwave Halos
       for (let i = shockwaves.length - 1; i >= 0; i--) {
         const sw = shockwaves[i];
-        sw.r += (sw.maxR - sw.r) * 0.14;
-        sw.life -= 0.055;
+        sw.r += (sw.maxR - sw.r) * 0.16;
+        sw.life -= 0.065;
         if (sw.life <= 0) {
           shockwaves.splice(i, 1);
           continue;
         }
         ctx.save();
-        ctx.globalAlpha = Math.max(0, sw.life * 0.45);
+        ctx.globalAlpha = Math.max(0, sw.life * 0.42);
         ctx.strokeStyle = sw.color;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
         ctx.stroke();
@@ -1609,7 +1472,8 @@
       ctx.globalAlpha = 1;
     };
 
-    fwRafId = requestAnimationFrame(tick);
+    fwTickFn = tick;
+    resumeFireworksLoopIfNeeded();
   }
 
   // =========================================================================
@@ -1741,21 +1605,18 @@
           <i class="fa-solid fa-arrow-right" style="font-size:9.5px;"></i>
         </button>
       `;
-      void heroContent.offsetWidth;
-      heroContent.classList.add("is-anim");
       heroContent.querySelector("#txPfMainCtaBtn")?.addEventListener("click", (e) => {
         e.stopPropagation();
         runItemAction(sc);
       });
+      requestAnimationFrame(() => heroContent.classList.add("is-anim"));
     }
 
-    // Re-trigger active dot fill animation cleanly from 0%
-    section.querySelectorAll(".tx-pf-dot").forEach((dot, i) => {
-      dot.classList.remove("is-active");
-      if (i === activeSceneIdx) {
-        void dot.offsetWidth;
-        dot.classList.add("is-active");
-      }
+    const dots = section.querySelectorAll(".tx-pf-dot");
+    dots.forEach((dot) => dot.classList.remove("is-active"));
+    requestAnimationFrame(() => {
+      const activeDot = dots[activeSceneIdx];
+      if (activeDot) activeDot.classList.add("is-active");
     });
   }
 
@@ -1815,7 +1676,7 @@
         <div class="tx-pf-action-grid">
           ${FESTIVAL_ACTION_CARDS.map((card, idx) => `
             <button type="button" class="tx-pf-action-card" data-pf-card="${idx}"
-              style="--ci:${idx};border-color:${safeCssColor(card.glow, "rgba(251,191,36,0.35)")};box-shadow:0 8px 20px -10px ${safeCssColor(card.glow, "rgba(251,191,36,0.32)")}, inset 0 1px 0 rgba(255,255,255,0.16);">
+              style="--ci:${idx};border-color:${safeCssColor(card.glow, "rgba(251,191,36,0.35)")};box-shadow:0 6px 16px -8px ${safeCssColor(card.glow, "rgba(251,191,36,0.30)")}, inset 0 1px 0 rgba(255,255,255,0.16);">
               <div class="tx-pf-action-ico" style="color:${safeCssColor(card.color, "#FBBF24")};border-color:${safeCssColor(card.glow, "rgba(251,191,36,0.35)")};">
                 <i class="fa-solid ${escapeHtml(card.icon)}"></i>
               </div>
@@ -1874,7 +1735,6 @@
       }
     }, { passive: true });
 
-    // Interactive sky tap -> burst celebratory firework + shockwave right at pointer!
     stageEl?.addEventListener("click", (e) => {
       if (e.target.closest("button")) return;
       if (fwLaunchAt && fwCanvas) {
@@ -1927,9 +1787,8 @@
         hintIdx = (hintIdx + 1) % ROTATING_HINTS.length;
         el.textContent = ROTATING_HINTS[hintIdx];
         el.style.animation = "none";
-        void el.offsetWidth;
-        el.style.animation = "";
-      }, 3200);
+        requestAnimationFrame(() => { el.style.animation = ""; });
+      }, 3400);
     }
 
     countdownTimer = setInterval(() => {
@@ -1956,7 +1815,7 @@
     let section = mountPongalFestivalBanner();
     if (section) startFestivalLoops(section);
 
-    // Self-heal guard: if index.html fallback overwrote #tx-festival-spotlight, restore it cleanly
+    // Self-heal guard: if any fallback overwrote #tx-festival-spotlight, restore cleanly
     setTimeout(() => {
       const slot = document.getElementById("tx-festival-spotlight");
       if (slot && !slot.querySelector("#txPongalFireworksCanvas")) {
@@ -1994,11 +1853,13 @@
   window.addEventListener("message", (e) => {
     const msg = e?.data;
     if (!msg || typeof msg !== "object") return;
-    if (msg.type === "TX_TAB_ACTIVATED") {
+    if (msg.type === "TX_TAB_ACTIVATED" || (msg.type === "TX_TAB_STATE" && !msg.frozen)) {
       const slot = document.getElementById("tx-festival-spotlight");
       if (slot && !slot.querySelector("#txPongalFireworksCanvas")) {
         const mounted = mountPongalFestivalBanner();
         if (mounted) startFestivalLoops(mounted);
+      } else {
+        resumeFireworksLoopIfNeeded();
       }
     }
   });
