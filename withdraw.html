@@ -44,7 +44,7 @@
     }
   </script>
 
-  <!-- PRE-PAINT NATIVE APP, VIP GOLD THEME & ADAPTIVE GRAPHICS TIER DETECTOR -->
+  <!-- PRE-PAINT NATIVE APP, ATOMIC REVEAL, VIP GOLD THEME & 60 FPS ENGINE DETECTOR -->
   <script>
     (function() {
       try {
@@ -63,7 +63,16 @@
           /TournyxApp|Capacitor|Tauri/i.test(navigator.userAgent || "")
         );
         window.__TX_IS_DEDICATED_APP = isNative;
-        if (isNative) document.documentElement.classList.add("is-native-app");
+        if (isNative) {
+          document.documentElement.classList.add("is-native-app", "tx-withdraw-booting");
+          document.documentElement.dataset.txNative = "true";
+          if (window.innerWidth >= 1024 || (window.top && window.top.innerWidth >= 1024)) {
+            document.documentElement.classList.add("tx-in-desktop-shell");
+          }
+          setTimeout(function() {
+            document.documentElement.classList.remove("tx-withdraw-booting");
+          }, 420);
+        }
 
         var rawU = localStorage.getItem("tournyx_user");
         if (rawU && rawU !== "undefined") {
@@ -74,7 +83,8 @@
         }
 
         var savedTier = localStorage.getItem("tournyx_perf_tier");
-        if (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite") {
+        var isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
+        if (!isAuto && (savedTier === "ultra" || savedTier === "balanced" || savedTier === "lite")) {
           document.documentElement.setAttribute("data-perf-tier", savedTier);
         } else if (
           localStorage.getItem("tournyx_psm") === "true" ||
@@ -82,19 +92,25 @@
           (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
         ) {
           document.documentElement.setAttribute("data-perf-tier", "lite");
+        } else {
+          document.documentElement.setAttribute("data-perf-tier", "balanced");
         }
       } catch (e) {}
     })();
   </script>
 
-  <!-- Typography & Icons (1:1 Match With tickets.html) -->
+  <!-- Typography & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Device-Wide 24-Language Engine & App Redirect -->
+  <!-- Pre-Compiled Local CSS, Shared Theme, Native Shell CSS, Bridge, Guide & 24-Language Engine -->
+  <link rel="stylesheet" href="vendor/tournyx.min.css" onerror="this.remove()">
   <link rel="stylesheet" href="styles/tournyx-theme.css">
+  <link rel="stylesheet" href="styles/native-app-shell.css">
+  <script src="native-bridge.js" defer></script>
+  <script src="js/tournyx-guide.js" defer></script>
   <script src="js/tournyx-i18n.js" defer></script>
   <script src="app-redirect.js" defer></script>
 
@@ -170,7 +186,7 @@
       padding: 0;
       background-color: var(--bg-canvas);
       scroll-behavior: smooth;
-      font-size: clamp(15px, 0.25vw + 14px, 16px);
+      font-size: clamp(14.5px, 0.25vw + 13.5px, 15.5px);
     }
 
     body {
@@ -185,7 +201,10 @@
       overflow-x: clip;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      opacity: 1;
+      transition: opacity 0.14s ease;
     }
+    html.tx-withdraw-booting body { opacity: 0 !important; }
     body.modal-open { overflow: hidden !important; }
 
     .font-display { font-family: 'Plus Jakarta Sans', -apple-system, 'Inter', sans-serif; letter-spacing: -0.02em; }
@@ -223,7 +242,7 @@
       height: 100vh;
       z-index: 1;
       pointer-events: none;
-      opacity: 0.40;
+      opacity: 0.34;
     }
 
     /* Subtle Page-Switching Progress Line */
@@ -242,13 +261,11 @@
       transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* =========================================================================
-       UNIFIED LIQUID GLASS SURFACES & CURATED FINTECH BUTTONS
-       ========================================================================= */
+    /* UNIFIED LIQUID GLASS SURFACES & CURATED FINTECH BUTTONS */
     .glass-surface {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.068) 0%, rgba(16, 19, 32, 0.90) 38%, rgba(9, 11, 20, 0.96) 100%);
-      backdrop-filter: blur(18px) saturate(165%);
-      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      backdrop-filter: blur(14px) saturate(155%);
+      -webkit-backdrop-filter: blur(14px) saturate(155%);
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.17);
       transition: border-color 0.2s ease, transform 0.18s ease;
@@ -271,8 +288,8 @@
 
     .liquid-btn {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(22, 25, 44, 0.72) 50%, rgba(11, 13, 24, 0.88) 100%);
-      backdrop-filter: saturate(190%) blur(18px);
-      -webkit-backdrop-filter: saturate(190%) blur(18px);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34);
       color: #F8FAFC;
@@ -333,9 +350,7 @@
     .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); color: #FFFFFF; }
     .btn-ghost:active:not(:disabled) { transform: scale(0.96); }
 
-    /* =========================================================================
-       FINTECH PAYOUT METHOD CARDS, AMOUNT CHIPS & 5-STAGE METRO-RAIL TRACKER
-       ========================================================================= */
+    /* FINTECH PAYOUT METHOD CARDS, AMOUNT CHIPS & 5-STAGE METRO-RAIL TRACKER */
     .method-card {
       background: rgba(8, 10, 18, 0.88);
       border: 1.5px solid rgba(255, 255, 255, 0.11);
@@ -509,12 +524,10 @@
     }
     .shake-anim { animation: shakeAnim 0.35s ease; }
 
-    /* =========================================================================
-       DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px) & MOBILE COMMAND DRAWER
-       ========================================================================= */
+    /* DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px — AUTO-HIDDEN IN DESKTOP APP SHELL!) */
     .desktop-sidebar { display: none; }
     @media (min-width: 1024px) {
-      .desktop-sidebar {
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .desktop-sidebar {
         display: flex; flex-direction: column;
         position: fixed; top: 0; left: 0; bottom: 0;
         width: var(--sidebar-w); z-index: 45;
@@ -524,7 +537,7 @@
         border-right: 1px solid rgba(255, 255, 255, 0.09);
         transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .app-workspace-shell {
+      html:not(.is-native-app):not(.tx-in-desktop-shell) .app-workspace-shell {
         padding-left: var(--sidebar-w);
         transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -560,9 +573,7 @@
     }
     .command-drawer.active { transform: translateX(0); }
 
-    /* =========================================================================
-       MOBILE-WEB BOTTOM BAR (AUTO-HIDDEN INSIDE DEDICATED NATIVE APP SHELL!)
-       ========================================================================= */
+    /* MOBILE-WEB BOTTOM BAR (AUTO-HIDDEN INSIDE DEDICATED NATIVE APP SHELL!) */
     .tx-aurora-web-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
       padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
@@ -587,9 +598,7 @@
     .tx-aurora-tab.is-active { color: #FFFFFF; }
     .tx-aurora-tab.is-active i { color: #10B981; filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.65)); }
 
-    /* =========================================================================
-       MODALS, INPUTS, SKELETONS, STREAMER PRIVACY & ADAPTIVE LITE RULES
-       ========================================================================= */
+    /* MODALS, INPUTS, SKELETONS, STREAMER PRIVACY & ADAPTIVE LITE RULES */
     .sheet-overlay {
       position: fixed; inset: 0; z-index: 6000;
       background: rgba(3, 4, 9, 0.86);
@@ -642,7 +651,6 @@
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92) !important;
     }
 
-    /* Strict 3-Tier Adaptive Degradation (Ultra / Balanced / Lite) */
     html[data-perf-tier="balanced"] .glass-surface { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
     html[data-perf-tier="lite"] .glass-surface,
     html[data-perf-tier="lite"] .liquid-btn,
@@ -677,13 +685,13 @@
   </div>
 
   <!-- =========================================================
-       1. DESKTOP PERSISTENT LEFT SIDEBAR (>= 1024px • 1:1 tickets.html)
+       1. DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY >= 1024px)
        ========================================================= -->
   <aside id="desktopSidebar" class="desktop-sidebar" aria-label="Primary Sidebar Navigation">
     <div class="h-[72px] px-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
       <a href="index.html" class="flex items-center gap-2.5 min-w-0">
         <div class="tx-brand-crest w-9 h-9">
-          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports" class="w-full h-full object-cover">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx Esports" class="w-full h-full object-contain p-0.5">
         </div>
         <div class="sidebar-brand-text flex flex-col min-w-0">
           <span class="font-orbitron text-sm font-black tracking-wider text-white leading-none truncate" data-no-translate>TOURNYX<span class="text-[#10B981]">.</span></span>
@@ -753,7 +761,7 @@
     <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
         <div class="tx-brand-crest w-7 h-7">
-          <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="" class="w-full h-full object-cover">
+          <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="" class="w-full h-full object-contain p-0.5">
         </div>
         <span class="font-orbitron text-xs font-black text-white tracking-widest uppercase" data-no-translate>TOURNYX<span class="text-[#10B981]">.</span></span>
       </div>
@@ -825,16 +833,16 @@
     <header class="sticky top-0 left-0 right-0 z-40 pt-safe bg-[#050508]/88 backdrop-blur-xl border-b border-white/[0.08]">
       <div class="max-w-[1280px] mx-auto h-[66px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-3">
 
-        <!-- Left: Back + Brand/Title -->
+        <!-- Left: Fixed Back Button + Brand/Title -->
         <div class="flex items-center gap-3 min-w-0">
-          <button onclick="handleUniversalBack()" type="button" title="Go Back" aria-label="Go Back"
+          <button onclick="handleHeaderBackClick()" type="button" title="Go Back" aria-label="Go Back"
             class="liquid-btn w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0">
             <i class="fa-solid fa-arrow-left text-xs text-[#38BDF8]"></i>
           </button>
 
           <a href="index.html" class="flex lg:hidden items-center gap-2.5 min-w-0">
             <div class="tx-brand-crest w-9 h-9">
-              <img src="logo-full.png" onerror="this.onerror=null;this.src='favicon.png'" alt="Tournyx Esports" class="w-full h-full object-cover">
+              <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx Esports" class="w-full h-full object-contain p-0.5">
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-orbitron text-[13.5px] font-black tracking-wider text-white leading-none" data-no-translate>PAYOUTS<span class="text-[#10B981]">.</span></span>
@@ -853,33 +861,28 @@
 
         <!-- Right: Clean Controls -->
         <div class="flex items-center gap-2 flex-shrink-0">
-          <!-- Saved Payout Vault Shortcut -->
           <button id="hdrVaultStatusBtn" onclick="openVaultAccessFlow()" type="button" title="Encrypted Saved Payout Vault" aria-label="Saved Payout Vault"
             class="liquid-btn h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-[#FBBF24]">
             <i class="fa-solid fa-vault text-xs"></i>
             <span class="hidden sm:inline font-mono text-[11px] font-bold uppercase">Vault</span>
           </button>
 
-          <!-- Live Winnings & Status Sync -->
           <button onclick="syncWithdrawData(true)" type="button" title="Refresh Live Winnings & Status" aria-label="Refresh Live Winnings"
             class="liquid-btn w-10 h-10 rounded-full flex items-center justify-center text-[#10B981]">
             <i id="syncSpinIcon" class="fa-solid fa-rotate text-sm"></i>
           </button>
 
-          <!-- Desktop Graphics Tier Toggle -->
-          <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Mode (Ultra / Balanced / Lite)"
+          <button id="perfTierBtn" onclick="cyclePerfTier()" type="button" title="Graphics Mode (60 FPS Balanced / Ultra / Lite)"
             class="hidden xl:inline-flex liquid-btn items-center gap-1.5 h-10 px-3.5 rounded-full font-mono text-[11px] font-bold uppercase" data-no-translate>
             <i class="fa-solid fa-gauge-high text-[#38BDF8] text-xs"></i>
-            <span id="perfTierLabel">AUTO</span>
+            <span id="perfTierLabel">60 FPS</span>
           </button>
 
-          <!-- Profile Avatar -->
           <button onclick="handleProfileClick()" type="button" title="Profile"
             class="hidden sm:block w-10 h-10 rounded-full overflow-hidden border border-white/25 bg-[#0C0E18] flex-shrink-0">
             <img id="headerAvatar" src="https://api.dicebear.com/7.x/adventurer/svg?seed=Guest" alt="Profile" class="w-full h-full object-cover">
           </button>
 
-          <!-- Mobile Command Drawer Button -->
           <button onclick="toggleCommandDrawer(true)" type="button" aria-label="Open Menu"
             class="lg:hidden liquid-btn w-10 h-10 rounded-full flex items-center justify-center">
             <i class="fa-solid fa-bars-staggered text-sm"></i>
@@ -928,8 +931,8 @@
           </button>
         </div>
       </section>
-<!-- === END PART 2A / PASTE PART 2B DIRECTLY BELOW THIS LINE === -->
-        <!-- PINNED LIVE 5-STAGE ACTIVE PAYOUT TRACKER BANNER (Auto-Reveals When Any Withdrawal Is In Flight) -->
+
+      <!-- PINNED LIVE 5-STAGE ACTIVE PAYOUT TRACKER BANNER -->
       <section id="activePayoutTrackerCard" class="hidden glass-surface rounded-3xl p-5 border border-[#38BDF8]/40 relative overflow-hidden space-y-4">
         <div class="absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#10B981] via-[#38BDF8] to-[#8B5CF6]"></div>
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -955,7 +958,6 @@
           </div>
         </div>
 
-        <!-- 5-Stage Visual Metro Rail -->
         <div class="metro-rail" aria-label="Payout Progress Stages">
           <div class="metro-track-bg"><div id="liveMetroFill" class="metro-track-fill" style="width: 10%;"></div></div>
           <div id="liveStep1" class="metro-step is-current">
@@ -980,7 +982,6 @@
           </div>
         </div>
 
-        <!-- Live Tournyx Payout Team Remark & UTR Bar -->
         <div class="p-3.5 rounded-2xl glass-inset border border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex items-start gap-2.5 min-w-0 flex-1">
             <i class="fa-solid fa-headset text-[#10B981] text-xs mt-1 flex-shrink-0"></i>
@@ -1002,9 +1003,7 @@
       <!-- 12-COLUMN RESPONSIVE FINTECH WORKSPACE -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-        <!-- =========================================================
-             LEFT COLUMN (5 Cols): WINNINGS HERO & SMART PAYOUT TERMINAL
-             ========================================================= -->
+        <!-- LEFT COLUMN (5 Cols): WINNINGS HERO & SMART PAYOUT TERMINAL -->
         <div class="lg:col-span-5 space-y-5">
 
           <!-- 1. LIVE WINNINGS / EARNINGS HERO CARD -->
@@ -1042,7 +1041,6 @@
               <p id="walletClarifier" class="font-mono text-[10.5px] text-[#94A3B8]">Live-synced from verified match winnings • 0% Platform Fee</p>
             </div>
 
-            <!-- 3-Tile Financial Telemetry Strip -->
             <div id="telemetryStrip" class="relative z-10 pt-3.5 border-t border-white/[0.08] grid grid-cols-3 gap-2">
               <div class="p-2.5 rounded-xl glass-inset">
                 <span class="font-mono text-[9.5px] text-[#94A3B8] uppercase block">In Escrow</span>
@@ -1058,7 +1056,6 @@
               </div>
             </div>
 
-            <!-- Bridge to Tickets & Arena Passes -->
             <div class="relative z-10 flex items-center justify-between gap-2 pt-1">
               <a href="tickets.html" onclick="return handleProtectedNav(event)"
                 class="font-mono text-[11px] font-bold text-[#38BDF8] hover:text-white inline-flex items-center gap-1.5">
@@ -1071,7 +1068,7 @@
             </div>
           </section>
 
-          <!-- 2. SMART WITHDRAWAL TERMINAL (UPI • BANK IMPS • WALLET) -->
+          <!-- 2. SMART WITHDRAWAL TERMINAL -->
           <section id="withdrawTerminalCard" class="glass-surface rounded-3xl p-5 sm:p-6 space-y-5">
             <div class="flex items-center justify-between gap-2">
               <div>
@@ -1152,7 +1149,6 @@
                   placeholder="Exact name registered on UPI / Bank" class="tx-input text-sm">
               </div>
 
-              <!-- UPI FIELDS -->
               <div id="methodFieldsUpi" class="space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <label for="upiIdInput" class="font-mono text-[11px] font-bold text-[#94A3B8] uppercase">UPI ID (VPA) *</label>
@@ -1170,7 +1166,6 @@
                 </div>
               </div>
 
-              <!-- BANK IMPS/NEFT FIELDS + LIVE IFSC LOOKUP -->
               <div id="methodFieldsBank" class="hidden space-y-3">
                 <div>
                   <label for="bankAccountInput" class="font-mono text-[11px] font-bold text-[#94A3B8] uppercase block mb-1">Bank Account Number *</label>
@@ -1196,7 +1191,6 @@
                 </div>
               </div>
 
-              <!-- WALLET MOBILE NUMBER FIELD -->
               <div id="methodFieldsWallet" class="hidden space-y-1.5">
                 <label for="walletPhoneInput" class="font-mono text-[11px] font-bold text-[#94A3B8] uppercase block">10-Digit Indian Mobile / Wallet Number *</label>
                 <div class="relative flex items-center">
@@ -1206,7 +1200,6 @@
                 </div>
               </div>
 
-              <!-- SAVE TO VAULT TOGGLE + NICKNAME -->
               <div class="p-3 rounded-2xl glass-inset border border-white/[0.08] space-y-2.5">
                 <label class="flex items-center gap-2.5 cursor-pointer select-none">
                   <input type="checkbox" id="saveAccountCheck" onchange="toggleSaveLabelField()"
@@ -1231,7 +1224,6 @@
                 <div id="limitResetHint" class="hidden font-mono text-[10px] text-[#FBBF24]"></div>
               </div>
 
-              <!-- Live Fee & Section 194BA Tax Breakdown -->
               <div class="p-4 rounded-2xl glass-inset border border-white/[0.09] space-y-2 text-xs font-body">
                 <div class="flex justify-between items-center text-[#CBD5E1]">
                   <span>Withdrawal Request</span>
@@ -1255,7 +1247,6 @@
               </div>
             </div>
 
-            <!-- PRIMARY SUBMIT CTA (Protected by native-bridge.js + Idempotency Key) -->
             <button id="withdrawSubmitBtn" data-pay-submit="1" onclick="openConfirmWithdrawSheet()" type="button" disabled
               class="btn-emerald w-full min-h-[52px] px-6 rounded-2xl font-orbitron text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5">
               <i class="fa-solid fa-shield-halved text-sm"></i>
@@ -1287,9 +1278,7 @@
           </section>
         </div>
 
-        <!-- =========================================================
-             RIGHT COLUMN (7 Cols): ANALYTICS, FY TAX METER & LIVE LEDGER
-             ========================================================= -->
+        <!-- RIGHT COLUMN (7 Cols): ANALYTICS, FY TAX METER & LIVE LEDGER -->
         <div class="lg:col-span-7 space-y-5">
 
           <!-- 1. PAYOUT ANALYTICS & INDIAN FY TDS THRESHOLD TRACKER -->
@@ -1330,7 +1319,6 @@
               </div>
             </div>
 
-            <!-- FY ₹10,000 Zero-TDS Buffer Progress -->
             <div class="p-3.5 rounded-2xl glass-inset space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
                 <span class="text-[#CBD5E1] font-bold"><i class="fa-solid fa-scale-balanced text-[#FBBF24] mr-1.5"></i>FY Tax-Free Net Winnings Meter (Sec 194BA)</span>
@@ -1364,7 +1352,6 @@
               </div>
             </div>
 
-            <!-- Search + Status Tabs -->
             <div class="space-y-2.5">
               <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-[#64748B]"></i>
@@ -1392,7 +1379,6 @@
               </div>
             </div>
 
-            <!-- Initial Skeleton List -->
             <div id="withdrawalsListContainer" class="space-y-3">
               <div class="p-4 rounded-2xl glass-inset flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 flex-1 min-w-0">
@@ -1431,7 +1417,7 @@
         </div>
       </div>
 
-      <!-- 5. INSTITUTIONAL FOOTER -->
+      <!-- 5. INSTITUTIONAL FOOTER (Auto-Hidden Inside Dedicated Native Apps) -->
       <footer class="pt-6 border-t border-white/[0.08] flex flex-col md:flex-row items-center justify-between gap-2 text-center font-mono text-[10.5px] text-[#94A3B8] uppercase" data-no-translate>
         <span>© 2026 TOURNYX ESPORTS PVT LTD • VERIFIED SKILL WINNINGS PAYOUT VAULT</span>
         <span>POWERED BY <strong class="font-orbitron text-white">QUVA</strong> TECHNOLOGIES</span>
@@ -1439,7 +1425,7 @@
     </main>
   </div>
 
-  <!-- MOBILE-WEB BOTTOM NAVIGATION (AUTOMATICALLY HIDDEN INSIDE DEDICATED NATIVE APP SHELL) -->
+  <!-- MOBILE-WEB BOTTOM NAVIGATION (AUTO-HIDDEN INSIDE DEDICATED NATIVE APP SHELL) -->
   <nav id="auroraWebNav" class="tx-aurora-web-nav" aria-label="Mobile Web Navigation">
     <a href="index.html" class="tx-aurora-tab"><i class="fa-solid fa-house"></i><span>Home</span></a>
     <a href="explore.html" class="tx-aurora-tab"><i class="fa-solid fa-compass"></i><span>Explore</span></a>
@@ -1497,7 +1483,7 @@
     </div>
   </div>
 
-  <!-- MODAL B: SERVER-HASHED 4-DIGIT SECURITY PIN PAD (MOBILE TOUCH + DESKTOP KEYBOARD) -->
+  <!-- MODAL B: SERVER-HASHED 4-DIGIT SECURITY PIN PAD -->
   <div id="securityPinModal" class="sheet-overlay" style="z-index: 6600;" role="dialog" aria-modal="true" aria-label="Security PIN Verification">
     <div class="sheet-card narrow">
       <div class="px-5 py-4 border-b border-white/[0.09] flex items-center justify-between bg-[#0A0C16] flex-shrink-0">
@@ -1516,7 +1502,6 @@
       <div class="p-5 space-y-5 text-center">
         <p id="pinModalDesc" class="font-body text-xs sm:text-sm text-[#CBD5E1]">Enter your 4-digit PIN to authorize.</p>
 
-        <!-- 5-Strike Server Lockout Banner -->
         <div id="pinLockoutBanner" class="hidden p-3 rounded-xl bg-[#F43F5E]/16 border border-[#F43F5E]/50 font-mono text-xs text-[#FDA4AF] font-bold">
           <i class="fa-solid fa-lock mr-1.5"></i><span id="pinLockoutText">Vault locked due to 5 wrong PINs.</span>
         </div>
@@ -1551,7 +1536,7 @@
     </div>
   </div>
 
-  <!-- MODAL C: ENCRYPTED SAVED PAYOUT VAULT (UP TO 5 SAVED ACCOUNTS + 3-MIN AUTO-LOCK) -->
+  <!-- MODAL C: ENCRYPTED SAVED PAYOUT VAULT -->
   <div id="savedVaultModal" class="sheet-overlay" style="z-index: 6400;" role="dialog" aria-modal="true" aria-label="Encrypted Saved Payout Vault">
     <div class="sheet-card">
       <div class="px-5 py-4 border-b border-white/[0.09] flex items-center justify-between gap-2 bg-[#0A0C16] flex-shrink-0">
@@ -1594,7 +1579,6 @@
       </div>
 
       <div class="sheet-scroll-body p-5 space-y-4">
-        <!-- Amount & Status Hero -->
         <div class="p-4 rounded-2xl glass-inset border border-white/[0.10] flex items-center justify-between gap-3">
           <div>
             <span class="font-mono text-[10px] text-[#94A3B8] uppercase block">Net Payout Amount</span>
@@ -1604,7 +1588,6 @@
           <span id="detStatusPill" class="px-3 py-1 rounded-full bg-[#38BDF8]/18 border border-[#38BDF8]/45 font-mono text-xs font-black text-[#38BDF8] uppercase">REQUESTED</span>
         </div>
 
-        <!-- UTR Reference & Payment Proof Bar (Appears Once Team Dispatches) -->
         <div id="detUtrSection" class="hidden p-3.5 rounded-2xl bg-[#10B981]/12 border border-[#10B981]/40 flex flex-wrap items-center justify-between gap-2">
           <div>
             <span class="font-mono text-[9.5px] font-bold text-[#10B981] uppercase block">Bank / UPI UTR Reference</span>
@@ -1620,19 +1603,16 @@
           </div>
         </div>
 
-        <!-- Live Tournyx Team Remark -->
         <div class="p-3.5 rounded-2xl glass-inset border border-[#38BDF8]/25 space-y-1">
           <span class="font-mono text-[10px] font-bold text-[#38BDF8] uppercase block"><i class="fa-solid fa-headset mr-1"></i>Latest Tournyx Team Update</span>
           <p id="detTeamNote" class="font-body text-xs sm:text-sm text-white leading-relaxed">--</p>
         </div>
 
-        <!-- Chronological Audit Timeline -->
         <div class="space-y-2">
           <span class="font-mono text-[10.5px] font-bold text-[#94A3B8] uppercase block">Step-by-Step Audit Timeline</span>
           <div id="detTimelineList" class="space-y-2"></div>
         </div>
 
-        <!-- Metadata Breakdown -->
         <div class="p-4 rounded-2xl glass-inset divide-y divide-white/[0.08] font-mono text-xs">
           <div class="py-2 flex justify-between gap-2"><span class="text-[#94A3B8]">Method</span><span id="detMethod" class="text-white uppercase">--</span></div>
           <div class="py-2 flex justify-between gap-2"><span class="text-[#94A3B8]">Destination</span><span id="detDest" class="text-[#FBBF24]" data-no-translate>--</span></div>
@@ -1641,7 +1621,6 @@
           <div class="py-2 flex justify-between gap-2"><span class="text-[#94A3B8]">Last Team Sync</span><span id="detUpdated" class="text-[#38BDF8]" data-no-translate>--</span></div>
         </div>
 
-        <!-- Action Buttons -->
         <button id="detSelfCancelBtn" onclick="cancelActiveDetailRequest()" type="button"
           class="hidden btn-danger w-full min-h-[44px] rounded-xl font-display text-xs uppercase flex items-center justify-center gap-2">
           <i class="fa-solid fa-rotate-left"></i> Cancel Request &amp; Instant Refund to Wallet
@@ -1696,7 +1675,7 @@
     </div>
   </div>
 
-  <!-- MODAL G: UNIFIED 24/7 FINANCE CARE DESK (SYNCED WITH tickets.html & support_tickets) -->
+  <!-- MODAL G: UNIFIED 24/7 FINANCE CARE DESK -->
   <div id="supportHubModal" class="sheet-overlay" style="z-index: 6500;" role="dialog" aria-modal="true" aria-label="24/7 Finance Care Desk">
     <div class="sheet-card wide" style="height: 88dvh;">
       <div class="px-5 py-4 border-b border-white/[0.09] flex items-center justify-between gap-2 bg-[#0A0C16] flex-shrink-0">
@@ -1844,9 +1823,14 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss notification" class="text-[#CBD5E1] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END PART 2B / PASTE PART 2C DIRECTLY BELOW THIS LINE === -->
-    <!-- =========================================================
-       7. TOURNYX v11.2 BULLETPROOF PAYOUT, PIN VAULT & REALTIME ENGINE
+<!-- === END WITHDRAW PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+  <!-- =========================================================
+       7. TOURNYX v12.1 BULLETPROOF PAYOUT, PIN VAULT & REALTIME ENGINE
+          - Fixed Header Back + Hardware Back Separation (Respects Shell navHistory)
+          - Atomic Single-Frame Reveal + 60 FPS Smooth Engine
+          - FLAG_SECURE Screen Shield + Dock Auto-Hide + Atomic Sign-Out
+          - Phase 2 Forced Dedicated-App Push Schema + Universal Share
+          - Zero Timer Leaks (Cleans Up Ping, Poll, Vault Lock & Lockout Timers)
        ========================================================= -->
   <script>
     (() => {
@@ -1904,7 +1888,7 @@
       let lastOutcomeReq = null;
 
       // Security PIN & Vault Session State (Memory-Only, Auto-Wiped on Lock/Background)
-      let pinMode = "verify_withdraw"; // verify_withdraw | verify_vault | create_1 | create_2 | rotate_old | rotate_new_1 | rotate_new_2
+      let pinMode = "verify_withdraw";
       let pinInputBuffer = "";
       let pinTempFirst = "";
       let pinTempOld = "";
@@ -1925,22 +1909,50 @@
       let balanceAnimRafId = null;
       let ifscLookupTimer = null;
       let activePollTimer = null;
+      let pingIntervalId = null;
       let pageSwitchTimer = null;
 
-      const isDedicatedApp = () => Boolean(window.__TX_IS_DEDICATED_APP);
+      const isDedicatedApp = () => Boolean(
+        window.__TX_IS_DEDICATED_APP ||
+        window.TournyxNative?.isNative ||
+        window.TournyxNative?.isInShell ||
+        window.Capacitor?.isNativePlatform?.() ||
+        window.__TAURI__ ||
+        window.__TAURI_INTERNALS__
+      );
 
       // ============================================================================
-      // 1. UTILITIES, SAFE ESCAPING, DEVICE FINGERPRINT & 3-TIER GPU ENGINE
+      // 1. ATOMIC SINGLE-FRAME REVEAL, FLAG_SECURE & 60 FPS ENGINE
       // ============================================================================
+      function revealWithdrawPageCleanly() {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove("tx-withdraw-booting");
+          if (window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage({ type: "TX_PAGE_READY", page: "withdraw.html" }, window.location.origin);
+            } catch (e) {}
+          }
+        });
+      }
+
+      function enforceSecureVaultScreen() {
+        if (localStorage.getItem("tournyx_flag_secure") === "false") return;
+        try { window.TournyxAndroidBridge?.setSecureScreen?.(true); } catch (e) {}
+        if (window.parent && window.parent !== window) {
+          try { window.parent.postMessage({ type: "TX_SET_SECURE_SCREEN", secure: true }, window.location.origin); } catch (e) {}
+        }
+      }
+
       function doHaptic(style = "light") {
         if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
+        if (localStorage.getItem("tournyx_haptics") === "false") return;
         try {
           if (window.TournyxNative?.haptic) { window.TournyxNative.haptic(style); return; }
           if (window.Capacitor?.Plugins?.Haptics?.impact) {
             window.Capacitor.Plugins.Haptics.impact({ style: style === "heavy" ? "HEAVY" : "LIGHT" });
             return;
           }
-          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 22 : 10);
+          if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 18 : 8);
         } catch (e) {}
       }
 
@@ -2015,6 +2027,7 @@
       }
 
       function showPageSwitchLine() {
+        if (isDedicatedApp()) return;
         const line = document.getElementById("txPageSwitchLine");
         const fill = document.getElementById("txPageSwitchFill");
         line?.classList.add("is-active");
@@ -2031,23 +2044,24 @@
         setTimeout(() => { line?.classList.remove("is-active"); if (fill) fill.style.width = "0%"; }, 180);
       }
 
+      // Smooth 60 FPS Default Across Devices
       function detectHardwarePerfTier() {
+        const isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
         const saved = localStorage.getItem("tournyx_perf_tier");
-        if (saved === "ultra" || saved === "balanced" || saved === "lite") return saved;
+        if (!isAuto && (saved === "ultra" || saved === "balanced" || saved === "lite")) return saved;
         if (localStorage.getItem("tournyx_psm") === "true") return "lite";
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "lite";
         if (navigator.connection?.saveData) return "lite";
         const ram = navigator.deviceMemory || 4;
         const cores = navigator.hardwareConcurrency || 4;
         if (ram <= 2 || cores <= 4) return "lite";
-        if (ram >= 6 && cores >= 8) return "ultra";
         return "balanced";
       }
 
       function applyPerfTier(tier, notify = false) {
         document.documentElement.setAttribute("data-perf-tier", tier);
         const lbl = document.getElementById("perfTierLabel");
-        if (lbl) lbl.textContent = tier.toUpperCase();
+        if (lbl) lbl.textContent = tier === "balanced" ? "60 FPS" : tier.toUpperCase();
         initGamerParticles();
         if (notify) showToast(`Graphics mode set to ${tier.toUpperCase()}.`);
       }
@@ -2055,7 +2069,8 @@
       function cyclePerfTier() {
         doHaptic();
         const cur = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const next = cur === "ultra" ? "balanced" : cur === "balanced" ? "lite" : "ultra";
+        const next = cur === "balanced" ? "lite" : cur === "lite" ? "ultra" : "balanced";
+        localStorage.setItem("tournyx_perf_auto", "0");
         localStorage.setItem("tournyx_perf_tier", next);
         window.TournyxNative?.setPerfTier?.(next, false);
         applyPerfTier(next, true);
@@ -2066,13 +2081,13 @@
         if (!canvas) return;
         if (particleRafId) { cancelAnimationFrame(particleRafId); particleRafId = null; }
         const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        if (tier === "lite") { canvas.style.display = "none"; return; }
+        if (tier === "lite" || isDedicatedApp()) { canvas.style.display = "none"; return; }
 
         canvas.style.display = "block";
         const ctx = canvas.getContext("2d");
         let w = (canvas.width = window.innerWidth);
         let h = (canvas.height = window.innerHeight);
-        const count = tier === "ultra" ? (w < 768 ? 14 : 26) : 10;
+        const count = tier === "ultra" ? (w < 768 ? 12 : 20) : 8;
         const palette = ["#10B981", "#38BDF8", "#8B5CF6", "#F59E0B"];
         const pts = Array.from({ length: count }, (_, i) => ({
           x: Math.random() * w, y: Math.random() * h,
@@ -2081,12 +2096,12 @@
         }));
 
         let lastTs = 0;
-        const minDelta = tier === "ultra" ? 16 : 33;
+        const minDelta = 33;
         function frame(ts) {
-          if (document.documentElement.getAttribute("data-perf-tier") === "lite") {
+          if (document.documentElement.getAttribute("data-perf-tier") === "lite" || isDedicatedApp()) {
             canvas.style.display = "none"; particleRafId = null; return;
           }
-          if (ts - lastTs >= minDelta && !document.hidden) {
+          if (ts - lastTs >= minDelta && !document.hidden && !document.documentElement.classList.contains("tx-tab-frozen")) {
             lastTs = ts;
             if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
               w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight;
@@ -2097,7 +2112,7 @@
               if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
               if (p.x < 0) p.x = w; if (p.x > w) p.x = 0;
               ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-              ctx.fillStyle = p.col; ctx.globalAlpha = 0.34; ctx.fill();
+              ctx.fillStyle = p.col; ctx.globalAlpha = 0.28; ctx.fill();
             }
           }
           particleRafId = requestAnimationFrame(frame);
@@ -2136,7 +2151,7 @@
 
         const startVal = displayedBalanceNum;
         const startTs = performance.now();
-        const duration = 520;
+        const duration = 480;
         function step(now) {
           const p = Math.min(1, (now - startTs) / duration);
           const eased = 1 - Math.pow(1 - p, 3);
@@ -2191,7 +2206,7 @@
         canvas.width = window.innerWidth; canvas.height = window.innerHeight;
         const ctx = canvas.getContext("2d");
         const colors = ["#10B981", "#38BDF8", "#8B5CF6", "#FBBF24", "#F43F5E"];
-        const pieces = Array.from({ length: 68 }, () => ({
+        const pieces = Array.from({ length: 64 }, () => ({
           x: canvas.width / 2 + (Math.random() - 0.5) * 140,
           y: canvas.height * 0.44,
           vx: (Math.random() - 0.5) * 11,
@@ -2223,8 +2238,15 @@
       }
 
       // ============================================================================
-      // 2. MODAL STACK, SIDEBAR, DRAWER, PRIVACY MASK & NATIVE BACK HANDLER
+      // 2. MODAL STACK, FIXED BACK NAVIGATION & HARDWARE BACK SEPARATION
       // ============================================================================
+      function syncNativeDockVisibility() {
+        const hasOverlay =
+          modalStack.length > 0 ||
+          Boolean(document.getElementById("commandDrawer")?.classList.contains("active"));
+        window.TournyxNative?.setDockHidden?.(hasOverlay);
+      }
+
       function openModal(id) {
         doHaptic();
         const el = document.getElementById(id);
@@ -2233,6 +2255,7 @@
         el.classList.add("active");
         document.body.classList.add("modal-open");
         document.getElementById("auroraWebNav")?.classList.add("is-hidden");
+        syncNativeDockVisibility();
       }
 
       function closeModal(id) {
@@ -2245,6 +2268,7 @@
           document.body.classList.remove("modal-open");
           document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
         }
+        syncNativeDockVisibility();
       }
 
       function setVerifyOverlay(visible, title = "", desc = "", isDone = false) {
@@ -2282,10 +2306,11 @@
           document.body.classList.remove("modal-open");
           document.getElementById("auroraWebNav")?.classList.remove("is-hidden");
         }
+        syncNativeDockVisibility();
       }
 
-      function handleUniversalBack() {
-        doHaptic();
+      // STRICT INTRA-PAGE BACK (Used by Android Hardware Back -> lets app-shell pop real navHistory!)
+      function handleIntraWithdrawBack() {
         if (document.getElementById("commandDrawer")?.classList.contains("active")) {
           toggleCommandDrawer(false);
           return true;
@@ -2294,13 +2319,46 @@
           closeModal(modalStack[modalStack.length - 1]);
           return true;
         }
-        if (window.TournyxNative?.navigate) {
-          window.TournyxNative.navigate("tickets.html");
+        return false;
+      }
+
+      function resolveReturnDestination() {
+        try {
+          const fromParam = new URLSearchParams(window.location.search).get("from");
+          if (fromParam && /^[a-z0-9_-]+(\.html)?$/i.test(fromParam)) {
+            return fromParam.endsWith(".html") ? fromParam : `${fromParam}.html`;
+          }
+          if (document.referrer) {
+            const u = new URL(document.referrer);
+            const seg = (u.pathname.split("/").pop() || "").toLowerCase();
+            if (seg && seg !== "withdraw.html" && seg !== "withdraw" && seg !== "app-shell.html") {
+              return seg.includes(".") ? seg : `${seg}.html`;
+            }
+          }
+        } catch (e) {}
+        return "profile.html";
+      }
+
+      // HEADER BACK ARROW BUTTON (Closes Modals First, Otherwise Returns Cleanly to Origin Page)
+      function handleHeaderBackClick() {
+        doHaptic();
+        if (handleIntraWithdrawBack()) return true;
+
+        const target = resolveReturnDestination();
+        if (window.parent && window.parent !== window && window.parent.TournyxShell?.navigate) {
+          window.parent.TournyxShell.navigate(target, { fromBack: true });
           return true;
         }
-        if (window.history.length > 1 && document.referrer.includes(window.location.hostname)) window.history.back();
-        else window.location.href = "tickets.html";
-        return false;
+        if (window.TournyxNative?.navigate) {
+          window.TournyxNative.navigate(target);
+          return true;
+        }
+        if (window.history.length > 1 && document.referrer.includes(window.location.hostname)) {
+          window.history.back();
+        } else {
+          window.location.href = target;
+        }
+        return true;
       }
 
       function handleProtectedNav(e) {
@@ -2318,9 +2376,13 @@
 
       function logoutUser() {
         if (!window.confirm("Log out of your Tournyx Esports account?")) return;
+        localStorage.removeItem(CONFIG.CACHE_KEY);
+        if (window.TournyxNative?.signOut) {
+          window.TournyxNative.signOut();
+          return;
+        }
         localStorage.removeItem("tournyx_user");
         localStorage.removeItem("tournyx_userData");
-        localStorage.removeItem(CONFIG.CACHE_KEY);
         window.location.href = "login.html";
       }
 
@@ -2377,8 +2439,6 @@
       }
 
       function hydrateHistoryFromCache() {
-        // NOTE: Only hydrates read-only payout history for instant paint/offline access.
-        // Spendable winnings balance ALWAYS syncs live from Supabase!
         try {
           const rawU = localStorage.getItem("tournyx_user");
           const parsedU = rawU && rawU !== "undefined" ? JSON.parse(rawU) : null;
@@ -2418,6 +2478,7 @@
         if (isGuest) {
           document.getElementById("withdrawTerminalCard")?.classList.add("opacity-60", "pointer-events-none");
           renderWithdrawalsList();
+          revealWithdrawPageCleanly();
           if (spin) setTimeout(() => spin.classList.remove("fa-spin"), 350);
           return;
         }
@@ -2428,6 +2489,7 @@
         if (!navigator.onLine) {
           renderLimitAndBreakdown();
           onWithdrawInputChanged();
+          revealWithdrawPageCleanly();
           if (spin) setTimeout(() => spin.classList.remove("fa-spin"), 300);
           return;
         }
@@ -2464,22 +2526,19 @@
           savedVaultCount = Math.max(0, safeNum(s.saved_count, 0));
           withdrawalRequests = Array.isArray(s.requests) ? s.requests : [];
 
-          // Keep localStorage winnings/earnings strictly synchronized with server truth
           if (sourceWallet === "earnings") currentUser.earnings = availableBalance;
           else currentUser.winnings = availableBalance;
           try { localStorage.setItem("tournyx_user", JSON.stringify(currentUser)); } catch (e) {}
         } else {
-          // Graceful fallback if SQL migration hasn't been executed yet
           sourceWallet = isVerifiedOrganizer() ? "earnings" : "winnings";
           availableBalance = Math.max(0, safeNum(sourceWallet === "earnings" ? currentUser.earnings : currentUser.winnings, 0));
           if (isManual && sumRes.error) {
-            showToast("Run supabase_withdraw_v11.sql in Supabase SQL Editor to enable full tracking.", true);
+            showToast("Could not sync live payout vault right now.", true);
           }
         }
 
         mySupportTickets = Array.isArray(supRes.data) ? supRes.data : mySupportTickets;
 
-        // Pre-fill Account Holder Legal Name once if empty
         const holderInp = document.getElementById("holderNameInput");
         if (holderInp && !holderInp.value && currentUser.username && currentUser.username !== "Guest") {
           holderInp.value = currentUser.username;
@@ -2494,8 +2553,8 @@
         onWithdrawInputChanged();
         updateSupportBadgeCount();
         saveWithdrawCache();
+        revealWithdrawPageCleanly();
 
-        // Keep Open Detail Modal Live-Synced When Tournyx Team Updates Status!
         if (activeDetailReq && document.getElementById("payoutDetailModal")?.classList.contains("active")) {
           const refreshed = withdrawalRequests.find((r) => r.request_id === activeDetailReq.request_id);
           if (refreshed) populatePayoutDetailModal(refreshed);
@@ -2505,7 +2564,6 @@
         if (spin) setTimeout(() => spin.classList.remove("fa-spin"), 350);
       }
 
-      // Instant Live Push Subscription for Tournyx Payout Team Updates
       function initWithdrawRealtime() {
         if (!isDbReady || !dbClient || isGuest || !currentUser.email) return;
         if (realtimeChannel) { try { dbClient.removeChannel(realtimeChannel); } catch (e) {} }
@@ -2534,10 +2592,9 @@
           }, () => syncWithdrawData(false))
           .subscribe();
 
-        // 30s Backup Silent Sync When Any Withdrawal Is Actively Processing
         clearInterval(activePollTimer);
         activePollTimer = setInterval(() => {
-          if (document.hidden || !navigator.onLine || isGuest) return;
+          if (document.hidden || !navigator.onLine || isGuest || document.documentElement.classList.contains("tx-tab-frozen")) return;
           const hasInFlight = withdrawalRequests.some((r) => ["REQUESTED", "AUDITING", "APPROVED", "PROCESSING"].includes(String(r.status || "").toUpperCase()));
           if (hasInFlight) syncWithdrawData(false);
         }, 30000);
@@ -2653,12 +2710,10 @@
         document.getElementById("liveTrackTitle").textContent = `₹${formatInr(req.net_amount, 2)} → ${String(req.method || "UPI").toUpperCase()} (${req.destination_masked})`;
         document.getElementById("liveTrackTeamNote").textContent = req.team_note || "Queued for Tournyx Fair-Play & Finance Audit.";
 
-        // Self-Cancel visible ONLY in Stage 1 (REQUESTED) before audit begins
         const canCancel = st === "REQUESTED" && step === 1 && !req.refunded;
         document.getElementById("liveTrackCancelBtn")?.classList.toggle("hidden", !canCancel);
         document.getElementById("liveTrackCancelBtn")?.classList.toggle("inline-flex", canCancel);
 
-        // UTR Pill
         const utrWrap = document.getElementById("liveTrackUtrWrap");
         if (req.utr_number) {
           utrWrap?.classList.remove("hidden");
@@ -2669,7 +2724,6 @@
           utrWrap?.classList.remove("flex");
         }
 
-        // Metro-Rail Fill & Node States
         const fillPct = ((step - 1) / 4) * 100;
         document.getElementById("liveMetroFill").style.width = `${Math.max(8, fillPct)}%`;
         for (let i = 1; i <= 5; i++) {
@@ -2686,7 +2740,7 @@
         const inProg = withdrawalRequests.filter((r) => ["REQUESTED", "AUDITING", "APPROVED", "PROCESSING"].includes(String(r.status).toUpperCase()));
         const creditedSum = credited.reduce((s, r) => s + safeNum(r.net_amount, 0), 0);
         const inProgSum = inProg.reduce((s, r) => s + safeNum(r.gross_amount, 0), 0);
-        const estFeeSaved = Math.round((creditedSum + inProgSum) * 0.03); // vs typical 3% withdrawal fee platforms
+        const estFeeSaved = Math.round((creditedSum + inProgSum) * 0.03);
 
         document.getElementById("statTotalCredited").textContent = `₹${Math.round(creditedSum).toLocaleString("en-IN")}`;
         document.getElementById("statCreditedCount").textContent = `${credited.length} payout${credited.length === 1 ? "" : "s"}`;
@@ -2946,7 +3000,7 @@
       }
 
       function onWithdrawInputChanged() {
-        currentIdempotencyKey = ""; // Reset idempotency key whenever form values change
+        currentIdempotencyKey = "";
         renderLimitAndBreakdown();
         const check = validateWithdrawForm();
         const errEl = document.getElementById("amountErrorMsg");
@@ -2960,7 +3014,7 @@
           errEl.classList.add("hidden");
         }
 
-        btn.disabled = !check.ok;
+        btn.disabled = !check.ok || inFlight.has("submitWithdraw");
         if (!navigator.onLine) btnTxt.textContent = "Offline — Reconnect to Withdraw";
         else if (check.ok) btnTxt.textContent = `Withdraw ₹${formatInr(check.payload.net, 2)} Now`;
         else btnTxt.textContent = "Withdraw Winnings Now";
@@ -2968,6 +3022,7 @@
 
       function openConfirmWithdrawSheet() {
         doHaptic();
+        if (inFlight.has("submitWithdraw")) return;
         const check = validateWithdrawForm();
         if (!check.ok) {
           showToast(check.amountErr || check.fieldErr || "Complete all required payout fields.", true);
@@ -3112,7 +3167,6 @@
       async function handlePinCompleted(enteredPin) {
         if (inFlight.has("pinAction")) return;
 
-        // 1. Create PIN Step 1 -> Confirm
         if (pinMode === "create_1") {
           if (/^(\d)\1{3}$/.test(enteredPin) || enteredPin === "1234") {
             shakePinDots();
@@ -3130,7 +3184,6 @@
           return;
         }
 
-        // 2. Create PIN Step 2 -> Save Server Hash
         if (pinMode === "create_2") {
           if (enteredPin !== pinTempFirst) {
             shakePinDots();
@@ -3147,7 +3200,6 @@
           return;
         }
 
-        // 3. Rotate PIN Flow (Old -> New 1 -> New 2)
         if (pinMode === "rotate_old") {
           pinTempOld = enteredPin;
           pinMode = "rotate_new_1";
@@ -3186,7 +3238,6 @@
           return;
         }
 
-        // 4. Unlock Vault Flow
         if (pinMode === "verify_vault") {
           inFlight.add("pinAction");
           setVerifyOverlay(true, "Unlocking Vault", "Verifying server-hashed PIN...", false);
@@ -3220,7 +3271,6 @@
           return;
         }
 
-        // 5. Authorize Atomic Withdrawal Flow
         if (pinMode === "verify_withdraw") {
           await executeAtomicWithdrawal(enteredPin);
         }
@@ -3254,7 +3304,6 @@
           doHaptic("heavy");
           showToast(oldPin ? "Vault PIN updated securely!" : "4-Digit Security PIN created!");
 
-          // If user was mid-withdrawal, continue straight into payout execution
           if (pendingSubmitPayload) {
             await executeAtomicWithdrawal(newPin);
           }
@@ -3299,7 +3348,6 @@
             return;
           }
 
-          // Server Confirmed Atomic Deduction & Escrow Lock!
           setVerifyOverlay(true, "Payout Locked!", `Tracking ID ${res.request_id} created`, true);
           doHaptic("heavy");
 
@@ -3310,21 +3358,27 @@
             eta_label: res.eta_label || "2–24 Hours"
           };
 
-          // Reset Form & Idempotency
           pendingSubmitPayload = null;
           currentIdempotencyKey = "";
           document.getElementById("withdrawAmount").value = "";
           document.getElementById("saveAccountCheck").checked = false;
           toggleSaveLabelField();
 
-          // Passive Push Notification Confirmation
+          // Phase 2 Upgraded Forced Dedicated-App Push + In-App Realtime Mirror
           try {
             dbClient.functions.invoke("tournyx-push-notify", {
               body: {
                 target_emails: [normStr(currentUser.email)],
                 heading: `💸 Payout ${res.request_id} Logged!`,
                 content: `₹${formatInr(res.net_amount, 2)} queued for settlement (${res.eta_label}). Track live updates in Withdraw Vault.`,
-                url: "https://tournyx.in/withdraw.html"
+                web_url: "https://tournyx.in/withdraw.html",
+                app_url: "in.tournyx.app://open?page=withdraw.html",
+                notif_type: "payout_update",
+                reference_id: String(res.request_id || ""),
+                sender_name: "Tournyx Finance",
+                save_in_app: true,
+                force_native_push: true,
+                priority: 10
               }
             }).catch(() => {});
           } catch (e) {}
@@ -3345,6 +3399,7 @@
         } finally {
           inFlight.delete("submitWithdraw");
           inFlight.delete("pinAction");
+          onWithdrawInputChanged();
         }
       }
 
@@ -3723,8 +3778,7 @@
       function saveJsPdfCrossPlatform(doc, filename) {
         if (window.TournyxNative?.platform === "android" && typeof window.TournyxNative.saveFile === "function") {
           const dataUri = doc.output("datauristring");
-          window.TournyxNative.saveFile(filename, dataUri, "application/pdf");
-          return;
+          if (window.TournyxNative.saveFile(filename, dataUri, "application/pdf")) return;
         }
         doc.save(filename);
       }
@@ -3732,8 +3786,7 @@
       function saveCsvCrossPlatform(csvText, filename) {
         if (window.TournyxNative?.platform === "android" && typeof window.TournyxNative.saveFile === "function") {
           const b64 = btoa(unescape(encodeURIComponent(csvText)));
-          window.TournyxNative.saveFile(filename, `data:text/csv;base64,${b64}`, "text/csv");
-          return;
+          if (window.TournyxNative.saveFile(filename, `data:text/csv;base64,${b64}`, "text/csv")) return;
         }
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([csvText], { type: "text/csv;charset=utf-8;" }));
@@ -3758,13 +3811,19 @@
         });
       }
 
+      async function loadBrandLogoForPdf() {
+        return (await loadImageAsDataURL("logo-transparent.png"))
+          || (await loadImageAsDataURL("logo-full.png"))
+          || (await loadImageAsDataURL(CONFIG.TOURNYX_LOGO_URL));
+      }
+
       async function exportSinglePayoutReceiptPDF() {
         doHaptic();
         if (!window.jspdf?.jsPDF || !activeDetailReq) { showToast("PDF engine loading, retry in 1s.", true); return; }
         showToast("Generating Cryptographic Payout Receipt PDF...");
 
         const r = activeDetailReq;
-        const logoData = (await loadImageAsDataURL("logo-full.png")) || (await loadImageAsDataURL(CONFIG.TOURNYX_LOGO_URL));
+        const logoData = await loadBrandLogoForPdf();
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: "mm", format: "a5" });
 
@@ -3826,7 +3885,7 @@
         if (!window.jspdf?.jsPDF) { showToast("PDF engine loading, retry in 1s.", true); return; }
         showToast("Generating Executive A4 Payout Statement PDF...");
 
-        const logoData = (await loadImageAsDataURL("logo-full.png")) || (await loadImageAsDataURL(CONFIG.TOURNYX_LOGO_URL));
+        const logoData = await loadBrandLogoForPdf();
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: "mm", format: "a4" });
 
@@ -3918,9 +3977,15 @@
 
       function shareVictoryText(reqId, netAmt) {
         doHaptic();
-        const msg = `Just withdrew ₹${formatInr(netAmt, 0)} verified skill tournament winnings on Tournyx Esports with 0% withdrawal fee! ⚡🏆 (Ref: ${reqId})\nPlay daily cups at https://tournyx.in`;
-        if (navigator.share) navigator.share({ title: "Tournyx Esports Winnings Payout", text: msg }).catch(() => {});
-        else copyText(msg, "Victory Share Text");
+        const title = "Tournyx Esports Winnings Payout";
+        const text = `Just withdrew ₹${formatInr(netAmt, 0)} verified skill tournament winnings on Tournyx Esports with 0% withdrawal fee! ⚡🏆 (Ref: ${reqId})`;
+        const url = "https://tournyx.in/explore";
+        if (window.TournyxNative?.shareUniversal) {
+          window.TournyxNative.shareUniversal({ title, text, url });
+          return;
+        }
+        if (navigator.share) navigator.share({ title, text, url }).catch(() => {});
+        else copyText(`${text}\n\n👉 ${url}`, "Victory Share Text");
       }
 
       function shareActivePayoutVictory() {
@@ -3932,7 +3997,7 @@
       }
 
       // ============================================================================
-      // 10. UNIFIED 24/7 FINANCE CARE DESK (SYNCED WITH support_tickets)
+      // 10. UNIFIED 24/7 FINANCE CARE DESK
       // ============================================================================
       function updateSupportBadgeCount() {
         const openCount = mySupportTickets.filter((t) => String(t.status || "OPEN").toUpperCase() !== "RESOLVED").length;
@@ -4098,33 +4163,28 @@
       }
 
       // ============================================================================
-      // 11. DELEGATED SAFE EVENT LISTENERS, KEYBOARD PIN PAD & BOOT SEQUENCE
+      // 11. DELEGATED LISTENERS, KEYBOARD PIN PAD & CLEAN BOOT SEQUENCE
       // ============================================================================
       document.addEventListener("click", (e) => {
-        // Backdrop close
         if (e.target.classList.contains("sheet-overlay") && e.target.id) {
           closeModal(e.target.id);
           return;
         }
-        // Ledger card click -> Open Live Detail Timeline
         const reqCard = e.target.closest("[data-open-req-id]");
         if (reqCard) {
           openPayoutDetailById(reqCard.dataset.openReqId);
           return;
         }
-        // Vault actions (zero inline onclick XSS)
         const fillBtn = e.target.closest("[data-vault-fill]");
         if (fillBtn) { autofillFromVaultAccount(fillBtn.dataset.vaultFill); return; }
         const defBtn = e.target.closest("[data-vault-default]");
         if (defBtn) { mutateVaultAccount("set_default", defBtn.dataset.vaultDefault); return; }
         const delBtn = e.target.closest("[data-vault-delete]");
         if (delBtn) { mutateVaultAccount("delete", delBtn.dataset.vaultDelete); return; }
-        // Support ticket WhatsApp escalation
         const waBtn = e.target.closest("[data-sup-wa]");
         if (waBtn) { openDirectWhatsAppCare(waBtn.dataset.supWa, waBtn.dataset.supSubj); }
       });
 
-      // Physical Keyboard Support for Desktop 4-Digit PIN Pad & Escape Handling
       document.addEventListener("keydown", (e) => {
         const pinOpen = document.getElementById("securityPinModal")?.classList.contains("active");
         if (pinOpen) {
@@ -4132,8 +4192,7 @@
           if (e.key === "Backspace") { e.preventDefault(); backspacePinDigit(); return; }
           if (e.key === "Escape") { e.preventDefault(); closeModal("securityPinModal"); return; }
         } else if (e.key === "Escape") {
-          if (document.getElementById("commandDrawer")?.classList.contains("active")) toggleCommandDrawer(false);
-          else if (modalStack.length > 0) closeModal(modalStack[modalStack.length - 1]);
+          handleIntraWithdrawBack();
         }
       });
 
@@ -4145,8 +4204,13 @@
         document.getElementById("offlineBanner")?.classList.add("hidden");
         syncWithdrawData(false);
       });
+      window.addEventListener("message", (e) => {
+        if (e?.data?.type === "TX_TAB_ACTIVATED" && !isGuest) {
+          enforceSecureVaultScreen();
+          syncWithdrawData(false);
+        }
+      });
 
-      // Security: Immediately Auto-Lock Vault When App Goes to Background
       document.addEventListener("visibilitychange", () => {
         if (document.hidden && document.getElementById("savedVaultModal")?.classList.contains("active")) {
           lockAndCloseVaultModal();
@@ -4156,21 +4220,26 @@
       });
 
       window.addEventListener("pagehide", () => {
+        clearInterval(pingIntervalId);
         clearInterval(activePollTimer);
         clearInterval(vaultAutoLockInterval);
         clearPinLockoutTicker();
         clearTimeout(ifscLookupTimer);
+        clearTimeout(pageSwitchTimer);
         if (particleRafId) cancelAnimationFrame(particleRafId);
         if (balanceAnimRafId) cancelAnimationFrame(balanceAnimRafId);
         if (realtimeChannel && dbClient) { try { dbClient.removeChannel(realtimeChannel); } catch (e) {} }
       });
 
-      // Register Native App Shell Hardware Back Hook & Global Handlers
-      window.__txHandleWithdrawBack = () => handleUniversalBack();
+      // Hardware Back ONLY handles intra-page overlays/drawers -> returns false so app-shell pops real navHistory!
+      window.__txHandleWithdrawBack = handleIntraWithdrawBack;
+      window.__txHandlePageBack = handleIntraWithdrawBack;
+
       Object.assign(window, {
         toggleDesktopSidebar, handleProtectedNav, openSupportHubModal, logoutUser,
         toggleCommandDrawer, openVaultAccessFlow, openPinRotationFlow, exportPayoutStatementPDF,
-        handleUniversalBack, syncWithdrawData, cyclePerfTier, handleProfileClick,
+        handleHeaderBackClick, handleUniversalBack: handleHeaderBackClick,
+        syncWithdrawData, cyclePerfTier, handleProfileClick,
         openModal, closeModal, cancelActivePinnedRequest, openPinnedPayoutDetails, copyPinnedUtr,
         togglePrivacy, onWithdrawInputChanged, setMaxWithdrawAmount, addQuickAmount, setHalfWithdrawAmount,
         selectPayoutMethod, onUpiInputChanged, appendUpiSuffix, onBankFieldsChanged, onIfscInputChanged,
@@ -4182,9 +4251,9 @@
         openDirectWhatsAppCare, switchSupportTab, submitNewSupportTicket, shareLastOutcomeVictory, hideToast
       });
 
-      // Boot Sequence
       window.addEventListener("DOMContentLoaded", async () => {
         initDatabaseEngine();
+        enforceSecureVaultScreen();
         applyPerfTier(detectHardwarePerfTier(), false);
 
         if (localStorage.getItem("tournyx_sidebar_collapsed") === "true") {
@@ -4194,10 +4263,11 @@
         }
 
         measureRealPing();
-        setInterval(measureRealPing, 30000);
+        pingIntervalId = setInterval(measureRealPing, 30000);
         if (!navigator.onLine) document.getElementById("offlineBanner")?.classList.remove("hidden");
 
         hydrateHistoryFromCache();
+        revealWithdrawPageCleanly();
         await syncWithdrawData(false);
         initWithdrawRealtime();
 
