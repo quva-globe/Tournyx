@@ -12,6 +12,7 @@ const EXCLUDE_DIRS = new Set([
   ".well-known",
   "node_modules",
   "www",
+  "vendor", // CRITICAL: prevents stale root vendor/ from overwriting freshly compiled www/vendor/
   "android",
   "ios",
   "src-tauri",
@@ -63,22 +64,32 @@ function readAppVersionMeta() {
     try {
       const parsed = JSON.parse(fs.readFileSync(verPath, "utf8"));
       return {
-        version: String(parsed.latest_version || "11.4.0"),
-        buildCode: Number(parsed.build_code || 1140)
+        version: String(parsed.latest_version || "12.1.0"),
+        buildCode: Number(parsed.build_code || 1210)
       };
     } catch (e) {}
   }
-  return { version: "11.4.0", buildCode: 1140 };
+  return { version: "12.1.0", buildCode: 1210 };
+}
+
+function findRootTransparentLogo() {
+  for (const name of ["logo-transparent.png", "logo-transpernt.png"]) {
+    const candidate = path.join(ROOT, name);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).size > 2000) {
+      return candidate;
+    }
+  }
+  return null;
 }
 
 function ensureFramelessCutoutReady() {
-  const manualLogo = path.join(ROOT, "logo-transparent.png");
+  const manualLogo = findRootTransparentLogo();
   const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
 
-  if (fs.existsSync(manualLogo) && fs.statSync(manualLogo).size > 2000) {
+  if (manualLogo) {
     fs.mkdirSync(path.dirname(cleanCutout), { recursive: true });
     fs.copyFileSync(manualLogo, cleanCutout);
-    console.log("✅ Preserved clean manual logo-transparent.png (destructive cutout skipped).");
+    console.log(`✅ Preserved clean manual ${path.basename(manualLogo)} (destructive cutout skipped).`);
     return;
   }
 
@@ -122,6 +133,7 @@ function bundleLocalVendors() {
     videoCss: false
   };
 
+  // 1. Pre-compile Tailwind CSS locally into www/vendor/tournyx.min.css (eliminates runtime CDN lag!)
   const twInput = path.join(ROOT, "styles", "tailwind-input.css");
   const twOut = path.join(VENDOR_DIR, "tournyx.min.css");
   if (fs.existsSync(twInput)) {
@@ -134,22 +146,28 @@ function bundleLocalVendors() {
         cwd: ROOT,
         stdio: "inherit"
       });
-      flags.tailwind = fs.existsSync(twOut);
+      flags.tailwind = fs.existsSync(twOut) && fs.statSync(twOut).size > 1000;
     }
   }
+  if (!flags.tailwind) {
+    console.warn("⚠️ Pre-compiled Tailwind CSS was not built — check styles/tailwind-input.css and node_modules/tailwindcss.");
+  }
 
+  // 2. Local Supabase UMD Bundle
   const supaSrc = path.join(ROOT, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.js");
   if (fs.existsSync(supaSrc)) {
     fs.copyFileSync(supaSrc, path.join(VENDOR_DIR, "supabase.min.js"));
     flags.supabase = true;
   }
 
+  // 3. Local HLS.js Bundle
   const hlsSrc = path.join(ROOT, "node_modules", "hls.js", "dist", "hls.min.js");
   if (fs.existsSync(hlsSrc)) {
     fs.copyFileSync(hlsSrc, path.join(VENDOR_DIR, "hls.min.js"));
     flags.hls = true;
   }
 
+  // 4. Local Font Awesome Free CSS + Webfonts
   const faRoot = path.join(ROOT, "node_modules", "@fortawesome", "fontawesome-free");
   if (fs.existsSync(path.join(faRoot, "css", "all.min.css"))) {
     fs.mkdirSync(path.join(VENDOR_DIR, "fa", "css"), { recursive: true });
@@ -160,6 +178,7 @@ function bundleLocalVendors() {
     flags.fa = true;
   }
 
+  // 5. Mirror Stylesheets Identically Into BOTH www/vendor/ AND www/styles/ (Zero Drift!)
   const stylesOutDir = path.join(OUT_DIR, "styles");
   fs.mkdirSync(stylesOutDir, { recursive: true });
 
@@ -184,15 +203,27 @@ function bundleLocalVendors() {
 function patchHtmlForNative(html, flags, fileName) {
   let out = html;
   const lowerName = fileName.toLowerCase();
+  const isShell = lowerName === "app-shell.html";
 
+  // Remove Web-Only AdSense scripts inside Native Apps
   out = out.replace(/<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi, "");
   out = out.replace(/<meta[^>]*name=["']google-adsense-account["'][^>]*>\s*/gi, "");
 
+  // Strip slow runtime Tailwind CDN + inline config; keep exactly ONE pre-compiled vendor/tournyx.min.css link
   if (flags.tailwind) {
-    out = out.replace(/<script[^>]*cdn\.tailwindcss\.com[^>]*><\/script>\s*/gi, '<link rel="stylesheet" href="vendor/tournyx.min.css">\n');
+    out = out.replace(
+      /<link[^>]*href=["']\/?vendor\/tournyx\.min\.css(?:\?[^"']*)?["'][^>]*>\s*/gi,
+      '<link rel="stylesheet" href="vendor/tournyx.min.css">\n'
+    );
+    const alreadyHasCompiledTw = /href=["']vendor\/tournyx\.min\.css["']/i.test(out);
+    out = out.replace(
+      /<script[^>]*cdn\.tailwindcss\.com[^>]*><\/script>\s*/gi,
+      alreadyHasCompiledTw ? "" : '<link rel="stylesheet" href="vendor/tournyx.min.css">\n'
+    );
     out = out.replace(/<script[^>]*id=["']tailwind-config["'][^>]*>[\s\S]*?<\/script>\s*/gi, "");
   }
 
+  // Point external CDN SDKs to local bundled vendor files for 0ms offline/cold boot
   if (flags.supabase) {
     out = out.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2/gi, "vendor/supabase.min.js");
   }
@@ -203,13 +234,13 @@ function patchHtmlForNative(html, flags, fileName) {
     out = out.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/[^"']+\/css\/all\.min\.css/gi, "vendor/fa/css/all.min.css");
   }
   if (flags.themeCss) {
-    out = out.replace(/href=["']\/?styles\/tournyx-theme\.css["']/gi, 'href="vendor/tournyx-theme.css"');
+    out = out.replace(/href=["']\/?styles\/tournyx-theme\.css(?:\?[^"']*)?["']/gi, 'href="vendor/tournyx-theme.css"');
   }
   if (flags.appShellCss) {
-    out = out.replace(/href=["']\/?styles\/native-app-shell\.css["']/gi, 'href="vendor/native-app-shell.css"');
+    out = out.replace(/href=["']\/?styles\/native-app-shell\.css(?:\?[^"']*)?["']/gi, 'href="vendor/native-app-shell.css"');
   }
   if (flags.videoCss) {
-    out = out.replace(/href=["']\/?styles\/video-player\.css["']/gi, 'href="vendor/video-player.css"');
+    out = out.replace(/href=["']\/?styles\/video-player\.css(?:\?[^"']*)?["']/gi, 'href="vendor/video-player.css"');
   }
 
   // Rewrite extensionless /reels links & redirects to reels.html cleanly inside native bundle
@@ -220,11 +251,13 @@ function patchHtmlForNative(html, flags, fileName) {
   // Strip passive haptic calls inside showToast() so notifications/toasts never buzz randomly
   out = out.replace(/(function\s+showToast\s*\([^)]*\)\s*\{\s*)doHaptic\([^)]*\)\s*;/g, "$1");
 
-  const isShell = lowerName === "app-shell.html";
   const injections = [
     `<style id="tx-native-boot-lock">html,body{background-color:${isShell ? "#000000" : "#050508"}!important;color:#F8FAFC;}</style>`
   ];
 
+  if (!isShell && flags.tailwind && !out.includes("vendor/tournyx.min.css")) {
+    injections.push('<link rel="stylesheet" href="vendor/tournyx.min.css">');
+  }
   if (flags.themeCss && !out.includes("tournyx-theme.css")) {
     injections.push('<link rel="stylesheet" href="vendor/tournyx-theme.css">');
   }
@@ -325,18 +358,30 @@ function ensureOfflineFallbackPage() {
   fs.writeFileSync(offlineDst, offlineHtml, "utf8");
 }
 
-function verifyCriticalBundleFiles(meta) {
+function verifyCriticalBundleFiles(meta, flags) {
   const required = [
     "index.html",
     "app-shell.html",
     "login.html",
+    "explore.html",
+    "matches.html",
     "clans.html",
     "reels.html",
+    "withdraw.html",
     "offline.html",
     "native-bridge.js",
     "tournyx-voice.js",
-    "app-version.json"
+    "event-banners.json",
+    "app-version.json",
+    "logo-transparent.png",
+    "vendor/native-app-shell.css",
+    "styles/native-app-shell.css"
   ];
+
+  if (flags.tailwind) required.push("vendor/tournyx.min.css");
+  if (fs.existsSync(path.join(ROOT, "js", "tournyx-festival-banner.js"))) {
+    required.push("js/tournyx-festival-banner.js");
+  }
 
   const missing = required.filter((rel) => !fs.existsSync(path.join(OUT_DIR, rel)));
   if (missing.length > 0) {
@@ -355,10 +400,10 @@ const flags = bundleLocalVendors();
 copyTree(ROOT, OUT_DIR, flags);
 ensureOfflineFallbackPage();
 
-// Always prioritize clean manual logo-transparent.png
-const manualLogo = path.join(ROOT, "logo-transparent.png");
+// Always prioritize clean manual transparent logo into www/logo-transparent.png
+const manualLogo = findRootTransparentLogo();
 const cleanCutout = path.join(ROOT, "assets", "logo-transparent-clean.png");
-if (fs.existsSync(manualLogo) && fs.statSync(manualLogo).size > 2000) {
+if (manualLogo) {
   fs.copyFileSync(manualLogo, path.join(OUT_DIR, "logo-transparent.png"));
 } else if (fs.existsSync(cleanCutout)) {
   fs.copyFileSync(cleanCutout, path.join(OUT_DIR, "logo-transparent.png"));
@@ -387,12 +432,12 @@ fs.writeFileSync(
     version: appMeta.version,
     buildCode: appMeta.buildCode,
     builtAt: new Date().toISOString(),
-    assets: assetManifestList.slice(0, 180)
+    assets: assetManifestList.slice(0, 220)
   }, null, 2),
   "utf8"
 );
 
-verifyCriticalBundleFiles(appMeta);
+verifyCriticalBundleFiles(appMeta, flags);
 
 console.log(
   `✅ Tournyx v${appMeta.version} (build ${appMeta.buildCode}) www/ bundle ready: ` +
