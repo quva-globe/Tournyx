@@ -759,7 +759,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         // Smooth, power-efficient 60 FPS display mode (no Android Game Mode classification!)
-        activateNativeRefreshRate(false);
+        activateNativeRefreshRate(true);
         ensureRoomAlertChannel();
         if (isInstalledFromPlayStore()) {
             checkGooglePlayFlexibleUpdate();
