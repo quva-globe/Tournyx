@@ -136,34 +136,40 @@
     return seg.includes(".") ? seg : `${seg}.html`;
   }
 
-  // Boot top-level native launches inside persistent app-shell.html
-  if (isNative && window.self === window.top && !sessionStorage.getItem("tx_shell_bypass")) {
-    const file = currentPageFile();
-    const target = `${file}${window.location.search || ""}${window.location.hash || ""}`;
-    window.location.replace(`app-shell.html?page=${encodeURIComponent(target)}`);
-    return;
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "`": "&#x60;", "=": "&#x3D;"
+    }[s]));
   }
 
-  document.documentElement.dataset.txPlatform = platform;
-  document.documentElement.dataset.txNative = isNative ? "true" : "false";
-  if (isNative || isInShell) {
-    document.documentElement.classList.add("is-native-app");
-    document.documentElement.dataset.txDedicatedApp = "1";
-  }
-
-  if (isInShell) {
-    const syncDesktopShellClass = () => {
-      const isDeskViewport = (topWin?.innerWidth || window.innerWidth) >= 1024;
-      document.documentElement.classList.toggle("tx-in-desktop-shell", isDeskViewport);
-    };
-    syncDesktopShellClass();
-    window.addEventListener("resize", syncDesktopShellClass, { passive: true });
-  }
-
-  if (isInShell && currentPageFile() === "login.html") {
+  function isTrustedOrigin(origin) {
+    if (!origin || origin === "null" || origin === window.location.origin) return true;
     try {
-      window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin);
-    } catch (e) {}
+      const h = new URL(origin).hostname.toLowerCase();
+      return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
+    } catch (e) { return false; }
+  }
+
+  function safeStorageGet(key, fallback = null) {
+    try {
+      const v = window.localStorage.getItem(key);
+      return v === null || v === undefined || v === "undefined" ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  function safeStorageSet(key, val) {
+    try { window.localStorage.setItem(key, String(val)); return true; } catch (e) { return false; }
+  }
+
+  function safeStorageRemove(key) {
+    try { window.localStorage.removeItem(key); return true; } catch (e) { return false; }
+  }
+
+  function isLowDataMode() {
+    return safeStorageGet("tournyx_low_data") === "1" ||
+      safeStorageGet("tournyx_data_saver") === "true" ||
+      Boolean(navigator.connection?.saveData) ||
+      !navigator.onLine;
   }
 
   function getGameBoostInfo() {
@@ -175,20 +181,48 @@
     return { refreshRate: 60, gameMode: "SMOOTH_FLUID", hardwareAccelerated: true };
   }
 
-  try {
-    const boost = getGameBoostInfo();
-    if (boost?.refreshRate) document.documentElement.dataset.txRefreshHz = String(boost.refreshRate);
-  } catch (e) {}
-
-  function isLowDataMode() {
-    return localStorage.getItem("tournyx_low_data") === "1" ||
-      localStorage.getItem("tournyx_data_saver") === "true" ||
-      Boolean(navigator.connection?.saveData) ||
-      !navigator.onLine;
+  function syncDesktopShellClass() {
+    const isDeskViewport = (topWin?.innerWidth || window.innerWidth) >= 1024;
+    document.documentElement.classList.toggle("tx-in-desktop-shell", isDeskViewport);
   }
 
+  function bootstrapShellEnvironment() {
+    if (isNative && window.self === window.top && !sessionStorage.getItem("tx_shell_bypass")) {
+      const file = currentPageFile();
+      const target = `${file}${window.location.search || ""}${window.location.hash || ""}`;
+      window.location.replace(`app-shell.html?page=${encodeURIComponent(target)}`);
+      return false;
+    }
+
+    document.documentElement.dataset.txPlatform = platform;
+    document.documentElement.dataset.txNative = isNative ? "true" : "false";
+    if (isNative || isInShell) {
+      document.documentElement.classList.add("is-native-app");
+      document.documentElement.dataset.txDedicatedApp = "1";
+    }
+
+    if (isInShell) {
+      syncDesktopShellClass();
+      window.addEventListener("resize", syncDesktopShellClass, { passive: true });
+      if (currentPageFile() === "login.html") {
+        try {
+          window.parent.postMessage({ type: "TX_AUTH_SCREEN_ACTIVE", active: true }, window.location.origin);
+        } catch (e) {}
+      }
+    }
+
+    try {
+      const boost = getGameBoostInfo();
+      if (boost?.refreshRate) document.documentElement.dataset.txRefreshHz = String(boost.refreshRate);
+    } catch (e) {}
+
+    return true;
+  }
+
+  if (!bootstrapShellEnvironment()) return;
+
   // =========================================================================
-  // 0. TRUSTED-TAP-ONLY HAPTICS GATE
+  // 1. TRUSTED-TAP HAPTICS & FLUID TOUCH/SCROLL ENGINE
   // =========================================================================
   let lastTrustedTapAt = 0;
   let lastHapticFiredAt = 0;
@@ -196,21 +230,20 @@
   function markTrustedTap(ev) {
     if (ev && ev.isTrusted) lastTrustedTapAt = Date.now();
   }
-  window.addEventListener("pointerdown", markTrustedTap, { capture: true, passive: true });
-  window.addEventListener("touchstart", markTrustedTap, { capture: true, passive: true });
 
   function canFireHapticNow() {
     if (document.hidden || document.documentElement.classList.contains("tx-tab-frozen")) return false;
     if (document.documentElement.getAttribute("data-perf-tier") === "lite") return false;
-    if (localStorage.getItem("tournyx_haptics") === "false") return false;
+    if (safeStorageGet("tournyx_haptics") === "false") return false;
     const now = Date.now();
-    if (now - lastTrustedTapAt > 160) return false;
-    if (now - lastHapticFiredAt < 220) return false;
+    if (now - lastTrustedTapAt > 180) return false;
+    if (now - lastHapticFiredAt < 200) return false;
     return true;
   }
 
-  const origVibrate = typeof navigator.vibrate === "function" ? navigator.vibrate.bind(navigator) : null;
-  if (origVibrate && !navigator.__txVibrateGuarded) {
+  function installVibrateGuard() {
+    const origVibrate = typeof navigator.vibrate === "function" ? navigator.vibrate.bind(navigator) : null;
+    if (!origVibrate || navigator.__txVibrateGuarded) return;
     try {
       navigator.vibrate = function guardedVibrate(pattern) {
         if (!canFireHapticNow()) return false;
@@ -224,7 +257,10 @@
       };
       navigator.__txVibrateGuarded = true;
     } catch (e) {}
+    return origVibrate;
   }
+
+  const origVibrate = installVibrateGuard();
 
   function doNativeHaptic(style = "light") {
     if (!canFireHapticNow()) return;
@@ -239,9 +275,16 @@
     } catch (e) {}
   }
 
-  // =========================================================================
-  // 1. FLUID TOUCH & SCROLL ENGINE + DRAGGABLE VOICE STYLES
-  // =========================================================================
+  function emitShellToast(message, opts = {}) {
+    if (isInShell) {
+      window.parent.postMessage({ type: "TX_TOAST", message: String(message || ""), opts }, window.location.origin);
+      return;
+    }
+    if (typeof window.showToast === "function") {
+      window.showToast(String(message || ""), Boolean(opts.error || opts.warn));
+    }
+  }
+
   function injectTurboSmoothnessStyles() {
     if (document.getElementById("tx-turbo-smooth-css")) return;
     const style = document.createElement("style");
@@ -302,7 +345,6 @@
     `;
     (document.head || document.documentElement).appendChild(style);
   }
-  injectTurboSmoothnessStyles();
 
   function initScrollBoostAccelerator() {
     let scrollEndTimer = null;
@@ -324,15 +366,17 @@
         const frozen = Boolean(e.data.frozen);
         document.documentElement.classList.toggle("tx-tab-frozen", frozen);
         if (frozen && !hasActiveLocalVoiceOrScreen()) {
-          document.querySelectorAll("video").forEach((v) => {
-            try { if (!v.paused) v.pause(); } catch (err) {}
-          });
+          pauseAllPageVideos();
         }
       } else if (e?.data?.type === "TX_TAB_HIDDEN" && !hasActiveLocalVoiceOrScreen()) {
-        document.querySelectorAll("video").forEach((v) => {
-          try { if (!v.paused) v.pause(); } catch (err) {}
-        });
+        pauseAllPageVideos();
       }
+    });
+  }
+
+  function pauseAllPageVideos() {
+    document.querySelectorAll("video").forEach((v) => {
+      try { if (!v.paused) v.pause(); } catch (err) {}
     });
   }
 
@@ -357,7 +401,7 @@
   function detectHardwareTierAuto() {
     const reduce = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
     const saveData = Boolean(navigator.connection?.saveData);
-    if (reduce || saveData || localStorage.getItem("tournyx_psm") === "true") return "lite";
+    if (reduce || saveData || safeStorageGet("tournyx_psm") === "true") return "lite";
     const mem = Number(navigator.deviceMemory) || 4;
     const cores = Number(navigator.hardwareConcurrency) || 4;
     if (mem <= 2 || cores <= 4) return "lite";
@@ -365,26 +409,7 @@
   }
 
   function isAutoPerfEnabled() {
-    return localStorage.getItem("tournyx_perf_auto") !== "0";
-  }
-
-  function syncPerfTier(tierOverride, autoOverride) {
-    if (typeof autoOverride === "boolean") {
-      localStorage.setItem("tournyx_perf_auto", autoOverride ? "1" : "0");
-    }
-    const autoMode = isAutoPerfEnabled();
-    let t = tierOverride || (!autoMode ? localStorage.getItem("tournyx_perf_tier") : "") ||
-      (topWin?.document?.documentElement?.getAttribute("data-perf-tier")) || "";
-    if (!t || !["ultra", "balanced", "lite"].includes(t)) {
-      t = detectHardwareTierAuto();
-    }
-    document.documentElement.setAttribute("data-perf-tier", t);
-    try {
-      const allowHighHz = t !== "lite" && localStorage.getItem("tournyx_psm") !== "true";
-      androidBridge?.setHighRefreshRate?.(allowHighHz);
-    } catch (e) {}
-    updateGraphicsLabelsInDom();
-    return t;
+    return safeStorageGet("tournyx_perf_auto") !== "0";
   }
 
   function getGraphicsBadgeText() {
@@ -397,13 +422,32 @@
     document.querySelectorAll("[data-tx-gfx-label]").forEach((el) => { el.textContent = txt; });
   }
 
+  function syncPerfTier(tierOverride, autoOverride) {
+    if (typeof autoOverride === "boolean") {
+      safeStorageSet("tournyx_perf_auto", autoOverride ? "1" : "0");
+    }
+    const autoMode = isAutoPerfEnabled();
+    let t = tierOverride || (!autoMode ? safeStorageGet("tournyx_perf_tier") : "") ||
+      (topWin?.document?.documentElement?.getAttribute("data-perf-tier")) || "";
+    if (!t || !["ultra", "balanced", "lite"].includes(t)) {
+      t = detectHardwareTierAuto();
+    }
+    document.documentElement.setAttribute("data-perf-tier", t);
+    try {
+      const allowHighHz = t !== "lite" && safeStorageGet("tournyx_psm") !== "true";
+      androidBridge?.setHighRefreshRate?.(allowHighHz);
+    } catch (e) {}
+    updateGraphicsLabelsInDom();
+    return t;
+  }
+
   function cycleGraphicsMode() {
     doNativeHaptic("light");
     const curTier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
     const nextTier = curTier === "balanced" ? "lite" : (curTier === "lite" ? "ultra" : "balanced");
 
-    localStorage.setItem("tournyx_perf_auto", "0");
-    localStorage.setItem("tournyx_perf_tier", nextTier);
+    safeStorageSet("tournyx_perf_auto", "0");
+    safeStorageSet("tournyx_perf_tier", nextTier);
     syncPerfTier(nextTier, false);
     shellApi?.setPerfTier?.(nextTier, false);
     emitShellToast(
@@ -412,35 +456,8 @@
     );
   }
 
-  syncPerfTier();
-  window.addEventListener("tournyx:perf-tier-change", (e) => syncPerfTier(e?.detail?.tier, e?.detail?.auto));
-
-  function escapeHtml(str) {
-    return String(str ?? "").replace(/[&<>"'`=/]/g, (s) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "`": "&#x60;", "=": "&#x3D;"
-    }[s]));
-  }
-
-  function isTrustedOrigin(origin) {
-    if (!origin || origin === "null" || origin === window.location.origin) return true;
-    try {
-      const h = new URL(origin).hostname.toLowerCase();
-      return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
-    } catch (e) { return false; }
-  }
-
-  function emitShellToast(message, opts = {}) {
-    if (isInShell) {
-      window.parent.postMessage({ type: "TX_TOAST", message: String(message || ""), opts }, window.location.origin);
-      return;
-    }
-    if (typeof window.showToast === "function") {
-      window.showToast(String(message || ""), Boolean(opts.error || opts.warn));
-    }
-  }
-
   // =========================================================================
-  // 2. PERSISTENT OS STORAGE MIRROR, ATOMIC SIGN-OUT & SELF-HEALING WATCHDOG
+  // 2. STORAGE GUARD, ATOMIC SIGN-OUT, SELF-HEALER & SIDEBAR INJECTORS
   // =========================================================================
   const origSetItem = Storage.prototype.setItem;
   const origRemoveItem = Storage.prototype.removeItem;
@@ -470,31 +487,36 @@
     window.location.replace("login.html");
   }
 
-  Storage.prototype.setItem = function(key, value) {
-    origSetItem.call(this, key, value);
-    if (isCapacitor && this === window.localStorage && PERSISTED_KEYS.includes(key)) {
-      try { capObj?.Plugins?.Preferences?.set?.({ key, value: String(value) }); } catch (e) {}
-    }
-  };
+  function installStorageSyncHooks() {
+    if (Storage.prototype.__txNativeWrapped) return;
+    Storage.prototype.__txNativeWrapped = true;
 
-  Storage.prototype.removeItem = function(key) {
-    origRemoveItem.call(this, key);
-    if (this === window.localStorage) {
-      if (isCapacitor && PERSISTED_KEYS.includes(key)) {
-        try { capObj?.Plugins?.Preferences?.remove?.({ key }); } catch (e) {}
+    Storage.prototype.setItem = function(key, value) {
+      origSetItem.call(this, key, value);
+      if (isCapacitor && this === window.localStorage && PERSISTED_KEYS.includes(key)) {
+        try { capObj?.Plugins?.Preferences?.set?.({ key, value: String(value) }); } catch (e) {}
       }
-      if (isInShell && (key === "tournyx_user" || key === SUPABASE_AUTH_STORAGE_KEY) && currentPageFile() !== "login.html") {
+    };
+
+    Storage.prototype.removeItem = function(key) {
+      origRemoveItem.call(this, key);
+      if (this === window.localStorage) {
+        if (isCapacitor && PERSISTED_KEYS.includes(key)) {
+          try { capObj?.Plugins?.Preferences?.remove?.({ key }); } catch (e) {}
+        }
+        if (isInShell && (key === "tournyx_user" || key === SUPABASE_AUTH_STORAGE_KEY) && currentPageFile() !== "login.html") {
+          triggerAtomicSignOut();
+        }
+      }
+    };
+
+    Storage.prototype.clear = function() {
+      origClear.call(this);
+      if (this === window.localStorage && isInShell && currentPageFile() !== "login.html") {
         triggerAtomicSignOut();
       }
-    }
-  };
-
-  Storage.prototype.clear = function() {
-    origClear.call(this);
-    if (this === window.localStorage && isInShell && currentPageFile() !== "login.html") {
-      triggerAtomicSignOut();
-    }
-  };
+    };
+  }
 
   function initRuntimeSelfHealer() {
     const jsonKeys = [
@@ -504,8 +526,8 @@
     ];
     for (const k of jsonKeys) {
       try {
-        const raw = localStorage.getItem(k);
-        if (raw && raw !== "undefined" && raw !== "null") JSON.parse(raw);
+        const raw = safeStorageGet(k);
+        if (raw && raw !== "null") JSON.parse(raw);
       } catch (e) {
         if (k !== "tournyx_user") {
           try { origRemoveItem.call(window.localStorage, k); } catch (err) {}
@@ -528,7 +550,6 @@
     window.addEventListener("error", (ev) => reportErrorSilently("err", ev?.message || ""));
     window.addEventListener("unhandledrejection", (ev) => reportErrorSilently("rej", ev?.reason?.message || String(ev?.reason || "")));
   }
-  initRuntimeSelfHealer();
 
   const TournyxLoader = {
     bar() {},
@@ -537,13 +558,10 @@
   };
   window.TournyxLoader = TournyxLoader;
 
-  // =========================================================================
-  // 3. SIDEBAR / COMMAND DRAWER APP VERSION & GRAPHICS CARD
-  // =========================================================================
   function buildDrawerMetaCardElement() {
-    const highHz = localStorage.getItem("tournyx_game_mode_120hz") === "true";
+    const highHz = safeStorageGet("tournyx_game_mode_120hz") === "true";
     const platLabel = platform.toUpperCase() + (highHz ? " • MAX HZ" : " • FLUID");
-    const lowDataOn = localStorage.getItem("tournyx_low_data") === "1";
+    const lowDataOn = safeStorageGet("tournyx_low_data") === "1";
 
     const card = document.createElement("div");
     card.className = "tx-drawer-meta-card";
@@ -581,7 +599,7 @@
 
     card.querySelector("[data-tx-lowdata-toggle]")?.addEventListener("click", (e) => {
       e.stopPropagation();
-      const next = localStorage.getItem("tournyx_low_data") !== "1";
+      const next = safeStorageGet("tournyx_low_data") !== "1";
       window.TournyxNative?.setLowData?.(next);
       e.currentTarget.textContent = next ? "ON" : "OFF";
       e.currentTarget.style.background = next ? "rgba(251,191,36,0.24)" : "rgba(255,255,255,0.08)";
@@ -591,9 +609,7 @@
   }
 
   function injectSidebarVersionAndGraphics() {
-    const page = currentPageFile();
-    if (page === "login.html") return;
-
+    if (currentPageFile() === "login.html") return;
     const containers = [
       document.getElementById("commandDrawer"),
       document.querySelector(".command-drawer"),
@@ -609,8 +625,7 @@
 
   function mountDesktopPersistentSidebar() {
     const page = currentPageFile();
-    if (page === "login.html" || isInShell) return;
-    if (isMobileNative || window.innerWidth < 1024) return;
+    if (page === "login.html" || isInShell || isMobileNative || window.innerWidth < 1024) return;
     if (document.getElementById("desktopSidebar") || document.getElementById("tx-desktop-sidebar")) return;
 
     const activeId = page.replace(/\.html$/i, "") || "index";
@@ -649,108 +664,108 @@
   }
 
   // =========================================================================
-  // 4. DIRECT NATIVE ANDROID & iOS GEOLOCATION ENGINE
+  // 3. NATIVE GEOLOCATION & SUPABASE OAUTH BRIDGE
   // =========================================================================
   const pendingLocationQueue = [];
 
-  if (platform === "android" && androidBridge?.requestLocationAndFetch) {
-    window.addEventListener("tournyx:native-location", (e) => {
-      const d = e?.detail || {};
-      const pos = {
-        coords: {
-          latitude: Number(d.latitude),
-          longitude: Number(d.longitude),
-          accuracy: Number(d.accuracy) || 25,
-          altitude: null, altitudeAccuracy: null, heading: null, speed: null
-        },
-        timestamp: Number(d.timestamp) || Date.now()
-      };
-      while (pendingLocationQueue.length > 0) {
-        const item = pendingLocationQueue.shift();
-        clearTimeout(item.timer);
-        try { if (typeof item.successCb === "function") item.successCb(pos); } catch (err) {}
-      }
-    });
-
-    window.addEventListener("tournyx:native-location-error", (e) => {
-      const d = e?.detail || {};
-      const errObj = { code: Number(d.code) || 1, message: String(d.message || "Location permission required.") };
-      if (d.message) emitShellToast(d.message, { warn: true, key: "loc_err" });
-      while (pendingLocationQueue.length > 0) {
-        const item = pendingLocationQueue.shift();
-        clearTimeout(item.timer);
-        try { if (typeof item.errorCb === "function") item.errorCb(errObj); } catch (err) {}
-      }
-    });
-
-    const nativeAndroidGetCurrentPosition = function(successCb, errorCb, options) {
-      const timeoutMs = Math.min(20000, Math.max(9000, Number(options?.timeout) || 14000));
-      const entry = {
-        successCb,
-        errorCb,
-        timer: setTimeout(() => {
-          const idx = pendingLocationQueue.indexOf(entry);
-          if (idx >= 0) pendingLocationQueue.splice(idx, 1);
-          if (typeof errorCb === "function") errorCb({ code: 3, message: "Location request timed out. Please retry." });
-        }, timeoutMs)
-      };
-      pendingLocationQueue.push(entry);
+  function flushLocationQueue(pos, errObj) {
+    while (pendingLocationQueue.length > 0) {
+      const item = pendingLocationQueue.shift();
+      clearTimeout(item.timer);
       try {
-        androidBridge.requestLocationAndFetch();
-      } catch (err) {
-        clearTimeout(entry.timer);
-        const idx = pendingLocationQueue.indexOf(entry);
-        if (idx >= 0) pendingLocationQueue.splice(idx, 1);
-        if (typeof errorCb === "function") errorCb({ code: 2, message: "Could not start native location." });
-      }
-    };
-
-    try {
-      if (window.Geolocation?.prototype) {
-        Object.defineProperty(window.Geolocation.prototype, "getCurrentPosition", {
-          configurable: true, writable: true, value: nativeAndroidGetCurrentPosition
-        });
-      }
-      if (navigator.geolocation) navigator.geolocation.getCurrentPosition = nativeAndroidGetCurrentPosition;
-    } catch (e) {}
-
-    if (navigator.permissions?.query) {
-      const origPermQuery = navigator.permissions.query.bind(navigator.permissions);
-      navigator.permissions.query = function(desc) {
-        if (desc?.name === "geolocation") {
-          return Promise.resolve({ state: androidBridge.hasLocationAccess?.() ? "granted" : "prompt", onchange: null });
-        }
-        return origPermQuery(desc);
-      };
-    }
-  } else if (platform === "ios" && isCapacitor && navigator.geolocation) {
-    const nativeGeo = capObj?.Plugins?.Geolocation;
-    const origGetPos = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
-    if (nativeGeo?.getCurrentPosition) {
-      navigator.geolocation.getCurrentPosition = async function(successCb, errorCb, options) {
-        try {
-          let perm = await nativeGeo.checkPermissions?.();
-          if ((perm?.location || perm?.coarseLocation) !== "granted") perm = await nativeGeo.requestPermissions?.();
-          if ((perm?.location || perm?.coarseLocation) === "denied") {
-            if (typeof errorCb === "function") errorCb({ code: 1, message: "Location permission denied." });
-            return;
-          }
-          const pos = await nativeGeo.getCurrentPosition({
-            enableHighAccuracy: Boolean(options?.enableHighAccuracy),
-            timeout: Math.min(18000, Math.max(6000, Number(options?.timeout) || 12000)),
-            maximumAge: Number(options?.maximumAge) || 60000
-          });
-          if (typeof successCb === "function") successCb(pos);
-        } catch (err) {
-          origGetPos(successCb, errorCb, options);
-        }
-      };
+        if (pos && typeof item.successCb === "function") item.successCb(pos);
+        else if (errObj && typeof item.errorCb === "function") item.errorCb(errObj);
+      } catch (err) {}
     }
   }
 
-  // =========================================================================
-  // 5. 1-TAP NATIVE OAUTH
-  // =========================================================================
+  function installNativeGeolocationBridge() {
+    if (platform === "android" && androidBridge?.requestLocationAndFetch) {
+      window.addEventListener("tournyx:native-location", (e) => {
+        const d = e?.detail || {};
+        flushLocationQueue({
+          coords: {
+            latitude: Number(d.latitude),
+            longitude: Number(d.longitude),
+            accuracy: Number(d.accuracy) || 25,
+            altitude: null, altitudeAccuracy: null, heading: null, speed: null
+          },
+          timestamp: Number(d.timestamp) || Date.now()
+        }, null);
+      });
+
+      window.addEventListener("tournyx:native-location-error", (e) => {
+        const d = e?.detail || {};
+        if (d.message) emitShellToast(d.message, { warn: true, key: "loc_err" });
+        flushLocationQueue(null, { code: Number(d.code) || 1, message: String(d.message || "Location permission required.") });
+      });
+
+      const nativeAndroidGetCurrentPosition = function(successCb, errorCb, options) {
+        const timeoutMs = Math.min(20000, Math.max(9000, Number(options?.timeout) || 14000));
+        const entry = {
+          successCb,
+          errorCb,
+          timer: setTimeout(() => {
+            const idx = pendingLocationQueue.indexOf(entry);
+            if (idx >= 0) pendingLocationQueue.splice(idx, 1);
+            if (typeof errorCb === "function") errorCb({ code: 3, message: "Location request timed out. Please retry." });
+          }, timeoutMs)
+        };
+        pendingLocationQueue.push(entry);
+        try {
+          androidBridge.requestLocationAndFetch();
+        } catch (err) {
+          clearTimeout(entry.timer);
+          const idx = pendingLocationQueue.indexOf(entry);
+          if (idx >= 0) pendingLocationQueue.splice(idx, 1);
+          if (typeof errorCb === "function") errorCb({ code: 2, message: "Could not start native location." });
+        }
+      };
+
+      try {
+        if (window.Geolocation?.prototype) {
+          Object.defineProperty(window.Geolocation.prototype, "getCurrentPosition", {
+            configurable: true, writable: true, value: nativeAndroidGetCurrentPosition
+          });
+        }
+        if (navigator.geolocation) navigator.geolocation.getCurrentPosition = nativeAndroidGetCurrentPosition;
+      } catch (e) {}
+
+      if (navigator.permissions?.query) {
+        const origPermQuery = navigator.permissions.query.bind(navigator.permissions);
+        navigator.permissions.query = function(desc) {
+          if (desc?.name === "geolocation") {
+            return Promise.resolve({ state: androidBridge.hasLocationAccess?.() ? "granted" : "prompt", onchange: null });
+          }
+          return origPermQuery(desc);
+        };
+      }
+    } else if (platform === "ios" && isCapacitor && navigator.geolocation) {
+      const nativeGeo = capObj?.Plugins?.Geolocation;
+      const origGetPos = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      if (nativeGeo?.getCurrentPosition) {
+        navigator.geolocation.getCurrentPosition = async function(successCb, errorCb, options) {
+          try {
+            let perm = await nativeGeo.checkPermissions?.();
+            if ((perm?.location || perm?.coarseLocation) !== "granted") perm = await nativeGeo.requestPermissions?.();
+            if ((perm?.location || perm?.coarseLocation) === "denied") {
+              if (typeof errorCb === "function") errorCb({ code: 1, message: "Location permission denied." });
+              return;
+            }
+            const pos = await nativeGeo.getCurrentPosition({
+              enableHighAccuracy: Boolean(options?.enableHighAccuracy),
+              timeout: Math.min(18000, Math.max(6000, Number(options?.timeout) || 12000)),
+              maximumAge: Number(options?.maximumAge) || 60000
+            });
+            if (typeof successCb === "function") successCb(pos);
+          } catch (err) {
+            origGetPos(successCb, errorCb, options);
+          }
+        };
+      }
+    }
+  }
+
   function installSupabaseOAuthHook() {
     if (!isNative) return;
 
@@ -806,7 +821,7 @@
           if (urlParams.get("native_oauth") === "1" && !client.auth.__txOAuthFinalized) {
             client.auth.__txOAuthFinalized = true;
             const persist = () => {
-              const tok = localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
+              const tok = safeStorageGet(SUPABASE_AUTH_STORAGE_KEY);
               if (tok) capObj?.Plugins?.Preferences?.set?.({ key: SUPABASE_AUTH_STORAGE_KEY, value: tok });
             };
             if (pkceCode && typeof client.auth.exchangeCodeForSession === "function") {
@@ -833,11 +848,9 @@
       } catch (e) {}
     }
   }
-  installSupabaseOAuthHook();
 
   // =========================================================================
-  // 6. ALL-PAGE VOICE + ADAPTIVE LOW-LATENCY SCREEN SHARE + ANDROID INTERNAL
-  //    GAME AUDIO (PCM16 -> LIVE WEBRTC AUDIO TRACK) + SIMULTANEOUS MIC AUDIO
+  // 4. VOICE + ADAPTIVE SCREEN SHARE + ANDROID INTERNAL GAME AUDIO + WEBRTC
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
@@ -850,7 +863,7 @@
   let screenDrawBusy = false;
   let reusableFrameImg = null;
   let isScreenSharingNow = false;
-  let streamDeviceAudioEnabled = localStorage.getItem("tournyx_stream_device_audio") !== "false";
+  let streamDeviceAudioEnabled = safeStorageGet("tournyx_stream_device_audio") !== "false";
 
   let screenAudioCtx = null;
   let screenAudioGain = null;
@@ -864,6 +877,17 @@
       if (t && t.readyState === "live") return true;
     }
     return false;
+  }
+
+  function teardownAndroidScreenAudioPipeline() {
+    try { screenAudioCtx?.__txKeepAliveOsc?.stop?.(); } catch (e) {}
+    try { screenAudioTrack?.stop?.(); } catch (e) {}
+    try { screenAudioCtx?.close?.(); } catch (e) {}
+    screenAudioTrack = null;
+    screenAudioDest = null;
+    screenAudioGain = null;
+    screenAudioCtx = null;
+    screenAudioNextPlayTime = 0;
   }
 
   function createAndroidScreenAudioTrack() {
@@ -902,17 +926,6 @@
     }
   }
 
-  function teardownAndroidScreenAudioPipeline() {
-    try { screenAudioCtx?.__txKeepAliveOsc?.stop?.(); } catch (e) {}
-    try { screenAudioTrack?.stop?.(); } catch (e) {}
-    try { screenAudioCtx?.close?.(); } catch (e) {}
-    screenAudioTrack = null;
-    screenAudioDest = null;
-    screenAudioGain = null;
-    screenAudioCtx = null;
-    screenAudioNextPlayTime = 0;
-  }
-
   function feedAndroidPcm16Chunk(detail) {
     if (!detail?.pcm || !screenAudioCtx || !screenAudioGain || !streamDeviceAudioEnabled) return;
     try {
@@ -920,8 +933,7 @@
         screenAudioCtx.resume().catch(() => {});
       }
       const bin = atob(detail.pcm);
-      const byteLen = bin.length;
-      const sampleCount = Math.floor(byteLen / 2);
+      const sampleCount = Math.floor(bin.length / 2);
       if (sampleCount <= 0) return;
 
       const sr = Number(detail.sampleRate) || 48000;
@@ -951,7 +963,7 @@
 
   function setLocalStreamDeviceAudio(enabled) {
     streamDeviceAudioEnabled = Boolean(enabled);
-    try { localStorage.setItem("tournyx_stream_device_audio", streamDeviceAudioEnabled ? "true" : "false"); } catch (e) {}
+    safeStorageSet("tournyx_stream_device_audio", streamDeviceAudioEnabled ? "true" : "false");
     if (screenAudioGain && screenAudioCtx) {
       try { screenAudioGain.gain.setValueAtTime(streamDeviceAudioEnabled ? 1.0 : 0.0, screenAudioCtx.currentTime); } catch (e) {}
     }
@@ -986,7 +998,7 @@
         dtx: true,
         fec: true,
         echoCancellation: true,
-        noiseSuppression: localStorage.getItem("tournyx_voice_ns") !== "false",
+        noiseSuppression: safeStorageGet("tournyx_voice_ns") !== "false",
         autoGainControl: true
       },
       screenShare: profile
@@ -1046,13 +1058,12 @@
     }
     OrigPC.__txHqWrapped = true;
   }
-  installWebRtcHighQualityHook();
 
   function applyAutoPrivacyShield(active) {
     isScreenSharingNow = Boolean(active);
     if (isScreenSharingNow) {
       document.documentElement.classList.add("privacy-shield-on");
-    } else if (localStorage.getItem("tournyx_profile_privacy") !== "true") {
+    } else if (safeStorageGet("tournyx_profile_privacy") !== "true") {
       document.documentElement.classList.remove("privacy-shield-on");
     }
     if (shellApi) shellApi.setVoiceState({ sharing: isScreenSharingNow, deviceAudio: streamDeviceAudioEnabled });
@@ -1197,7 +1208,7 @@
           finalConstraints = Object.assign({}, constraints, {
             audio: {
               echoCancellation: true,
-              noiseSuppression: localStorage.getItem("tournyx_voice_ns") !== "false",
+              noiseSuppression: safeStorageGet("tournyx_voice_ns") !== "false",
               autoGainControl: true,
               sampleRate: 48000
             }
@@ -1304,11 +1315,8 @@
           reusableFrameImg.onerror = () => { screenDrawBusy = false; };
 
           screenStream = screenCanvas.captureStream(qos.maxFps || 28);
-
           const gameAudioTrack = createAndroidScreenAudioTrack();
-          if (gameAudioTrack) {
-            screenStream.addTrack(gameAudioTrack);
-          }
+          if (gameAudioTrack) screenStream.addTrack(gameAudioTrack);
 
           applyAutoPrivacyShield(true);
           emitShellToast(
@@ -1405,9 +1413,23 @@
       }
     });
   }
+
+  installStorageSyncHooks();
+  initRuntimeSelfHealer();
+  injectTurboSmoothnessStyles();
+  syncPerfTier();
+  installNativeGeolocationBridge();
+  installSupabaseOAuthHook();
   installNativeMediaAndVoiceBridge();
+  window.addEventListener("pointerdown", markTrustedTap, { capture: true, passive: true });
+  window.addEventListener("touchstart", markTrustedTap, { capture: true, passive: true });
+  window.addEventListener("tournyx:perf-tier-change", (e) => syncPerfTier(e?.detail?.tier, e?.detail?.auto));
+  // === END NATIVE-BRIDGE PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+ // Activate WebRTC High-Quality Screen Sender Hook defined in Part 1
+  installWebRtcHighQualityHook();
+
   // =========================================================================
-  // 6B. UNIVERSAL DRAGGABLE VOICE LAYOUT ENGINE (WORKS ON EVERY PAGE!)
+  // 5. UNIVERSAL DRAGGABLE VOICE DOCKS, IMAGE DECODING & SCROLL UNLOCKER
   // =========================================================================
   const VOICE_DOCK_POS_KEY = "tx_voice_dock_pos_v12";
 
@@ -1425,7 +1447,7 @@
 
   function applySavedVoiceDockPosition(el) {
     try {
-      const saved = JSON.parse(localStorage.getItem(VOICE_DOCK_POS_KEY) || "null");
+      const saved = JSON.parse(safeStorageGet(VOICE_DOCK_POS_KEY, "null") || "null");
       if (!saved || typeof saved.x !== "number" || typeof saved.y !== "number") return;
       const pos = clampVoiceDockPosition(el, saved.x, saved.y);
       el.style.left = `${pos.x}px`;
@@ -1488,7 +1510,7 @@
       if (moved) {
         el.classList.remove("tx-is-dragging");
         const r = el.getBoundingClientRect();
-        try { localStorage.setItem(VOICE_DOCK_POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (err) {}
+        safeStorageSet(VOICE_DOCK_POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) }));
         el.dataset.txJustDragged = "1";
         setTimeout(() => { delete el.dataset.txJustDragged; }, 160);
       }
@@ -1523,6 +1545,10 @@
     };
     bindAll();
     setTimeout(bindAll, 600);
+    // Watch direct children of body ONLY (zero subtree CPU overhead)
+    if (document.body) {
+      new MutationObserver(bindAll).observe(document.body, { childList: true });
+    }
   }
 
   function optimizeOffscreenImages() {
@@ -1538,8 +1564,30 @@
     setTimeout(apply, 900);
   }
 
+  function ensurePageScrollUnlocked() {
+    const page = currentPageFile();
+    if (page === "reels.html") return;
+    if (findVisibleFixedOverlays().length > 0) return;
+
+    document.documentElement.classList.remove("tx-tab-frozen", "overflow-hidden");
+    document.body.classList.remove("modal-open", "overflow-hidden", "tx-voice-locked", "tx-voice-room-open");
+
+    if (document.documentElement.style.overflow === "hidden") document.documentElement.style.overflow = "";
+    if (document.documentElement.style.overflowY === "hidden") document.documentElement.style.overflowY = "";
+    if (document.body.style.overflow === "hidden") document.body.style.overflow = "";
+    if (document.body.style.overflowY === "hidden") document.body.style.overflowY = "";
+    if (document.body.style.position === "fixed") document.body.style.position = "";
+    if (document.body.style.pointerEvents === "none") document.body.style.pointerEvents = "";
+
+    const mainEl = document.querySelector("main");
+    if (mainEl) {
+      if (mainEl.style.pointerEvents === "none") mainEl.style.pointerEvents = "";
+      mainEl.removeAttribute("inert");
+    }
+  }
+
   // =========================================================================
-  // 7. VIDEO SELF-HEAL + WINDOWS WEBVIEW2 BLACK-VIDEO RECOVERY + MINI-REEL PIP
+  // 6. VIDEO SELF-HEAL, WINDOWS WEBVIEW2 RECOVERY & IN-APP MINI-REEL PIP
   // =========================================================================
   function extractReelMetadataFromVideo(v) {
     const slide = v.closest?.("article, section, [data-reel-id], .reel-slide, .reel-item") || document;
@@ -1584,7 +1632,6 @@
       return Promise.resolve({ width: 240, height: 340 });
     };
   }
-  installInAppMiniReelPiP();
 
   function syncMediaSessionBranding(v) {
     try {
@@ -1764,6 +1811,16 @@
     sweep();
     setTimeout(sweep, 750);
 
+    // Watch newly appended slides ONLY on reels.html (direct children, zero global overhead)
+    if (page === "reels.html") {
+      let vTimer = null;
+      const scroller = document.getElementById("reelsSnapContainer") || document.body;
+      new MutationObserver(() => {
+        if (vTimer || document.documentElement.classList.contains("tx-tab-frozen")) return;
+        vTimer = setTimeout(() => { vTimer = null; sweep(); }, 340);
+      }).observe(scroller, { childList: true });
+    }
+
     window.addEventListener("message", (e) => {
       if (e?.data?.type === "TX_TAB_ACTIVATED") {
         setTimeout(sweep, 120);
@@ -1772,7 +1829,7 @@
   }
 
   // =========================================================================
-  // 8. ANDROID WEBVIEW MEDIA NORMALIZER & RESILIENT UPLOAD HELPER
+  // 7. ANDROID WEBVIEW MEDIA NORMALIZER & RESILIENT UPLOAD HELPER
   // =========================================================================
   const EXT_MIME_MAP = {
     mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime",
@@ -1830,19 +1887,19 @@
   }
 
   // =========================================================================
-  // 9. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" ENGINE
+  // 8. NEW-USER WELCOME + RETURNING PLAYER "WELCOME BACK" ENGINE
   // =========================================================================
   let welcomeCheckRunning = false;
 
   function dispatchWelcomeBackNotification(userObj) {
     const email = String(userObj?.email || "").trim().toLowerCase();
     if (!email || email === "guest@tournyx.com") return;
-    if (localStorage.getItem("tx_app_tour_v1_done") !== "1") return;
+    if (safeStorageGet("tx_app_tour_v1_done") !== "1") return;
 
     const wbKey = `tx_welcome_back_ts_${email}`;
-    const lastWb = Number(localStorage.getItem(wbKey) || 0);
+    const lastWb = Number(safeStorageGet(wbKey, "0") || 0);
     if (Date.now() - lastWb < 6 * 60 * 60 * 1000) return;
-    localStorage.setItem(wbKey, String(Date.now()));
+    safeStorageSet(wbKey, String(Date.now()));
 
     const ign = String(userObj.ign || userObj.username || "Player").trim() || "Player";
     const pts = Number(userObj.points || 0).toLocaleString("en-IN");
@@ -1864,12 +1921,12 @@
     if (currentPageFile() === "login.html") return;
 
     let user = null;
-    try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
+    try { user = JSON.parse(safeStorageGet("tournyx_user", "null") || "null"); } catch (e) {}
     const email = String(user?.email || "").trim().toLowerCase();
     if (!email || email === "guest@tournyx.com") return;
 
     const localNewWelcomeKey = `tx_welcome_done_${email}`;
-    if (localStorage.getItem(localNewWelcomeKey) === "1") {
+    if (safeStorageGet(localNewWelcomeKey) === "1") {
       dispatchWelcomeBackNotification(user);
       return;
     }
@@ -1891,7 +1948,7 @@
         body: JSON.stringify({ p_email: email, p_force_check_only: false })
       });
 
-      localStorage.setItem(localNewWelcomeKey, "1");
+      safeStorageSet(localNewWelcomeKey, "1");
 
       let isBrandNewUser = false;
       if (rpcRes.ok) {
@@ -1904,7 +1961,7 @@
         return;
       }
 
-      localStorage.setItem(`tx_welcome_back_ts_${email}`, String(Date.now()));
+      safeStorageSet(`tx_welcome_back_ts_${email}`, String(Date.now()));
       const ign = String(user.ign || user.username || "Athlete").trim() || "Athlete";
       const dossierId = String(user.invite_code || "TRNX-PRO").trim();
       const phone10 = String(user.phone || "").replace(/\D/g, "").slice(-10);
@@ -1949,11 +2006,11 @@
   }
 
   // =========================================================================
-  // 10. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT
+  // 9. SECURE PAYMENT & WITHDRAWAL ENVIRONMENT
   // =========================================================================
   function initSecurePaymentEnvironment() {
     const page = currentPageFile();
-    const userFlagOff = localStorage.getItem("tournyx_flag_secure") === "false";
+    const userFlagOff = safeStorageGet("tournyx_flag_secure") === "false";
     const isPayPage = !userFlagOff && SECURE_PAYMENT_PAGES.has(page);
 
     try { androidBridge?.setSecureScreen?.(isPayPage); } catch (e) {}
@@ -1995,7 +2052,7 @@
   }
 
   // =========================================================================
-  // 11. UNIVERSAL OVERLAY, BACK HANDLER & DOCK SYNC
+  // 10. UNIVERSAL OVERLAY, BACK HANDLER & DOCK SYNC
   // =========================================================================
   function isTrulyOnScreenOverlay(el) {
     if (!el || el.classList.contains("hidden")) return false;
@@ -2110,6 +2167,7 @@
     if (ytPlayer?.classList.contains("is-active")) {
       if (typeof window.TournyxVideoEngine?.close === "function") window.TournyxVideoEngine.close();
       else ytPlayer.classList.remove("is-active");
+      ensurePageScrollUnlocked();
       return true;
     }
 
@@ -2117,6 +2175,7 @@
     if (onb?.classList.contains("is-open")) {
       if (typeof window.appOnboardingBack === "function") window.appOnboardingBack();
       else onb.classList.remove("is-open");
+      ensurePageScrollUnlocked();
       return true;
     }
 
@@ -2124,6 +2183,7 @@
     if (drawer?.classList.contains("active")) {
       if (typeof window.toggleCommandDrawer === "function") window.toggleCommandDrawer(false);
       else drawer.classList.remove("active");
+      ensurePageScrollUnlocked();
       return true;
     }
 
@@ -2134,20 +2194,20 @@
       const top = sheets[sheets.length - 1];
       if (top.id && typeof window.closeModal === "function") {
         try { window.closeModal(top.id); } catch (e) {}
-        if (!isTrulyOnScreenOverlay(top)) return true;
+        if (!isTrulyOnScreenOverlay(top)) { ensurePageScrollUnlocked(); return true; }
       }
       top.classList.remove("active", "show", "is-active", "is-open");
-      document.body.classList.remove("modal-open");
+      ensurePageScrollUnlocked();
       return true;
     }
 
     const detailOverlay = document.querySelector("#tourneyDetailModal.active, .tourney-detail-overlay.active");
     if (detailOverlay) {
       if (typeof window.closeDetailModal === "function") {
-        try { window.closeDetailModal(); return true; } catch (e) {}
+        try { window.closeDetailModal(); ensurePageScrollUnlocked(); return true; } catch (e) {}
       }
       detailOverlay.classList.remove("active");
-      document.body.classList.remove("modal-open");
+      ensurePageScrollUnlocked();
       return true;
     }
 
@@ -2156,30 +2216,32 @@
       const top = overlays[overlays.length - 1];
       if (top.id === "ultimateSystemModal" && typeof window.TournyxEngineAPI?.closeEngineModal === "function") {
         window.TournyxEngineAPI.closeEngineModal();
+        ensurePageScrollUnlocked();
         return true;
       }
       if (top.id === "theaterPlayerModal" && typeof window.closeTheaterPlayer === "function") {
         window.closeTheaterPlayer();
+        ensurePageScrollUnlocked();
         return true;
       }
       if (top.id && typeof window.closeModal === "function") {
         try { window.closeModal(top.id); } catch (e) {}
-        if (!isTrulyOnScreenOverlay(top)) return true;
+        if (!isTrulyOnScreenOverlay(top)) { ensurePageScrollUnlocked(); return true; }
       }
       if (typeof window.closeModals === "function") {
         try { window.closeModals(); } catch (e) {}
-        if (!isTrulyOnScreenOverlay(top)) return true;
+        if (!isTrulyOnScreenOverlay(top)) { ensurePageScrollUnlocked(); return true; }
       }
 
       const closeBtn = top.querySelector(
         'button[aria-label*="Close" i], button[aria-label*="Back" i], [onclick*="close" i], .fa-xmark, .fa-times, .fa-arrow-left, .fa-chevron-left'
       )?.closest?.("button, a");
-      if (closeBtn) { closeBtn.click(); return true; }
+      if (closeBtn) { closeBtn.click(); ensurePageScrollUnlocked(); return true; }
 
       top.classList.remove("active", "show", "is-active", "is-open");
       top.classList.add("hidden");
       top.style.display = "none";
-      document.body.classList.remove("modal-open");
+      ensurePageScrollUnlocked();
       return true;
     }
 
@@ -2219,7 +2281,6 @@
         const t = String(ae.type || "").toLowerCase();
         if (!["checkbox", "radio", "range", "button", "submit"].includes(t)) return true;
       }
-      if (document.body.classList.contains("modal-open")) return true;
       if (isInsideClanDashboard()) return true;
       return findVisibleFixedOverlays().length > 0;
     };
@@ -2228,6 +2289,9 @@
       scanTimer = null;
       if (document.documentElement.classList.contains("tx-tab-frozen")) return;
       const hidden = detectShouldHideDock();
+      if (!hidden && document.body.classList.contains("modal-open")) {
+        ensurePageScrollUnlocked();
+      }
       if (hidden !== lastOverlayHidden) {
         lastOverlayHidden = hidden;
         window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden }, window.location.origin);
@@ -2248,6 +2312,7 @@
     window.addEventListener("message", (e) => {
       if (e?.data?.type === "TX_TAB_ACTIVATED") {
         lastOverlayHidden = null;
+        ensurePageScrollUnlocked();
         scheduleOverlayScan();
       }
     });
@@ -2295,7 +2360,7 @@
   }
 
   // =========================================================================
-  // 12. UNIVERSAL CLICKABLE HTTPS SHARE REWRITER
+  // 11. UNIVERSAL CLICKABLE HTTPS SHARE REWRITER
   // =========================================================================
   function normalizePublicShareStr(val) {
     if (typeof val !== "string") return val;
@@ -2327,20 +2392,24 @@
     return out.trim();
   }
 
-  if (navigator.share) {
-    const origShare = navigator.share.bind(navigator);
-    navigator.share = function(data) {
-      const clean = Object.assign({}, data || {});
-      if (clean.url) clean.url = normalizePublicShareStr(clean.url);
-      if (clean.text) clean.text = normalizePublicShareStr(clean.text);
-      return origShare(clean);
-    };
-  }
-  if (navigator.clipboard?.writeText) {
-    const origWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
-    navigator.clipboard.writeText = function(text) {
-      return origWriteText(normalizePublicShareStr(text));
-    };
+  function installShareSanitizers() {
+    if (navigator.share && !navigator.__txShareWrapped) {
+      const origShare = navigator.share.bind(navigator);
+      navigator.share = function(data) {
+        const clean = Object.assign({}, data || {});
+        if (clean.url) clean.url = normalizePublicShareStr(clean.url);
+        if (clean.text) clean.text = normalizePublicShareStr(clean.text);
+        return origShare(clean);
+      };
+      navigator.__txShareWrapped = true;
+    }
+    if (navigator.clipboard?.writeText && !navigator.clipboard.__txClipWrapped) {
+      const origWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = function(text) {
+        return origWriteText(normalizePublicShareStr(text));
+      };
+      navigator.clipboard.__txClipWrapped = true;
+    }
   }
 
   function sanitizeWhatsAppShareUrl(rawUrl) {
@@ -2357,7 +2426,7 @@
   }
 
   // =========================================================================
-  // 13. HOME REEL HANDOFF, EDGE SWIPE, SOFT PTR & LAUNCHER
+  // 12. ROUTE INTERCEPTORS, EDGE SWIPE, LAUNCHER & PUBLIC API REGISTRATION
   // =========================================================================
   function initNativeRouteInterceptors() {
     if (!isInShell) return;
@@ -2428,7 +2497,7 @@
     };
 
     window.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1 || document.body.classList.contains("modal-open") || findVisibleFixedOverlays().length > 0) {
+      if (e.touches.length !== 1 || findVisibleFixedOverlays().length > 0) {
         eligible = false;
         return;
       }
@@ -2443,7 +2512,7 @@
       eligible = false;
       const dx = (e.changedTouches[0]?.clientX || 0) - sx;
       const dy = Math.abs((e.changedTouches[0]?.clientY || 0) - sy);
-      if (Math.abs(dx) >= 96 && dy < 38) {
+      if (Math.abs(dx) >= 98 && dy < 36) {
         window.parent.postMessage({ type: "TX_STEP_TAB", delta: dx < 0 ? 1 : -1 }, window.location.origin);
       }
     }, { passive: true });
@@ -2503,7 +2572,7 @@
     if (roomId) {
       try { navigator.clipboard?.writeText?.(roomId); } catch (e) {}
     }
-    if (roomPass && androidBridge?.pinRoomPassword && localStorage.getItem("tournyx_room_pin_60s") !== "false") {
+    if (roomPass && androidBridge?.pinRoomPassword && safeStorageGet("tournyx_room_pin_60s") !== "false") {
       try { androidBridge.pinRoomPassword(game, roomId, roomPass, slotLabel); } catch (e) {}
     }
 
@@ -2535,102 +2604,131 @@
     return false;
   }
 
-  window.TournyxNative = {
-    version: APP_VERSION,
-    isNative,
-    isCapacitor,
-    isTauri,
-    isAppleNative,
-    isInShell,
-    platform,
-    loader: TournyxLoader,
-    haptic: doNativeHaptic,
-    signOut: triggerAtomicSignOut,
-    isHighSpecDevice,
-    getGameBoostInfo,
-    getQoSConfig: computeAdaptiveQoSConfig,
-    applyHighQualityScreenSender,
-    setStreamDeviceAudio: setLocalStreamDeviceAudio,
-    isStreamDeviceAudioEnabled: () => Boolean(streamDeviceAudioEnabled),
-    makeDraggableVoice: makeVoiceElementDraggable,
-    prepareUploadBlob,
-    uploadFileSafe,
-    normalizeShareLink: normalizePublicShareStr,
-    setDockHidden(hidden) {
-      if (isInShell) {
-        window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden) }, window.location.origin);
-      }
-    },
-    shareUniversal(payload = {}) {
-      if (shellApi?.shareUniversal) return shellApi.shareUniversal(payload);
-      const cleanUrl = normalizePublicShareStr(payload.url || `${PUBLIC_ORIGIN}/${currentPageFile()}`);
-      const cleanText = normalizePublicShareStr(payload.text || "Join me on Tournyx Esports!");
-      if (navigator.share) return navigator.share({ title: payload.title || "Tournyx Esports", text: cleanText, url: cleanUrl }).catch(() => false);
-      return navigator.clipboard?.writeText(`${cleanText}\n\n👉 ${cleanUrl}`).then(() => {
-        emitShellToast("Clickable link copied!");
-        return true;
-      }).catch(() => false);
-    },
-    notifyClanVoiceRoom(payload) {
-      if (isInShell) window.parent.postMessage({ type: "TX_CLAN_VOICE_CREATED", payload }, window.location.origin);
-    },
-    startTour() {
-      if (isInShell) window.parent.postMessage({ type: "TX_START_TOUR" }, window.location.origin);
-    },
-    isLowDataMode,
-    unlockUI: unlockFrozenVoiceUI,
-    cycleGraphicsMode,
-    notifyWelcomeBack: dispatchWelcomeBackNotification,
-    setLowData(enabled) {
-      const val = enabled ? "1" : "0";
-      localStorage.setItem("tournyx_low_data", val);
-      emitShellToast(enabled ? "Low-Data Saver ON — Stream & media capped" : "Low-Data Saver OFF — Full HD arena", { warn: Boolean(enabled), key: "low_data_t" });
-    },
-    setPerfTier(tier, isAuto = false) {
-      if (!isAuto && !["ultra", "balanced", "lite"].includes(tier)) return;
-      const resolved = isAuto ? detectHardwareTierAuto() : tier;
-      localStorage.setItem("tournyx_perf_auto", isAuto ? "1" : "0");
-      localStorage.setItem("tournyx_perf_tier", resolved);
-      syncPerfTier(resolved, isAuto);
-      shellApi?.setPerfTier?.(resolved, isAuto);
-    },
-    syncMatches(matches) {
-      if (Array.isArray(matches)) {
-        try { localStorage.setItem("tournyx_offline_matches_v10", JSON.stringify(matches.slice(0, 25))); } catch (e) {}
-      }
-    },
-    launchGame: launchGameNative,
-    openOfflineVault() {
-      if (isInShell) window.parent.postMessage({ type: "TX_OPEN_VAULT" }, window.location.origin);
-    },
-    saveFile(filename, dataUrlOrBase64, mimeType) {
-      if (platform === "android" && androidBridge?.saveBase64File) {
-        const ok = androidBridge.saveBase64File(filename || "Tournyx_File.png", dataUrlOrBase64 || "", mimeType || "application/octet-stream");
-        emitShellToast(ok ? `Saved ${filename} to Downloads/Tournyx` : "Could not save file.", { error: !ok });
-        return ok;
-      }
-      return false;
-    },
-    openExternal(rawUrl) {
-      const url = sanitizeWhatsAppShareUrl(rawUrl);
-      if (!url || !/^https?:\/\//i.test(url)) return;
-      if (platform === "android" && androidBridge?.openExternalUrl) {
-        androidBridge.openExternalUrl(url);
-        return;
-      }
-      if (isCapacitor && capObj?.Plugins?.Browser?.open) {
-        capObj.Plugins.Browser.open({ url, toolbarColor: "#000000" }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
-        return;
-      }
-      if (isTauri && (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__)?.invoke) {
-        (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__).invoke("plugin:opener|open_url", { url }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
-        return;
-      }
-      window.open(url, "_blank", "noopener,noreferrer");
-    },
-    navigate(href) { performSmoothNavigate(href); },
-    openCommandPalette() { toggleCommandPalette(true); }
-  };
+  function registerGlobalTournyxNativeApi() {
+    window.TournyxNative = {
+      version: APP_VERSION,
+      isNative,
+      isCapacitor,
+      isTauri,
+      isAppleNative,
+      isInShell,
+      platform,
+      loader: TournyxLoader,
+      haptic: doNativeHaptic,
+      signOut: triggerAtomicSignOut,
+      ensureScrollUnlocked: ensurePageScrollUnlocked,
+      isHighSpecDevice,
+      getGameBoostInfo,
+      getQoSConfig: computeAdaptiveQoSConfig,
+      applyHighQualityScreenSender,
+      setStreamDeviceAudio: setLocalStreamDeviceAudio,
+      isStreamDeviceAudioEnabled: () => Boolean(streamDeviceAudioEnabled),
+      makeDraggableVoice: makeVoiceElementDraggable,
+      prepareUploadBlob,
+      uploadFileSafe,
+      normalizeShareLink: normalizePublicShareStr,
+      setDockHidden(hidden) {
+        if (isInShell) {
+          window.parent.postMessage({ type: "TX_OVERLAY_STATE", hidden: Boolean(hidden) }, window.location.origin);
+        }
+      },
+      shareUniversal(payload = {}) {
+        if (shellApi?.shareUniversal) return shellApi.shareUniversal(payload);
+        const cleanUrl = normalizePublicShareStr(payload.url || `${PUBLIC_ORIGIN}/${currentPageFile()}`);
+        const cleanText = normalizePublicShareStr(payload.text || "Join me on Tournyx Esports!");
+        if (navigator.share) return navigator.share({ title: payload.title || "Tournyx Esports", text: cleanText, url: cleanUrl }).catch(() => false);
+        return navigator.clipboard?.writeText(`${cleanText}\n\n👉 ${cleanUrl}`).then(() => {
+          emitShellToast("Clickable link copied!");
+          return true;
+        }).catch(() => false);
+      },
+      notifyClanVoiceRoom(payload) {
+        if (isInShell) window.parent.postMessage({ type: "TX_CLAN_VOICE_CREATED", payload }, window.location.origin);
+      },
+      startTour() {
+        if (isInShell) window.parent.postMessage({ type: "TX_START_TOUR" }, window.location.origin);
+      },
+      isLowDataMode,
+      unlockUI: unlockFrozenVoiceUI,
+      cycleGraphicsMode,
+      notifyWelcomeBack: dispatchWelcomeBackNotification,
+      setLowData(enabled) {
+        safeStorageSet("tournyx_low_data", enabled ? "1" : "0");
+        emitShellToast(enabled ? "Low-Data Saver ON — Stream & media capped" : "Low-Data Saver OFF — Full HD arena", { warn: Boolean(enabled), key: "low_data_t" });
+      },
+      setPerfTier(tier, isAuto = false) {
+        if (!isAuto && !["ultra", "balanced", "lite"].includes(tier)) return;
+        const resolved = isAuto ? detectHardwareTierAuto() : tier;
+        safeStorageSet("tournyx_perf_auto", isAuto ? "1" : "0");
+        safeStorageSet("tournyx_perf_tier", resolved);
+        syncPerfTier(resolved, isAuto);
+        shellApi?.setPerfTier?.(resolved, isAuto);
+      },
+      syncMatches(matches) {
+        if (Array.isArray(matches)) {
+          safeStorageSet("tournyx_offline_matches_v10", JSON.stringify(matches.slice(0, 25)));
+        }
+      },
+      launchGame: launchGameNative,
+      openOfflineVault() {
+        if (isInShell) window.parent.postMessage({ type: "TX_OPEN_VAULT" }, window.location.origin);
+      },
+      saveFile(filename, dataUrlOrBase64, mimeType) {
+        if (platform === "android" && androidBridge?.saveBase64File) {
+          const ok = androidBridge.saveBase64File(filename || "Tournyx_File.png", dataUrlOrBase64 || "", mimeType || "application/octet-stream");
+          emitShellToast(ok ? `Saved ${filename} to Downloads/Tournyx` : "Could not save file.", { error: !ok });
+          return ok;
+        }
+        return false;
+      },
+      openExternal(rawUrl) {
+        const url = sanitizeWhatsAppShareUrl(rawUrl);
+        if (!url || !/^https?:\/\//i.test(url)) return;
+        if (platform === "android" && androidBridge?.openExternalUrl) {
+          androidBridge.openExternalUrl(url);
+          return;
+        }
+        if (isCapacitor && capObj?.Plugins?.Browser?.open) {
+          capObj.Plugins.Browser.open({ url, toolbarColor: "#000000" }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
+          return;
+        }
+        if (isTauri && (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__)?.invoke) {
+          (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__).invoke("plugin:opener|open_url", { url }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
+          return;
+        }
+        window.open(url, "_blank", "noopener,noreferrer");
+      },
+      navigate(href) { performSmoothNavigate(href); },
+      openCommandPalette() { toggleCommandPalette(true); }
+    };
+  }
+
+  // =========================================================================
+  // 13. DESKTOP COMMAND PALETTE, NATIVE LINK INTERCEPTORS & BULLETPROOF PTR
+  // =========================================================================
+  function renderCmdList(q) {
+    const list = document.getElementById("txCmdList");
+    if (!list) return;
+    const needle = String(q || "").trim().toLowerCase();
+    const rows = DESKTOP_SIDEBAR_ITEMS.filter((r) => !needle || r.label.toLowerCase().includes(needle));
+    list.innerHTML = rows.map((r) => `
+      <button type="button" data-cmd-href="${escapeHtml(r.href)}"
+        style="width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:none;background:transparent;color:#FFFFFF;display:flex;align-items:center;gap:12px;cursor:pointer;">
+        <i class="fa-solid ${escapeHtml(r.icon)}" style="width:20px;text-align:center;color:#38BDF8;"></i>
+        <div style="min-width:0;flex:1;font-size:13px;font-weight:700;">${escapeHtml(r.label)}</div>
+      </button>
+    `).join("") || '<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8;">No matching screens</div>';
+
+    list.querySelectorAll("button[data-cmd-href]").forEach((btn) => {
+      btn.addEventListener("mouseenter", () => { btn.style.background = "rgba(139,92,246,0.16)"; });
+      btn.addEventListener("mouseleave", () => { btn.style.background = "transparent"; });
+      btn.addEventListener("click", () => {
+        toggleCommandPalette(false);
+        if (isNative) performSmoothNavigate(btn.dataset.cmdHref);
+        else window.location.href = btn.dataset.cmdHref;
+      });
+    });
+  }
 
   function toggleCommandPalette(forceOpen) {
     let pal = document.getElementById("tx-cmd-palette");
@@ -2664,77 +2762,39 @@
     }
   }
 
-  function renderCmdList(q) {
-    const list = document.getElementById("txCmdList");
-    if (!list) return;
-    const needle = String(q || "").trim().toLowerCase();
-    const rows = DESKTOP_SIDEBAR_ITEMS.filter((r) => !needle || r.label.toLowerCase().includes(needle));
-    list.innerHTML = rows.map((r) => `
-      <button type="button" data-cmd-href="${escapeHtml(r.href)}"
-        style="width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:none;background:transparent;color:#FFFFFF;display:flex;align-items:center;gap:12px;cursor:pointer;">
-        <i class="fa-solid ${escapeHtml(r.icon)}" style="width:20px;text-align:center;color:#38BDF8;"></i>
-        <div style="min-width:0;flex:1;font-size:13px;font-weight:700;">${escapeHtml(r.label)}</div>
-      </button>
-    `).join("") || '<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8;">No matching screens</div>';
+  function installNativeLinkInterceptors() {
+    document.addEventListener("click", (e) => {
+      const anchor = e.target?.closest?.("a[href]");
+      if (!anchor || e.defaultPrevented) return;
+      const rawHref = anchor.getAttribute("href") || "";
 
-    list.querySelectorAll("button[data-cmd-href]").forEach((btn) => {
-      btn.addEventListener("mouseenter", () => { btn.style.background = "rgba(139,92,246,0.16)"; });
-      btn.addEventListener("mouseleave", () => { btn.style.background = "transparent"; });
-      btn.addEventListener("click", () => {
-        toggleCommandPalette(false);
-        if (isNative) performSmoothNavigate(btn.dataset.cmdHref);
-        else window.location.href = btn.dataset.cmdHref;
-      });
-    });
-  }
+      if (anchor.hasAttribute("download") && rawHref.startsWith("data:") && platform === "android" && androidBridge?.saveBase64File) {
+        e.preventDefault();
+        const mimeMatch = rawHref.match(/^data:([^;]+);/i);
+        window.TournyxNative.saveFile(anchor.getAttribute("download") || "Tournyx_Document.png", rawHref, mimeMatch?.[1] || "image/png");
+        return;
+      }
 
-  // Web Browser Boot
-  if (!isNative && !isInShell) {
-    window.addEventListener("DOMContentLoaded", () => {
-      initScrollBoostAccelerator();
-      optimizeOffscreenImages();
-      initUniversalDraggableVoiceDocks();
-      mountDesktopPersistentSidebar();
-      injectSidebarVersionAndGraphics();
-      document.addEventListener("keydown", (e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCommandPalette(); }
-        else if (e.key === "Escape" && document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
-      });
-    });
-    return;
-  }
-
-  document.addEventListener("click", (e) => {
-    const anchor = e.target?.closest?.("a[href]");
-    if (!anchor || e.defaultPrevented) return;
-    const rawHref = anchor.getAttribute("href") || "";
-
-    if (anchor.hasAttribute("download") && rawHref.startsWith("data:") && platform === "android" && androidBridge?.saveBase64File) {
+      if (/^(intent:|upi:|tez:|phonepe:|paytmmp:|bhim:|freefiremax:|freefireth:|pubg:|cod:|riotclient:|whatsapp:)/i.test(rawHref)) return;
+      const resolved = resolveLocalNativeHref(rawHref);
+      if (!resolved) return;
       e.preventDefault();
-      const mimeMatch = rawHref.match(/^data:([^;]+);/i);
-      window.TournyxNative.saveFile(anchor.getAttribute("download") || "Tournyx_Document.png", rawHref, mimeMatch?.[1] || "image/png");
-      return;
-    }
+      if (resolved.external) window.TournyxNative.openExternal(resolved.url);
+      else performSmoothNavigate(resolved.url);
+    }, false);
 
-    if (/^(intent:|upi:|tez:|phonepe:|paytmmp:|bhim:|freefiremax:|freefireth:|pubg:|cod:|riotclient:|whatsapp:)/i.test(rawHref)) return;
-    const resolved = resolveLocalNativeHref(rawHref);
-    if (!resolved) return;
-    e.preventDefault();
-    if (resolved.external) window.TournyxNative.openExternal(resolved.url);
-    else performSmoothNavigate(resolved.url);
-  }, false);
-
-  const origWindowOpen = window.open.bind(window);
-  window.open = function(url, target, features) {
-    const sanitized = sanitizeWhatsAppShareUrl(url);
-    const resolved = resolveLocalNativeHref(sanitized);
-    if (resolved) {
-      if (resolved.external) { window.TournyxNative.openExternal(resolved.url); return null; }
-      performSmoothNavigate(resolved.url);
-      return window;
-    }
-    return origWindowOpen(sanitized, target, features);
-  };
+    const origWindowOpen = window.open.bind(window);
+    window.open = function(url, target, features) {
+      const sanitized = sanitizeWhatsAppShareUrl(url);
+      const resolved = resolveLocalNativeHref(sanitized);
+      if (resolved) {
+        if (resolved.external) { window.TournyxNative.openExternal(resolved.url); return null; }
+        performSmoothNavigate(resolved.url);
+        return window;
+      }
+      return origWindowOpen(sanitized, target, features);
+    };
+  }
 
   function suppressDuplicateLoginSplash() {
     if (currentPageFile() !== "login.html") return;
@@ -2751,6 +2811,7 @@
     setTimeout(sweep, 120);
   }
 
+  // Self-styled fixed Pull-to-Refresh pill (immune to missing CSS or bottom-of-page flow leaks!)
   function initPullToRefresh() {
     if (!isMobileNative) return;
     const page = currentPageFile();
@@ -2759,17 +2820,41 @@
 
     const pill = document.createElement("div");
     pill.id = "tx-ptr-pill";
-    pill.innerHTML = '<i id="txPtrIcon" class="fa-solid fa-arrow-down" style="color:#38BDF8;transition:transform 0.16s ease;"></i><span id="txPtrText">Pull to refresh</span>';
+    pill.style.cssText =
+      "position:fixed;top:calc(env(safe-area-inset-top, 0px) + 12px);left:50%;" +
+      "transform:translate3d(-50%, -92px, 0);z-index:99950;padding:8px 16px;border-radius:9999px;" +
+      "background:rgba(16,19,36,0.96);border:1px solid rgba(56,189,248,0.55);color:#F8FAFC;" +
+      "font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:12px;font-weight:700;" +
+      "display:inline-flex;align-items:center;gap:8px;box-shadow:0 14px 32px rgba(0,0,0,0.85);" +
+      "opacity:0;visibility:hidden;pointer-events:none;will-change:transform,opacity;" +
+      "transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),opacity 0.16s ease;";
+    pill.innerHTML =
+      '<i id="txPtrIcon" class="fa-solid fa-arrow-down" style="color:#38BDF8;font-size:12px;transition:transform 0.16s ease;"></i>' +
+      '<span id="txPtrText" style="white-space:nowrap;">Pull to refresh</span>';
     document.body.appendChild(pill);
 
-    const THRESHOLD = 74;
+    const THRESHOLD = 72;
     let startY = 0, startX = 0, pullDist = 0, tracking = false, refreshing = false, detentFired = false;
+
+    const hidePillImmediately = () => {
+      pill.classList.remove("is-visible");
+      pill.style.opacity = "0";
+      pill.style.visibility = "hidden";
+      pill.style.transform = "translate3d(-50%, -92px, 0)";
+      const iconEl = pill.querySelector("#txPtrIcon");
+      const textEl = pill.querySelector("#txPtrText");
+      if (iconEl) {
+        iconEl.style.transform = "rotate(0deg)";
+        iconEl.className = "fa-solid fa-arrow-down";
+      }
+      if (textEl) textEl.textContent = "Pull to refresh";
+    };
 
     const getTrueScrollTop = (target) => {
       let top = Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
       let el = target;
       while (el && el !== document.body && el !== document.documentElement) {
-        if (el.scrollTop > 2) return el.scrollTop;
+        if (el.scrollTop > 1) return el.scrollTop;
         el = el.parentElement;
       }
       return top;
@@ -2785,13 +2870,15 @@
     async function executeSmartPageRefresh() {
       const iconEl = pill.querySelector("#txPtrIcon");
       const textEl = pill.querySelector("#txPtrText");
+      pill.style.visibility = "visible";
+      pill.style.opacity = "1";
+      pill.style.transform = "translate3d(-50%, 8px, 0)";
+      pill.classList.add("is-visible");
       if (iconEl) {
         iconEl.style.transform = "";
         iconEl.className = "fa-solid fa-rotate-right fa-spin";
       }
       if (textEl) textEl.textContent = "Refreshing...";
-      pill.style.transform = "translate3d(-50%, 10px, 0)";
-      pill.classList.add("is-visible");
 
       let ranHandler = false;
       try {
@@ -2834,21 +2921,14 @@
       if (textEl) textEl.textContent = ranHandler ? "Updated ✓" : "Synced ✓";
       if (iconEl) iconEl.className = "fa-solid fa-check";
       setTimeout(() => {
-        pill.classList.remove("is-visible");
-        pill.style.transform = "translate3d(-50%, -68px, 0)";
-        if (iconEl) iconEl.className = "fa-solid fa-arrow-down";
-        if (textEl) textEl.textContent = "Pull to refresh";
+        hidePillImmediately();
         refreshing = false;
-      }, 260);
+      }, 280);
     }
 
     window.addEventListener("touchstart", (e) => {
       if (refreshing || e.touches.length !== 1) return;
-      if (document.body.classList.contains("modal-open") || findVisibleFixedOverlays().length > 0) {
-        tracking = false;
-        return;
-      }
-      if (isBlockedStartTarget(e.target) || getTrueScrollTop(e.target) > 1) {
+      if (findVisibleFixedOverlays().length > 0 || isBlockedStartTarget(e.target) || getTrueScrollTop(e.target) > 1) {
         tracking = false;
         return;
       }
@@ -2864,25 +2944,24 @@
       const dy = e.touches[0].clientY - startY;
       const dx = Math.abs(e.touches[0].clientX - startX);
 
-      if (dy <= 10 || dx > dy * 1.15 || getTrueScrollTop(e.target) > 1) {
-        if (pullDist > 0) {
-          pill.classList.remove("is-visible");
-          pill.style.transform = "translate3d(-50%, -68px, 0)";
-        }
+      if (dy <= 12 || dx > dy * 0.9 || getTrueScrollTop(e.target) > 1) {
+        if (pullDist > 0) hidePillImmediately();
         pullDist = 0;
-        if (dx > dy) tracking = false;
+        if (dx > dy || dy < -4) tracking = false;
         return;
       }
 
-      if (dy > 24 && e.cancelable) e.preventDefault();
+      if (dy > 20 && e.cancelable) e.preventDefault();
 
-      pullDist = Math.min(110, Math.pow(Math.max(0, dy - 14), 0.88));
+      pullDist = Math.min(108, Math.pow(Math.max(0, dy - 12), 0.88));
       const ready = pullDist >= THRESHOLD;
       const iconEl = pill.querySelector("#txPtrIcon");
       const textEl = pill.querySelector("#txPtrText");
 
+      pill.style.visibility = "visible";
+      pill.style.opacity = String(Math.min(1, pullDist / 40));
+      pill.style.transform = `translate3d(-50%, ${Math.round(pullDist - 54)}px, 0)`;
       pill.classList.add("is-visible");
-      pill.style.transform = `translate3d(-50%, ${Math.round(pullDist - 52)}px, 0)`;
       if (iconEl) iconEl.style.transform = ready ? "rotate(180deg)" : "rotate(0deg)";
       if (textEl) textEl.textContent = ready ? "Release to refresh" : "Pull to refresh";
 
@@ -2900,14 +2979,14 @@
         doNativeHaptic("heavy");
         executeSmartPageRefresh();
       } else {
-        pill.classList.remove("is-visible");
-        pill.style.transform = "translate3d(-50%, -68px, 0)";
+        hidePillImmediately();
       }
       pullDist = 0;
     };
 
     window.addEventListener("touchend", finishPull, { passive: true });
-    window.addEventListener("touchcancel", finishPull, { passive: true });
+    window.addEventListener("touchcancel", () => { tracking = false; pullDist = 0; if (!refreshing) hidePillImmediately(); }, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && !refreshing) { tracking = false; pullDist = 0; hidePillImmediately(); } });
   }
 
   async function checkAppUpdateSoft() {
@@ -2939,6 +3018,30 @@
     } catch (e) {}
   }
 
+  // =========================================================================
+  // 14. CLEAN BOOTSTRAP SEQUENCE (WEB BROWSER + DEDICATED NATIVE APPS)
+  // =========================================================================
+  installInAppMiniReelPiP();
+  installShareSanitizers();
+  registerGlobalTournyxNativeApi();
+
+  if (!isNative && !isInShell) {
+    window.addEventListener("DOMContentLoaded", () => {
+      initScrollBoostAccelerator();
+      optimizeOffscreenImages();
+      initUniversalDraggableVoiceDocks();
+      mountDesktopPersistentSidebar();
+      injectSidebarVersionAndGraphics();
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCommandPalette(); }
+        else if (e.key === "Escape" && document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
+      });
+    });
+    return;
+  }
+
+  installNativeLinkInterceptors();
+
   function bootNativePage() {
     sessionStorage.removeItem("tx_force_fresh");
     const page = currentPageFile();
@@ -2967,6 +3070,7 @@
     }
     setTimeout(() => document.body.classList.remove("tx-page-entering"), 120);
 
+    ensurePageScrollUnlocked();
     initScrollBoostAccelerator();
     optimizeOffscreenImages();
     initUniversalDraggableVoiceDocks();
@@ -2984,7 +3088,7 @@
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && !hasActiveLocalVoiceOrScreen()) {
-        document.querySelectorAll("video").forEach((v) => { try { if (!v.paused) v.pause(); } catch (e) {} });
+        pauseAllPageVideos();
       }
     });
 
