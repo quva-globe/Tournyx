@@ -161,7 +161,7 @@
     return seg.includes(".") ? seg : `${seg}.html`;
   }
 
-  // Boot top-level native launches inside persistent app-shell.html
+  // Boot top-level native launches inside persistent app-shell.html (preserves cross-tab Voice & Mini-Reel)
   if (isNative && window.self === window.top && !sessionStorage.getItem("tx_shell_bypass")) {
     const file = currentPageFile();
     const target = `${file}${window.location.search || ""}${window.location.hash || ""}`;
@@ -1622,23 +1622,65 @@
     if (document.body) dragObs.observe(document.body, { childList: true });
   }
 
-  // Optimized: inspects ONLY newly added nodes instead of full-DOM scans
+  // =========================================================================
+  // 6C. HIGH-CONTENT LAZY IMAGE & OFFSCREEN MEDIA ENGINE
+  //     Enforces lazy loading + async decode + pauses off-screen videos
+  // =========================================================================
+  let mediaLazyObserver = null;
+
+  function getMediaLazyObserver() {
+    if (mediaLazyObserver || typeof IntersectionObserver === "undefined") return mediaLazyObserver;
+    mediaLazyObserver = new IntersectionObserver((entries) => {
+      for (let i = 0; i < entries.length; i++) {
+        const en = entries[i];
+        const el = en.target;
+        if (el.tagName === "VIDEO" && !en.isIntersecting && !el.paused) {
+          try { el.pause(); } catch (e) {}
+        }
+      }
+    }, { rootMargin: "220px 0px", threshold: 0.01 });
+    return mediaLazyObserver;
+  }
+
+  function enhanceSingleImage(img) {
+    if (!img || img.__txLazyReady) return;
+    img.__txLazyReady = true;
+    const isPriority = Boolean(
+      img.closest("header") ||
+      img.classList.contains("tx-splash-emblem-img") ||
+      img.id === "headerProfilePic"
+    );
+    if (isPriority) {
+      img.setAttribute("decoding", "sync");
+      img.setAttribute("fetchpriority", "high");
+      return;
+    }
+    if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
+    if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
+    if (!img.getAttribute("fetchpriority")) img.setAttribute("fetchpriority", "low");
+  }
+
   function applyImgAttrs(node) {
     if (!node || node.nodeType !== 1) return;
     if (node.tagName === "IMG") {
-      if (!node.closest("header") && !node.classList.contains("tx-splash-emblem-img")) {
-        if (!node.getAttribute("decoding")) node.setAttribute("decoding", "async");
-        if (!node.getAttribute("loading")) node.setAttribute("loading", "lazy");
-      }
+      enhanceSingleImage(node);
       return;
     }
     const imgs = node.querySelectorAll?.("img");
-    if (!imgs || !imgs.length) return;
-    for (let i = 0; i < imgs.length; i++) {
-      const img = imgs[i];
-      if (img.closest("header") || img.classList.contains("tx-splash-emblem-img")) continue;
-      if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
-      if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
+    if (imgs && imgs.length) {
+      for (let i = 0; i < imgs.length; i++) enhanceSingleImage(imgs[i]);
+    }
+    if (isMobileNative && currentPageFile() !== "reels.html") {
+      const obs = getMediaLazyObserver();
+      const vids = node.querySelectorAll?.("video");
+      if (obs && vids && vids.length) {
+        for (let i = 0; i < vids.length; i++) {
+          if (!vids[i].__txObsBound) {
+            vids[i].__txObsBound = true;
+            obs.observe(vids[i]);
+          }
+        }
+      }
     }
   }
 
@@ -1660,7 +1702,7 @@
         batchTimer = null;
         pendingNodes.forEach(applyImgAttrs);
         pendingNodes.clear();
-      }, 320);
+      }, 280);
     });
     imgObs.observe(document.body, { childList: true, subtree: true });
   }
@@ -2325,7 +2367,6 @@
       }
     }, true);
 
-    // Mobile Dock Overlay Sync ONLY (Zero getComputedStyle / Zero click layout thrashing!)
     if (!isInShell || !isMobileNative || page === "login.html") return;
 
     let lastOverlayHidden = null;
@@ -2357,7 +2398,6 @@
       scanRaf = requestAnimationFrame(runOverlayScan);
     };
 
-    // Watch ONLY body class (NO subtree, NO style attribute, NO click thrash!)
     const bodyObs = new MutationObserver(scheduleOverlayScan);
     bodyObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
@@ -2475,7 +2515,7 @@
   }
 
   // =========================================================================
-  // 13. HOME REEL HANDOFF, ZERO-REFLOW EDGE SWIPE & 100% PASSIVE PTR
+  // 13. HOME REEL HANDOFF, ZERO-REFLOW EDGE SWIPE & ROUTE HELPERS
   // =========================================================================
   function initNativeRouteInterceptors() {
     if (!isInShell) return;
@@ -2527,7 +2567,6 @@
     }
   }
 
-  // Fast selector-only check: ZERO getComputedStyle / ZERO scrollWidth reflows on touchstart!
   const HORIZONTAL_BLOCK_SELECTOR = [
     ".overflow-x-auto",
     ".no-scrollbar",
@@ -2889,13 +2928,53 @@
   }
 
   // =========================================================================
-  // 100% PASSIVE PULL-TO-REFRESH (NEVER BLOCKS ANDROID SCROLL COMPOSITOR!)
+  // 14. FIXED 100% PASSIVE PULL-TO-REFRESH (WORKS ON HOME, EXPLORE, CLANS,
+  //     MATCHES & PROFILE — SELF-CONTAINED FIXED CSS NEVER CRASHES TO BOTTOM)
   // =========================================================================
   function initPullToRefresh() {
     if (!isMobileNative) return;
     const page = currentPageFile();
     if (page === "reels.html" || page === "login.html") return;
     if (document.getElementById("tx-ptr-pill")) return;
+
+    if (!document.getElementById("tx-ptr-self-css")) {
+      const st = document.createElement("style");
+      st.id = "tx-ptr-self-css";
+      st.textContent = `
+        #tx-ptr-pill {
+          position: fixed !important;
+          top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+          left: 50% !important;
+          right: auto !important;
+          bottom: auto !important;
+          margin: 0 !important;
+          transform: translate3d(-50%, -92px, 0);
+          z-index: 99950 !important;
+          padding: 8px 16px !important;
+          border-radius: 9999px !important;
+          background: rgba(16, 19, 36, 0.96) !important;
+          border: 1px solid rgba(56, 189, 248, 0.52) !important;
+          color: #F8FAFC !important;
+          font-family: "Plus Jakarta Sans", "Inter", sans-serif !important;
+          font-size: 12px !important;
+          font-weight: 700 !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 8px !important;
+          white-space: nowrap !important;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.80) !important;
+          opacity: 0;
+          visibility: hidden;
+          pointer-events: none !important;
+          transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, visibility 0.16s ease;
+        }
+        #tx-ptr-pill.is-visible {
+          opacity: 1 !important;
+          visibility: visible !important;
+        }
+      `;
+      (document.head || document.documentElement).appendChild(st);
+    }
 
     const pill = document.createElement("div");
     pill.id = "tx-ptr-pill";
@@ -2904,16 +2983,21 @@
 
     const iconEl = pill.querySelector("#txPtrIcon");
     const textEl = pill.querySelector("#txPtrText");
-    const THRESHOLD = 78;
+    const THRESHOLD = 74;
     let startY = 0, startX = 0, pullDist = 0, tracking = false, refreshing = false, detentFired = false;
     let paintRaf = null;
 
-    const getScrollY = () => Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0);
+    const getScrollY = () => Math.max(
+      window.scrollY || 0,
+      document.documentElement.scrollTop || 0,
+      document.body.scrollTop || 0
+    );
 
+    // Allow vertical pull on Home Festival Banner & Hero Stage; block only inputs/modals/inner sheets
     const isBlockedStartTarget = (target) => {
       if (!target) return true;
       return Boolean(target.closest(
-        'input, textarea, select, [data-tx-voice-draggable="1"], #tx-festival-spotlight, #tx-gaming-hero-stage, .sheet-overlay.active, .cmd-modal-overlay.active, .modal.active, .sheet-body, .cmd-modal-body'
+        'input, textarea, select, [data-tx-voice-draggable="1"], .sheet-overlay.active, .cmd-modal-overlay.active, .modal.active, .sheet-body, .cmd-modal-body'
       ));
     };
 
@@ -2922,15 +3006,29 @@
       if (refreshing) return;
       if (dist <= 0) {
         pill.classList.remove("is-visible");
-        pill.style.transform = "translate3d(-50%, -68px, 0)";
+        pill.style.transform = "translate3d(-50%, -92px, 0)";
         return;
       }
       const ready = dist >= THRESHOLD;
       pill.classList.add("is-visible");
-      pill.style.transform = `translate3d(-50%, ${Math.round(dist - 52)}px, 0)`;
+      pill.style.transform = `translate3d(-50%, ${Math.round(dist - 50)}px, 0)`;
       if (iconEl) iconEl.style.transform = ready ? "rotate(180deg)" : "rotate(0deg)";
       if (textEl) textEl.textContent = ready ? "Release to refresh" : "Pull to refresh";
     };
+
+    function findHeaderRefreshButton() {
+      const explicit = document.querySelector("#syncSpinIcon")?.closest("button");
+      if (explicit && !explicit.disabled) return explicit;
+      const hdrBtns = document.querySelectorAll("header button");
+      for (const b of hdrBtns) {
+        if (b.disabled) continue;
+        const t = `${b.getAttribute("title") || ""} ${b.getAttribute("aria-label") || ""}`.toLowerCase();
+        if (t.includes("refresh") || t.includes("sync") || b.querySelector(".fa-rotate, .fa-arrows-rotate, .fa-rotate-right")) {
+          return b;
+        }
+      }
+      return null;
+    }
 
     async function executeSmartPageRefresh() {
       if (iconEl) {
@@ -2945,15 +3043,16 @@
       try {
         const directSyncFns = [
           window.__txPullRefresh,
+          window.loadSuperAppHome ? () => window.loadSuperAppHome() : null,
           window.syncRegisteredMatches ? () => window.syncRegisteredMatches(true) : null,
-          window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
-          window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null,
-          window.loadAllTournaments ? () => window.loadAllTournaments(true) : null,
-          window.fetchTournaments ? () => window.fetchTournaments(true) : null,
           window.syncAllClanData ? () => window.syncAllClanData(true) : null,
           window.syncClansData ? () => window.syncClansData(true) : null,
+          window.loadAllTournaments ? () => window.loadAllTournaments(true) : null,
+          window.fetchTournaments ? () => window.fetchTournaments(true) : null,
           window.loadProfileData ? () => window.loadProfileData(true) : null,
-          window.TournyxCache?.softRefresh ? () => window.TournyxCache.softRefresh() : null
+          window.syncProfileData ? () => window.syncProfileData(true) : null,
+          window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
+          window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null
         ].filter((fn) => typeof fn === "function");
 
         if (directSyncFns.length > 0) {
@@ -2963,19 +3062,21 @@
             new Promise((r) => setTimeout(r, 2200))
           ]);
         } else {
-          const syncBtn = document.querySelector("#syncSpinIcon")?.closest("button");
-          if (syncBtn && !syncBtn.disabled) {
+          const hdrSyncBtn = findHeaderRefreshButton();
+          if (hdrSyncBtn) {
             ranHandler = true;
-            syncBtn.click();
-            await new Promise((r) => setTimeout(r, 650));
+            hdrSyncBtn.click();
+            await new Promise((r) => setTimeout(r, 750));
+          } else if (typeof window.TournyxCache?.softRefresh === "function") {
+            ranHandler = true;
+            await Promise.race([
+              Promise.resolve().then(() => window.TournyxCache.softRefresh()),
+              new Promise((r) => setTimeout(r, 2200))
+            ]);
           } else {
-            const ev = new CustomEvent("tournyx:pull-refresh", { cancelable: true });
-            window.dispatchEvent(ev);
+            window.dispatchEvent(new CustomEvent("tournyx:pull-refresh", { cancelable: true }));
             window.dispatchEvent(new Event("online"));
-            if (!ev.defaultPrevented && isInShell) {
-              window.parent.postMessage({ type: "TX_SOFT_RELOAD_TAB", page }, MSG_ORIGIN);
-            }
-            await new Promise((r) => setTimeout(r, 550));
+            await new Promise((r) => setTimeout(r, 650));
           }
         }
       } catch (e) {}
@@ -2984,7 +3085,7 @@
       if (iconEl) iconEl.className = "fa-solid fa-check";
       setTimeout(() => {
         pill.classList.remove("is-visible");
-        pill.style.transform = "translate3d(-50%, -68px, 0)";
+        pill.style.transform = "translate3d(-50%, -92px, 0)";
         if (iconEl) iconEl.className = "fa-solid fa-arrow-down";
         if (textEl) textEl.textContent = "Pull to refresh";
         refreshing = false;
@@ -2993,7 +3094,7 @@
 
     window.addEventListener("touchstart", (e) => {
       if (refreshing || e.touches.length !== 1) return;
-      if (hasFastActiveOverlay() || getScrollY() > 1 || isBlockedStartTarget(e.target)) {
+      if (hasFastActiveOverlay() || getScrollY() > 2 || isBlockedStartTarget(e.target)) {
         tracking = false;
         return;
       }
@@ -3004,18 +3105,18 @@
       tracking = true;
     }, { passive: true });
 
-    // Strictly PASSIVE touchmove: compositor scrolls immediately with zero JS wait!
+    // Strictly PASSIVE touchmove: compositor scrolls immediately with zero JS stall
     window.addEventListener("touchmove", (e) => {
       if (!tracking || refreshing || e.touches.length !== 1) return;
       const dy = e.touches[0].clientY - startY;
       const dx = Math.abs(e.touches[0].clientX - startX);
 
-      if (dy <= 14 || dx > dy * 0.9 || getScrollY() > 1) {
+      if (dy <= 14 || dx > dy * 0.85 || getScrollY() > 2) {
         if (pullDist > 0) {
           pullDist = 0;
           if (!paintRaf) paintRaf = requestAnimationFrame(() => paintPill(0));
         }
-        if (dy < -4 || dx > dy) tracking = false;
+        if (dy < -4 || dx > dy * 0.85) tracking = false;
         return;
       }
 
@@ -3046,6 +3147,93 @@
 
     window.addEventListener("touchend", finishPull, { passive: true });
     window.addEventListener("touchcancel", finishPull, { passive: true });
+  }
+
+  // =========================================================================
+  // 15. ATOMIC CONTENT-READY GATE (HOLDS LIGHT-BLUR LOADER UNTIL DATA PAINTS)
+  // =========================================================================
+  function signalWhenContentTrulyReady(page) {
+    if (!isInShell) return;
+    window.__txContentReadyHooked = true;
+    let signaled = false;
+
+    const fireReady = () => {
+      if (signaled) return;
+      signaled = true;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          try { window.parent.postMessage({ type: "TX_CONTENT_READY", page }, MSG_ORIGIN); } catch (e) {}
+        });
+      });
+    };
+
+    if (page === "login.html") {
+      fireReady();
+      return;
+    }
+
+    const hasRealRenderedContent = () => {
+      const skel = document.getElementById("skeletonLoader");
+      if (skel && !skel.classList.contains("hidden") && skel.offsetHeight > 40) return false;
+      if (document.documentElement.classList.contains("tx-matches-booting")) return false;
+
+      if (page === "index.html") {
+        const festReady = Boolean(document.querySelector("#tx-festival-spotlight #txPongalFireworksCanvas"));
+        const feedBox = document.getElementById("socialFeedContainer");
+        const feedReady = Boolean(feedBox && feedBox.children.length > 0 && !feedBox.querySelector(".skel"));
+        const lobbyReady = Boolean(document.querySelector("#openScrimsStripTrack a"));
+        return festReady && (feedReady || lobbyReady);
+      }
+      if (page === "explore.html") {
+        const tc = document.getElementById("tournamentContainer");
+        if (tc) return tc.children.length > 0 && !tc.querySelector(".skel");
+        return Boolean(document.querySelector(".tourney-card"));
+      }
+      if (page === "clans.html") {
+        const mainC = document.getElementById("mainContent");
+        return Boolean(mainC && !mainC.classList.contains("hidden"));
+      }
+      if (page === "matches.html") {
+        const guest = document.getElementById("guestLoginState");
+        if (guest && !guest.classList.contains("hidden")) return true;
+        const activeBox = document.getElementById("activeMatchesContainer");
+        return Boolean(activeBox && activeBox.children.length > 0 && !activeBox.querySelector(".skel"));
+      }
+      if (page === "reels.html") {
+        return Boolean(document.querySelector(".reel-slide, video[src]"));
+      }
+      if (page === "profile.html") {
+        const mainEl = document.querySelector("main");
+        return Boolean(mainEl && !mainEl.querySelector(".skel") && (mainEl.textContent || "").trim().length > 100);
+      }
+      return document.readyState === "complete";
+    };
+
+    if (hasRealRenderedContent()) {
+      fireReady();
+      return;
+    }
+
+    let settledTimer = null;
+    const readyObs = new MutationObserver(() => {
+      if (signaled) { readyObs.disconnect(); return; }
+      if (hasRealRenderedContent()) {
+        readyObs.disconnect();
+        clearTimeout(settledTimer);
+        // 60ms settle lets concurrent DOM batches complete together in a single painted reveal
+        settledTimer = setTimeout(fireReady, 60);
+      }
+    });
+    if (document.body) {
+      readyObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    }
+
+    // Hard 2.2s fail-safe so empty states or slow offline connections never trap the loader
+    setTimeout(() => {
+      readyObs.disconnect();
+      clearTimeout(settledTimer);
+      fireReady();
+    }, 2200);
   }
 
   async function checkAppUpdateSoft() {
@@ -3083,12 +3271,7 @@
     const pageSlug = page.replace(/\.html$/i, "").replace(/[^a-z0-9_-]/gi, "");
     document.body.classList.add("is-native-app", `platform-${platform}`, `tx-page-${pageSlug}`, "tx-page-entering");
 
-    // Signal shell immediately on first painted DOM frame (no waiting on slow remote images!)
-    if (isInShell) {
-      requestAnimationFrame(() => {
-        try { window.parent.postMessage({ type: "TX_PAGE_READY", page }, MSG_ORIGIN); } catch (e) {}
-      });
-    }
+    signalWhenContentTrulyReady(page);
 
     const isPrimary = PRIMARY_DOCK_PAGES.has(page);
     if (isMobileNative && isPrimary) {
