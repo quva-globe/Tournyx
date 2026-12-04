@@ -1,5 +1,5 @@
 /**
- * Tournyx Esports — SWR Cache Shield, Offline Guard & Auto Claim Notifications (v13.0.0)
+ * Tournyx Esports — SWR Cache Shield, Offline Guard & Auto Claim Notifications (v13.1.0)
  * Loaded early in <head> across Web, Capacitor 8 (Android/iOS) & Tauri 2 (Windows/macOS).
  */
 (() => {
@@ -13,9 +13,9 @@
   const SNAPSHOT_KEY = "tx_home_snapshot_v13";
   const MAX_MEM_ENTRIES = 48;
   const MAX_LS_ENTRIES = 24;
-  const MAX_ENTRY_BYTES = 120 * 1024; // 120 KB per cached response
-  const DEFAULT_TTL_MS = 45 * 1000;   // 45s fresh window before background revalidate
-  const STALE_MAX_MS = 30 * 60 * 1000; // 30m offline/stale fallback ceiling
+  const MAX_ENTRY_BYTES = 120 * 1024;
+  const DEFAULT_TTL_MS = 45 * 1000;
+  const STALE_MAX_MS = 30 * 60 * 1000;
 
   const memCache = new Map();
   const inFlightRevalidations = new Map();
@@ -82,7 +82,6 @@
       const next = Object.assign({}, prev, patch, { _email: email, _updatedAt: Date.now() });
       localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(next));
 
-      // Mirror points / winnings updates into tournyx_user so header wallet pills stay synced immediately
       if (patch.points !== undefined || patch.winnings !== undefined || patch.tickets !== undefined) {
         const rawU = localStorage.getItem("tournyx_user");
         if (rawU && rawU !== "undefined" && rawU !== "null") {
@@ -163,7 +162,6 @@
     try {
       localStorage.setItem(CACHE_PREFIX + cacheKey, JSON.stringify(entry));
     } catch (e) {
-      // QuotaExceededError: prune half of our own SWR cache entries and retry once
       pruneLocalStorageCache(Math.floor(MAX_LS_ENTRIES / 2));
       try {
         localStorage.setItem(CACHE_PREFIX + cacheKey, JSON.stringify(entry));
@@ -205,7 +203,7 @@
   }
 
   // =========================================================================
-  // 3. CLAIM & REWARD NOTIFICATION DISPATCHER (ALL PLATFORMS)
+  // 3. CLAIM & REWARD NOTIFICATION DISPATCHER (ANDROID + iOS + DESKTOP + WEB)
   // =========================================================================
   function dispatchClaimNotification(kind, payload) {
     if (!payload || typeof payload !== "object") return;
@@ -213,7 +211,7 @@
 
     if (kind === "streak") {
       const dayNum = Number(payload.streak_day || payload.streak_days || 1);
-      const ptsAdded = Number(payload.points_awarded || payload.awarded || 0);
+      const ptsAdded = Number(payload.reward_pts || payload.points_awarded || payload.awarded || 0);
       const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
       saveCachedSnapshot({
         streak_days: dayNum,
@@ -224,7 +222,7 @@
         notifyFn(
           `🔥 Day ${dayNum} Check-In Claimed!`,
           `+${ptsAdded} TX Points added.${newPts !== undefined ? ` Balance: ${newPts.toLocaleString("en-IN")} PTS.` : ""}`,
-          "index.html",
+          currentPageFile(),
           `streak_${dayNum}`
         );
       }
@@ -232,7 +230,7 @@
     }
 
     if (kind === "spin") {
-      const label = String(payload.reward_label || payload.reward || "Bonus Reward").trim();
+      const label = String(payload.prize_label || payload.reward_label || payload.reward || "Bonus Reward").trim();
       const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
       saveCachedSnapshot({
         spun_today: true,
@@ -240,9 +238,9 @@
       });
       if (typeof notifyFn === "function") {
         notifyFn(
-          `🎡 Daily Spin Won: ${label}!`,
+          `🎡 Vault Crate Won: ${label}!`,
           `Credited to your Tournyx Vault.${newPts !== undefined ? ` Balance: ${newPts.toLocaleString("en-IN")} PTS.` : ""}`,
-          "index.html",
+          currentPageFile(),
           "daily_spin"
         );
       }
@@ -250,15 +248,29 @@
     }
 
     if (kind === "creator") {
-      const ptsAdded = Number(payload.points_awarded || payload.awarded || 0);
+      const ptsAdded = Number(payload.awarded_pts || payload.points_awarded || payload.awarded || 1000);
       const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
       if (newPts !== undefined) saveCachedSnapshot({ points: newPts });
       if (typeof notifyFn === "function") {
         notifyFn(
           `🏆 Creator Milestone Claimed!`,
-          `+${ptsAdded} TX Points credited for your verified views.`,
-          "index.html",
+          `+${ptsAdded.toLocaleString("en-IN")} TX Points credited (1,000 Views = 1,000 PTS).`,
+          "reels.html",
           "creator_claim"
+        );
+      }
+      return;
+    }
+
+    if (kind === "redeem_order") {
+      const title = String(payload.reward_title || "Tournyx Reward").trim();
+      const ordId = String(payload.order_id || "").trim();
+      if (typeof notifyFn === "function") {
+        notifyFn(
+          `🎁 ${title} Claimed!`,
+          ordId ? `Order ${ordId} verified and logged in your Rewards Vault.` : "Reward verified and logged in your Rewards Vault.",
+          "redeem.html",
+          `order_${ordId || Date.now()}`
         );
       }
       return;
@@ -283,8 +295,8 @@
   // 4. FETCH INTERCEPTOR (SUPABASE SWR + AUTO-INVALIDATION + CLAIM HOOKS)
   // =========================================================================
   function shouldSkipCacheForUrl(urlStr) {
-    // Never cache auth, storage uploads, realtime, push tokens, or live voice/chat tables
-    return /\/auth\/v1\/|\/storage\/v1\/|\/functions\/v1\/|user_push_tokens|clan_voice_rooms|dm_messages|user_notifications|voice_signals/i.test(urlStr);
+    // Never cache auth, storage, realtime, push tokens, live voice/chat, or mutable social reels feeds
+    return /\/auth\/v1\/|\/storage\/v1\/|\/functions\/v1\/|user_push_tokens|clan_voice_rooms|dm_messages|direct_messages|user_notifications|voice_signals|social_posts|social_comments|get_social_feed|tx_search_reels_hub/i.test(urlStr);
   }
 
   function extractRequestMeta(input, init) {
@@ -311,15 +323,16 @@
       }
 
       const isSnapshotRpc = method === "POST" && urlStr.includes("/rpc/get_home_player_snapshot");
-      const isStreakClaim = method === "POST" && urlStr.includes("/rpc/claim_daily_streak");
-      const isSpinClaim = method === "POST" && urlStr.includes("/rpc/spin_daily_crate");
+      const isStreakClaim = method === "POST" && /\/rpc\/(claim_daily_streak|tx_redeem_claim_daily_streak)/i.test(urlStr);
+      const isSpinClaim = method === "POST" && /\/rpc\/(spin_daily_crate|tx_redeem_open_crate)/i.test(urlStr);
       const isCreatorClaim = method === "POST" && urlStr.includes("/rpc/claim_creator_milestone_pts");
+      const isRedeemOrder = method === "POST" && urlStr.includes("/rpc/tx_redeem_submit_order");
       const isGenericClaim = method === "POST" && /\/rest\/v1\/rpc\/(claim_|redeem_)[a-z0-9_]+/i.test(urlStr);
       const isReadGet = method === "GET";
-      const isReadRpc = method === "POST" && /\/rest\/v1\/rpc\/get_[a-z0-9_]+/i.test(urlStr);
+      const isReadRpc = method === "POST" && /\/rest\/v1\/rpc\/(get_|tx_redeem_get_)[a-z0-9_]+/i.test(urlStr);
 
-      // A. Claim & Reward RPCs: pass directly to network, invalidate stale read cache, and fire OS notification
-      if (isStreakClaim || isSpinClaim || isCreatorClaim || isGenericClaim) {
+      // A. Claim & Reward RPCs: pass straight to network, bust cache, and fire OS notification
+      if (isStreakClaim || isSpinClaim || isCreatorClaim || isRedeemOrder || isGenericClaim) {
         const resp = await prevFetch(input, init);
         if (resp && resp.ok) {
           clearAllReadCache(false);
@@ -328,13 +341,14 @@
             if (isStreakClaim) dispatchClaimNotification("streak", j);
             else if (isSpinClaim) dispatchClaimNotification("spin", j);
             else if (isCreatorClaim) dispatchClaimNotification("creator", j);
+            else if (isRedeemOrder) dispatchClaimNotification("redeem_order", j);
             else dispatchClaimNotification("generic", j);
           }).catch(() => {});
         }
         return resp;
       }
 
-      // B. Non-read mutations (INSERT / UPDATE / DELETE / non-get RPC): bust read cache so UI stays consistent
+      // B. Non-read mutations (INSERT / UPDATE / DELETE / mutation RPCs): bust read cache immediately
       if (!isReadGet && !isReadRpc && !isSnapshotRpc) {
         const resp = await prevFetch(input, init);
         if (resp && resp.ok) {
@@ -343,7 +357,7 @@
         return resp;
       }
 
-      // C. Read-Only Requests (GET + get_* RPCs): Stale-While-Revalidate + Offline Fallback
+      // C. Read-Only Requests (GET + read RPCs): Stale-While-Revalidate + Offline Fallback
       const cacheKey = hashKey(`${getActiveUserEmail()}|${method}|${urlStr}|${bodyStr.slice(0, 240)}`);
       const cached = readCacheEntry(cacheKey);
       const now = Date.now();
@@ -369,13 +383,11 @@
         return netResp;
       };
 
-      // Offline: return cached response immediately if available
       if (!navigator.onLine) {
         if (cached) return buildSyntheticResponse(cached);
         return prevFetch(input, init);
       }
 
-      // Serve cached entry immediately when within TTL or stale window (unless softRefresh forced live fetch)
       if (cached && !forceNetwork) {
         const ageMs = now - (Number(cached.ts) || 0);
         if (ageMs > DEFAULT_TTL_MS && !inFlightRevalidations.has(cacheKey)) {
@@ -387,7 +399,6 @@
         return buildSyntheticResponse(cached);
       }
 
-      // Cold miss or forced refresh: fetch live with automatic fallback to cached data on transient network failure
       try {
         return await fetchAndStore();
       } catch (err) {
@@ -418,7 +429,8 @@
       window.loadProfileData ? () => window.loadProfileData(true) : null,
       window.syncProfileData ? () => window.syncProfileData(true) : null,
       window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
-      window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null
+      window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null,
+      window.syncRedeemHub ? () => window.syncRedeemHub(true) : null
     ].filter((fn) => typeof fn === "function");
 
     if (refreshFns.length > 0) {
@@ -438,7 +450,7 @@
   });
 
   window.TournyxCache = {
-    version: "13.0.0",
+    version: "13.1.0",
     softRefresh,
     clear: (includeSnapshot = false) => clearAllReadCache(includeSnapshot),
     invalidate: () => clearAllReadCache(false),
