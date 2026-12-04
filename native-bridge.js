@@ -4,7 +4,7 @@
   const initialPathLower = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
   if (initialPathLower.endsWith("app-shell.html") || initialPathLower.endsWith("/app-shell")) return;
 
-  const APP_VERSION = "13.0.0";
+  const APP_VERSION = "13.1.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -41,7 +41,6 @@
     "tournyx_game_mode_120hz",
     "tournyx_flag_secure",
     "tournyx_offline_matches_v10",
-    "tournyx_stream_device_audio",
     "tx_onboard_v6_done",
     "tx_app_tour_v1_done",
     "tx_perms_boot_v2",
@@ -273,7 +272,6 @@
 
   // =========================================================================
   // 1. ZERO-THRASH COMPOSITOR ENGINE + DRAGGABLE VOICE STYLES
-  //    (No root <html> scroll-class toggling -> Zero mid-scroll reflows!)
   // =========================================================================
   function injectTurboSmoothnessStyles() {
     if (document.getElementById("tx-turbo-smooth-css")) return;
@@ -319,7 +317,6 @@
         }
       }
 
-      /* Universal Draggable Voice Dock Cursor & Anti-Select */
       [data-tx-voice-draggable="1"] {
         touch-action: none !important;
         user-select: none !important;
@@ -332,7 +329,6 @@
         box-shadow: 0 22px 48px rgba(0, 0, 0, 0.90), 0 0 0 1.5px rgba(56, 189, 248, 0.65) !important;
       }
 
-      /* Contain overscroll ONLY inside modal sheets (never on main scroll root!) */
       .sheet-scroll-body, .sheet-body, .cmd-modal-body {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-y: contain;
@@ -348,12 +344,12 @@
       if (e?.data?.type === "TX_TAB_STATE") {
         const frozen = Boolean(e.data.frozen);
         document.documentElement.classList.toggle("tx-tab-frozen", frozen);
-        if (frozen && !hasActiveLocalVoiceOrScreen()) {
+        if (frozen && !hasActiveLocalVoice()) {
           document.querySelectorAll("video").forEach((v) => {
             try { if (!v.paused) v.pause(); } catch (err) {}
           });
         }
-      } else if (e?.data?.type === "TX_TAB_HIDDEN" && !hasActiveLocalVoiceOrScreen()) {
+      } else if (e?.data?.type === "TX_TAB_HIDDEN" && !hasActiveLocalVoice()) {
         document.querySelectorAll("video").forEach((v) => {
           try { if (!v.paused) v.pause(); } catch (err) {}
         });
@@ -405,7 +401,6 @@
     }
     document.documentElement.setAttribute("data-perf-tier", t);
 
-    // Let app-shell.html own native refresh rate inside shell (zero 60/120Hz ping-pong!)
     if (!isInShell) {
       try {
         const wantHighHz = t !== "lite" && localStorage.getItem("tournyx_psm") !== "true" && localStorage.getItem("tournyx_game_mode_120hz") !== "false";
@@ -505,34 +500,60 @@
   }
 
   // =========================================================================
-  // 2. PERSISTENT OS STORAGE MIRROR, ATOMIC SIGN-OUT & SELF-HEALING WATCHDOG
+  // 2. PERSISTENT OS STORAGE MIRROR, 1-TRY ACCOUNT SWITCH & SELF-HEALING WATCHDOG
   // =========================================================================
   const origSetItem = Storage.prototype.setItem;
   const origRemoveItem = Storage.prototype.removeItem;
   const origClear = Storage.prototype.clear;
   let signOutBroadcasted = false;
 
-  function triggerAtomicSignOut() {
+  function clearLocalSwrCache() {
+    try {
+      if (typeof window.TournyxCache?.clear === "function") {
+        window.TournyxCache.clear(true);
+        return;
+      }
+      const del = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith("tx_swr_") || k === "tx_home_snapshot_v13")) del.push(k);
+      }
+      del.forEach((k) => { try { origRemoveItem.call(window.localStorage, k); } catch (e) {} });
+    } catch (e) {}
+  }
+
+  function triggerAtomicSignOut(isSwitch = false) {
     if (signOutBroadcasted) return;
     signOutBroadcasted = true;
     try { forceStopLocalVoiceTracks(); } catch (e) {}
+    clearLocalSwrCache();
 
     if (isInShell) {
       try {
-        window.parent.postMessage({ type: "TX_SIGN_OUT" }, MSG_ORIGIN);
+        window.parent.postMessage({ type: isSwitch ? "TX_SWITCH_ACCOUNT" : "TX_SIGN_OUT" }, MSG_ORIGIN);
       } catch (e) {}
       setTimeout(() => { signOutBroadcasted = false; }, 1200);
       return;
     }
 
-    const wipeKeys = ["tournyx_user", "tournyx_userData", SUPABASE_AUTH_STORAGE_KEY];
+    const wipeKeys = ["tournyx_user", "tournyx_userData", SUPABASE_AUTH_STORAGE_KEY, "tournyx_my_clans_cache"];
     wipeKeys.forEach((k) => {
       try { origRemoveItem.call(window.localStorage, k); } catch (e) {}
       if (isCapacitor) {
         try { capObj?.Plugins?.Preferences?.remove?.({ key: k }); } catch (e) {}
       }
     });
-    window.location.replace("login.html");
+    try { androidBridge?.clearWebViewAuthCookies?.(); } catch (e) {}
+    if (isSwitch) {
+      try { sessionStorage.setItem("tx_account_switch_pending", "1"); } catch (e) {}
+      window.location.replace("login.html?switch=1");
+    } else {
+      window.location.replace("login.html");
+    }
+  }
+
+  function triggerAccountSwitch() {
+    triggerAtomicSignOut(true);
   }
 
   Storage.prototype.setItem = function(key, value) {
@@ -549,7 +570,7 @@
         try { capObj?.Plugins?.Preferences?.remove?.({ key }); } catch (e) {}
       }
       if (isInShell && (key === "tournyx_user" || key === SUPABASE_AUTH_STORAGE_KEY) && currentPageFile() !== "login.html") {
-        triggerAtomicSignOut();
+        triggerAtomicSignOut(false);
       }
     }
   };
@@ -557,7 +578,7 @@
   Storage.prototype.clear = function() {
     origClear.call(this);
     if (this === window.localStorage && isInShell && currentPageFile() !== "login.html") {
-      triggerAtomicSignOut();
+      triggerAtomicSignOut(false);
     }
   };
 
@@ -584,6 +605,7 @@
       if (!msg || reported.has(sig) || reported.size > 5) return;
       reported.add(sig);
       if (/QuotaExceededError/i.test(String(msg))) {
+        clearLocalSwrCache();
         ["tournyx_txns", "tournyx_my_clans_cache", "tournyx_tickets_v90_cache"].forEach((k) => {
           try { origRemoveItem.call(window.localStorage, k); } catch (e) {}
         });
@@ -815,7 +837,7 @@
   }
 
   // =========================================================================
-  // 5. 1-TAP NATIVE OAUTH (CAPACITOR 8 + TAURI 2)
+  // 5. 1-TAP NATIVE OAUTH (ANDROID + iOS + WINDOWS/MACOS TAURI 2 RETURN!)
   // =========================================================================
   function installSupabaseOAuthHook() {
     if (!isNative) return;
@@ -832,35 +854,42 @@
           client.auth.__txOAuthWrapped = true;
 
           client.auth.signInWithOAuth = async function(credentials) {
-            if (isCapacitor) {
-              try {
-                const opts = Object.assign({}, credentials?.options || {}, {
-                  redirectTo: `${OAUTH_CALLBACK_URI}?source=app`,
-                  skipBrowserRedirect: true
-                });
-                const res = await origOAuth(Object.assign({}, credentials, { options: opts }));
-                if (res?.data?.url) {
-                  if (platform === "android" && androidBridge?.openOAuthUrl) {
-                    androidBridge.openOAuthUrl(res.data.url);
-                  } else if (isInShell) {
-                    window.parent.postMessage({ type: "TX_OPEN_OAUTH", url: res.data.url }, MSG_ORIGIN);
-                  } else if (capObj?.Plugins?.Browser?.open) {
-                    await capObj.Plugins.Browser.open({ url: res.data.url, toolbarColor: "#000000" });
-                  }
-                }
-                return res;
-              } catch (err) {
-                return origOAuth(credentials);
-              }
-            }
+            const isSwitching =
+              sessionStorage.getItem("tx_account_switch_pending") === "1" ||
+              new URLSearchParams(window.location.search).get("switch") === "1";
 
-            if (isTauri) {
+            // Always force fresh Google account picker on account switch or native OAuth
+            const mergedQueryParams = Object.assign(
+              {},
+              credentials?.options?.queryParams || {},
+              credentials?.provider === "google" ? { prompt: "select_account" } : {}
+            );
+
+            const sourceTag = isTauri ? "desktop" : "app";
+            const switchTag = isSwitching ? "&switch=1" : "";
+
+            try {
               const opts = Object.assign({}, credentials?.options || {}, {
-                redirectTo: `${window.location.origin}/login.html?native_oauth=1`
+                redirectTo: `${OAUTH_CALLBACK_URI}?source=${sourceTag}${switchTag}`,
+                skipBrowserRedirect: true,
+                queryParams: mergedQueryParams
               });
-              return origOAuth(Object.assign({}, credentials, { options: opts }));
+              const res = await origOAuth(Object.assign({}, credentials, { options: opts }));
+              if (res?.data?.url) {
+                if (platform === "android" && androidBridge?.openOAuthUrl) {
+                  androidBridge.openOAuthUrl(res.data.url);
+                } else if (isInShell) {
+                  window.parent.postMessage({ type: "TX_OPEN_OAUTH", url: res.data.url }, MSG_ORIGIN);
+                } else if (isCapacitor && capObj?.Plugins?.Browser?.open) {
+                  await capObj.Plugins.Browser.open({ url: res.data.url, toolbarColor: "#000000" });
+                } else if (isTauri && (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__)?.invoke) {
+                  await (window.__TAURI_INTERNALS__ || topWin.__TAURI_INTERNALS__).invoke("plugin:opener|open_url", { url: res.data.url });
+                }
+              }
+              return res;
+            } catch (err) {
+              return origOAuth(credentials);
             }
-            return origOAuth(credentials);
           };
 
           const urlParams = new URLSearchParams(window.location.search);
@@ -873,7 +902,9 @@
             client.auth.__txOAuthFinalized = true;
             const persist = () => {
               const tok = localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
-              if (tok) capObj?.Plugins?.Preferences?.set?.({ key: SUPABASE_AUTH_STORAGE_KEY, value: tok });
+              if (tok && isCapacitor) {
+                capObj?.Plugins?.Preferences?.set?.({ key: SUPABASE_AUTH_STORAGE_KEY, value: tok });
+              }
             };
             if (pkceCode && typeof client.auth.exchangeCodeForSession === "function") {
               client.auth.exchangeCodeForSession(pkceCode).then(persist).catch(() => {});
@@ -902,168 +933,25 @@
   installSupabaseOAuthHook();
 
   // =========================================================================
-  // 6. ALL-PAGE VOICE + ZERO-FREEZE ANDROID & WINDOWS SCREEN SHARE +
-  //    ANDROID INTERNAL GAME AUDIO (PCM16 -> LIVE WEBRTC AUDIO TRACK)
+  // 6. ALL-PAGE CLAN VOICE BRIDGE (VOICE-ONLY — SCREEN SHARE REMOVED)
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
   let applyingNativeVoiceSync = false;
   let localSpeakerOn = true;
-  let screenSharePending = null;
-  let screenCanvas = null;
-  let screenCtx = null;
-  let screenImgLoader = null;
-  let screenBusyResetTimer = null;
-  let screenStream = null;
-  let screenDrawBusy = false;
-  let isScreenSharingNow = false;
-  let streamDeviceAudioEnabled = localStorage.getItem("tournyx_stream_device_audio") !== "false";
 
-  let screenAudioCtx = null;
-  let screenAudioGain = null;
-  let screenAudioDest = null;
-  let screenAudioNextPlayTime = 0;
-  let screenAudioTrack = null;
-
-  function hasActiveLocalVoiceOrScreen() {
-    if (isScreenSharingNow) return true;
+  function hasActiveLocalVoice() {
     for (const t of liveMicTracks) {
       if (t && t.readyState === "live") return true;
     }
     return false;
   }
 
-  function removeHiddenScreenCanvas() {
-    clearTimeout(screenBusyResetTimer);
-    screenBusyResetTimer = null;
-    if (screenImgLoader) {
-      screenImgLoader.onload = null;
-      screenImgLoader.onerror = null;
-      screenImgLoader = null;
-    }
-    if (screenCanvas && screenCanvas.parentNode) {
-      try { screenCanvas.remove(); } catch (e) {}
-    }
-    screenCanvas = null;
-    screenCtx = null;
-    screenDrawBusy = false;
-  }
-
-  function createAndroidScreenAudioTrack() {
-    teardownAndroidScreenAudioPipeline();
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      screenAudioCtx = new Ctx({ sampleRate: 48000, latencyHint: "interactive" });
-      if (screenAudioCtx.state === "suspended") {
-        screenAudioCtx.resume().catch(() => {});
-      }
-      screenAudioGain = screenAudioCtx.createGain();
-      screenAudioGain.gain.value = streamDeviceAudioEnabled ? 1.0 : 0.0;
-
-      screenAudioDest = screenAudioCtx.createMediaStreamDestination();
-      screenAudioGain.connect(screenAudioDest);
-
-      const keepAliveOsc = screenAudioCtx.createOscillator();
-      const keepAliveGain = screenAudioCtx.createGain();
-      keepAliveOsc.frequency.value = 180;
-      keepAliveGain.gain.value = 0.00001;
-      keepAliveOsc.connect(keepAliveGain);
-      keepAliveGain.connect(screenAudioGain);
-      keepAliveOsc.start();
-      screenAudioCtx.__txKeepAliveOsc = keepAliveOsc;
-
-      screenAudioNextPlayTime = screenAudioCtx.currentTime + 0.03;
-      screenAudioTrack = screenAudioDest.stream.getAudioTracks()[0] || null;
-      if (screenAudioTrack) {
-        screenAudioTrack.enabled = Boolean(streamDeviceAudioEnabled);
-      }
-      return screenAudioTrack;
-    } catch (e) {
-      teardownAndroidScreenAudioPipeline();
-      return null;
-    }
-  }
-
-  function teardownAndroidScreenAudioPipeline() {
-    try { screenAudioCtx?.__txKeepAliveOsc?.stop?.(); } catch (e) {}
-    try { screenAudioTrack?.stop?.(); } catch (e) {}
-    try { screenAudioCtx?.close?.(); } catch (e) {}
-    screenAudioTrack = null;
-    screenAudioDest = null;
-    screenAudioGain = null;
-    screenAudioCtx = null;
-    screenAudioNextPlayTime = 0;
-  }
-
-  function feedAndroidPcm16Chunk(detail) {
-    if (!detail?.pcm || !screenAudioCtx || !screenAudioGain || !streamDeviceAudioEnabled) return;
-    try {
-      if (screenAudioCtx.state === "suspended") {
-        screenAudioCtx.resume().catch(() => {});
-      }
-      const bin = atob(detail.pcm);
-      const byteLen = bin.length;
-      const sampleCount = Math.floor(byteLen / 2);
-      if (sampleCount <= 0) return;
-
-      const sr = Number(detail.sampleRate) || 48000;
-      const audioBuf = screenAudioCtx.createBuffer(1, sampleCount, sr);
-      const chData = audioBuf.getChannelData(0);
-
-      for (let i = 0; i < sampleCount; i++) {
-        const lo = bin.charCodeAt(i * 2) & 0xff;
-        const hi = bin.charCodeAt(i * 2 + 1) & 0xff;
-        let sample = (hi << 8) | lo;
-        if (sample >= 0x8000) sample -= 0x10000;
-        chData[i] = sample / 32768.0;
-      }
-
-      const src = screenAudioCtx.createBufferSource();
-      src.buffer = audioBuf;
-      src.connect(screenAudioGain);
-
-      const now = screenAudioCtx.currentTime;
-      if (screenAudioNextPlayTime < now + 0.01 || screenAudioNextPlayTime > now + 0.22) {
-        screenAudioNextPlayTime = now + 0.025;
-      }
-      src.start(screenAudioNextPlayTime);
-      screenAudioNextPlayTime += audioBuf.duration;
-    } catch (e) {}
-  }
-
-  function setLocalStreamDeviceAudio(enabled) {
-    streamDeviceAudioEnabled = Boolean(enabled);
-    try { localStorage.setItem("tournyx_stream_device_audio", streamDeviceAudioEnabled ? "true" : "false"); } catch (e) {}
-    if (screenAudioGain && screenAudioCtx) {
-      try { screenAudioGain.gain.setValueAtTime(streamDeviceAudioEnabled ? 1.0 : 0.0, screenAudioCtx.currentTime); } catch (e) {}
-    }
-    if (screenAudioTrack) {
-      screenAudioTrack.enabled = streamDeviceAudioEnabled;
-    }
-    if (screenStream) {
-      screenStream.getAudioTracks().forEach((t) => { t.enabled = streamDeviceAudioEnabled; });
-    }
-    try { androidBridge?.setStreamDeviceAudio?.(streamDeviceAudioEnabled); } catch (e) {}
-  }
-
   function computeAdaptiveQoSConfig() {
     const conn = navigator.connection || {};
     const eff = String(conn.effectiveType || "4g").toLowerCase();
     const downlink = Number(conn.downlink) || 10;
-    const isWifi = conn.type === "wifi" || conn.type === "ethernet" || downlink >= 12;
     const low = isLowDataMode() || eff === "2g" || eff === "slow-2g" || eff === "3g" || downlink < 3.5;
-
-    // Android WebView IPC uses Base64 JPEG bridge -> cap at 540p/15fps so evaluateJavascript never chokes
-    const profile = platform === "android"
-      ? (low
-        ? { maxShortSide: 420, frameIntervalMs: 85, jpegQuality: 55, maxBitrateKbps: 750, maxFps: 15, label: "AUTO 420P" }
-        : { maxShortSide: 540, frameIntervalMs: 66, jpegQuality: 62, maxBitrateKbps: 1300, maxFps: 20, label: "540P SMOOTH" })
-      : (low
-        ? { maxShortSide: 480, frameIntervalMs: 56, jpegQuality: 68, maxBitrateKbps: 900, maxFps: 20, label: "AUTO 480P" }
-        : (isWifi
-          ? { maxShortSide: 1080, frameIntervalMs: 33, jpegQuality: 82, maxBitrateKbps: 3200, maxFps: 30, label: "1080P HD" }
-          : { maxShortSide: 720, frameIntervalMs: 36, jpegQuality: 78, maxBitrateKbps: 2000, maxFps: 28, label: "720P HD" }));
 
     return {
       dscp: true,
@@ -1076,66 +964,8 @@
         echoCancellation: true,
         noiseSuppression: localStorage.getItem("tournyx_voice_ns") !== "false",
         autoGainControl: true
-      },
-      screenShare: profile
+      }
     };
-  }
-
-  async function applyHighQualityScreenSender(pc, videoTrack) {
-    if (!pc || typeof pc.getSenders !== "function") return false;
-    const qos = computeAdaptiveQoSConfig().screenShare;
-    try {
-      if (videoTrack) {
-        try { videoTrack.contentHint = "motion"; } catch (e) {}
-      }
-      const senders = pc.getSenders();
-      for (const sender of senders) {
-        if (!sender.track || sender.track.kind !== "video") continue;
-        if (videoTrack && sender.track !== videoTrack) continue;
-        try { sender.track.contentHint = "motion"; } catch (e) {}
-        const params = sender.getParameters ? sender.getParameters() : {};
-        if (!Array.isArray(params.encodings) || !params.encodings.length) {
-          params.encodings = [{}];
-        }
-        params.encodings[0].maxBitrate = (qos.maxBitrateKbps || 1800) * 1000;
-        params.encodings[0].maxFramerate = qos.maxFps || 30;
-        params.encodings[0].scaleResolutionDownBy = 1.0;
-        params.degradationPreference = "balanced";
-        if (typeof sender.setParameters === "function") {
-          await sender.setParameters(params).catch(() => {});
-        }
-      }
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  // Only hint motion — never call sender.setParameters() inside addTrack (fixes Windows WebView2 0.0 Mbps stall)
-  function installWebRtcHighQualityHook() {
-    if (typeof window.RTCPeerConnection !== "function" || window.RTCPeerConnection.__txHqWrapped) return;
-    const OrigPC = window.RTCPeerConnection;
-    const origAddTrack = OrigPC.prototype.addTrack;
-    if (typeof origAddTrack === "function") {
-      OrigPC.prototype.addTrack = function(track, ...streams) {
-        if (track && track.kind === "video") {
-          try { track.contentHint = "motion"; } catch (e) {}
-        }
-        return origAddTrack.call(this, track, ...streams);
-      };
-    }
-    OrigPC.__txHqWrapped = true;
-  }
-  installWebRtcHighQualityHook();
-
-  function applyAutoPrivacyShield(active) {
-    isScreenSharingNow = Boolean(active);
-    if (isScreenSharingNow) {
-      document.documentElement.classList.add("privacy-shield-on");
-    } else if (localStorage.getItem("tournyx_profile_privacy") !== "true") {
-      document.documentElement.classList.remove("privacy-shield-on");
-    }
-    if (shellApi) shellApi.setVoiceState({ sharing: isScreenSharingNow, deviceAudio: streamDeviceAudioEnabled });
   }
 
   function ensureScrollUnlocked() {
@@ -1171,7 +1001,7 @@
         mainEl.removeAttribute("inert");
       }
 
-      ["voiceRoomModal", "clanVoiceModal", "screenShareModal", "voiceModal"].forEach((id) => {
+      ["voiceRoomModal", "clanVoiceModal", "voiceModal"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.classList.remove("active", "show", "is-active", "is-open");
@@ -1233,16 +1063,14 @@
   function pushVoiceStateToShell() {
     if (currentPageFile() === "login.html") return;
     const alive = Array.from(liveMicTracks).filter((t) => t.readyState === "live");
-    const isActive = (alive.length > 0 || isScreenSharingNow) && Date.now() >= voiceHangupCooldownUntil;
+    const isActive = alive.length > 0 && Date.now() >= voiceHangupCooldownUntil;
     const isMuted = alive.length > 0 ? readInPageMuteState() : false;
 
     const payload = {
       active: isActive,
       roomName: detectActiveRoomName(),
       muted: isMuted,
-      speaker: localSpeakerOn,
-      sharing: isScreenSharingNow,
-      deviceAudio: streamDeviceAudioEnabled
+      speaker: localSpeakerOn
     };
 
     if (shellApi) shellApi.setVoiceState(payload);
@@ -1264,16 +1092,8 @@
     voiceHangupCooldownUntil = Date.now() + 5000;
     liveMicTracks.forEach((t) => { try { t.stop(); } catch (err) {} });
     liveMicTracks.clear();
-    teardownAndroidScreenAudioPipeline();
-    if (screenStream) {
-      try { screenStream.getTracks().forEach((t) => t.stop()); } catch (err) {}
-      screenStream = null;
-    }
-    removeHiddenScreenCanvas();
-    applyAutoPrivacyShield(false);
-    try { androidBridge?.stopScreenShare?.(); } catch (err) {}
     try { androidBridge?.stopVoiceService?.(); } catch (err) {}
-    if (shellApi) shellApi.setVoiceState({ active: false, muted: false, sharing: false });
+    if (shellApi) shellApi.setVoiceState({ active: false, muted: false });
     setTimeout(unlockFrozenVoiceUI, 100);
     setTimeout(unlockFrozenVoiceUI, 450);
   }
@@ -1282,7 +1102,6 @@
     if ((!isNative && !isInShell) || !navigator.mediaDevices) return;
     if (currentPageFile() === "login.html") return;
 
-    // 1. ALL-PAGE Mic Audio Guard
     if (typeof navigator.mediaDevices.getUserMedia === "function" && !navigator.mediaDevices.__txGumWrapped) {
       const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.__txGumWrapped = true;
@@ -1314,196 +1133,8 @@
       };
     }
 
-    // 2. Desktop (Windows/macOS) Screen Share + Clean Stop-Sharing Bar Sync
-    if (isDesktopNative && typeof navigator.mediaDevices.getDisplayMedia === "function" && !navigator.mediaDevices.__txGdmWrapped) {
-      const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-      navigator.mediaDevices.__txGdmWrapped = true;
-      navigator.mediaDevices.getDisplayMedia = async function(constraints) {
-        const qos = computeAdaptiveQoSConfig().screenShare;
-        const wantDevAudio = constraints?.audio === false ? false : streamDeviceAudioEnabled;
-        const hdConstraints = Object.assign({}, constraints || {}, {
-          video: Object.assign(
-            {
-              width: { ideal: qos.maxShortSide >= 1080 ? 1920 : 1280 },
-              height: { ideal: qos.maxShortSide >= 1080 ? 1080 : 720 },
-              frameRate: { ideal: qos.maxFps || 30, max: 60 }
-            },
-            typeof constraints?.video === "object" ? constraints.video : {}
-          ),
-          audio: wantDevAudio
-            ? (typeof constraints?.audio === "object" ? constraints.audio : { echoCancellation: false, noiseSuppression: false, autoGainControl: false })
-            : false,
-          systemAudio: wantDevAudio ? "include" : "exclude"
-        });
-
-        const stream = await origGdm(hdConstraints).catch(() => origGdm(constraints));
-        screenStream = stream;
-        stream.getAudioTracks().forEach((at) => { at.enabled = Boolean(wantDevAudio); });
-        applyAutoPrivacyShield(true);
-
-        let desktopCleaned = false;
-        const cleanupDesktopShare = () => {
-          if (desktopCleaned) return;
-          desktopCleaned = true;
-          if (screenStream === stream) {
-            try { stream.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
-            screenStream = null;
-          }
-          applyAutoPrivacyShield(false);
-          window.dispatchEvent(new CustomEvent("tournyx:screen-share-ended"));
-          const vrBtn = document.getElementById("vrScreenBtn");
-          if (vrBtn && /stop/i.test(vrBtn.textContent || "")) {
-            try { vrBtn.click(); } catch (e) {}
-          }
-          const stage = document.getElementById("voiceScreenStage");
-          if (stage && !stage.classList.contains("hidden")) {
-            const vid = document.getElementById("voiceScreenVideo");
-            if (vid && vid.srcObject === stream) {
-              try { vid.srcObject = null; } catch (e) {}
-              stage.classList.add("hidden");
-            }
-          }
-        };
-
-        stream.getVideoTracks().forEach((vt) => {
-          try { vt.contentHint = "motion"; } catch (e) {}
-          vt.addEventListener("ended", cleanupDesktopShare, { once: true });
-          const origStop = vt.stop.bind(vt);
-          vt.stop = function() {
-            origStop();
-            cleanupDesktopShare();
-          };
-        });
-        return stream;
-      };
-    }
-
-    // 3. Android Native Screen Share (On-DOM Hidden Canvas + Reused Image Decoder + Internal Game Audio)
-    if (platform === "android" && androidBridge?.requestScreenShare) {
-      navigator.mediaDevices.getDisplayMedia = function(constraints) {
-        return new Promise((resolve, reject) => {
-          if (!navigator.onLine) {
-            emitShellToast("Cannot start Screen Share while offline.", { error: true, key: "share_off" });
-            reject(new DOMException("Offline", "NetworkError"));
-            return;
-          }
-          if (screenSharePending) {
-            reject(new DOMException("Screen share already in progress", "AbortError"));
-            return;
-          }
-          const wantDevAudio = constraints?.audio === false ? false : streamDeviceAudioEnabled;
-          streamDeviceAudioEnabled = Boolean(wantDevAudio);
-          const qos = computeAdaptiveQoSConfig().screenShare;
-          try {
-            androidBridge.setStreamDeviceAudio?.(streamDeviceAudioEnabled);
-            androidBridge.setScreenShareProfile?.(qos.maxShortSide, qos.frameIntervalMs, qos.jpegQuality);
-          } catch (e) {}
-          screenSharePending = { resolve, reject, qos };
-          androidBridge.requestScreenShare();
-        });
-      };
-
-      window.addEventListener("tournyx:screen-share-ready", (e) => {
-        if (!screenSharePending) return;
-        const { resolve, reject, qos } = screenSharePending;
-        screenSharePending = null;
-        try {
-          removeHiddenScreenCanvas();
-          const w = Math.max(360, Number(e?.detail?.width) || qos.maxShortSide || 540);
-          const h = Math.max(360, Number(e?.detail?.height) || Math.round(w * 1.77));
-
-          // Keep attached to DOM so Android Chromium never throttles captureStream() to 0 FPS
-          screenCanvas = document.createElement("canvas");
-          screenCanvas.width = w;
-          screenCanvas.height = h;
-          screenCanvas.style.cssText =
-            "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
-          (document.body || document.documentElement).appendChild(screenCanvas);
-
-          screenCtx = screenCanvas.getContext("2d", { alpha: false });
-          screenCtx.fillStyle = "#050508";
-          screenCtx.fillRect(0, 0, w, h);
-
-          screenImgLoader = new Image();
-          screenStream = screenCanvas.captureStream(qos.maxFps || 20);
-
-          const gameAudioTrack = createAndroidScreenAudioTrack();
-          if (gameAudioTrack) {
-            screenStream.addTrack(gameAudioTrack);
-          }
-
-          applyAutoPrivacyShield(true);
-          emitShellToast(
-            `Screen Live (${w}×${h})${gameAudioTrack && streamDeviceAudioEnabled ? " + Game Audio ON" : ""}`,
-            { key: "share_live" }
-          );
-
-          screenStream.getVideoTracks().forEach((vt) => {
-            try { vt.contentHint = "motion"; } catch (err) {}
-            const origStop = vt.stop.bind(vt);
-            vt.stop = function() {
-              origStop();
-              teardownAndroidScreenAudioPipeline();
-              applyAutoPrivacyShield(false);
-              try { androidBridge.stopScreenShare(); } catch (err) {}
-              screenStream = null;
-              removeHiddenScreenCanvas();
-            };
-          });
-          resolve(screenStream);
-        } catch (err) {
-          teardownAndroidScreenAudioPipeline();
-          removeHiddenScreenCanvas();
-          reject(err);
-        }
-      });
-
-      window.addEventListener("tournyx:screen-share-denied", () => {
-        if (!screenSharePending) return;
-        const { reject } = screenSharePending;
-        screenSharePending = null;
-        teardownAndroidScreenAudioPipeline();
-        removeHiddenScreenCanvas();
-        applyAutoPrivacyShield(false);
-        reject(new DOMException("Screen sharing permission denied", "NotAllowedError"));
-      });
-
-      window.addEventListener("tournyx:screen-audio", (e) => {
-        feedAndroidPcm16Chunk(e?.detail);
-      });
-
-      window.addEventListener("tournyx:screen-frame", (e) => {
-        if (screenDrawBusy || !screenCtx || !screenCanvas || !screenImgLoader || !e?.detail?.jpg) return;
-        screenDrawBusy = true;
-        clearTimeout(screenBusyResetTimer);
-        screenBusyResetTimer = setTimeout(() => { screenDrawBusy = false; }, 350);
-
-        screenImgLoader.onload = () => {
-          clearTimeout(screenBusyResetTimer);
-          try {
-            if (screenCanvas && screenCtx) {
-              // Handle live portrait/landscape rotation (e.g., entering Free Fire MAX or BGMI)
-              if (screenImgLoader.naturalWidth > 0 && screenImgLoader.naturalHeight > 0 &&
-                  (screenCanvas.width !== screenImgLoader.naturalWidth || screenCanvas.height !== screenImgLoader.naturalHeight)) {
-                screenCanvas.width = screenImgLoader.naturalWidth;
-                screenCanvas.height = screenImgLoader.naturalHeight;
-              }
-              screenCtx.drawImage(screenImgLoader, 0, 0, screenCanvas.width, screenCanvas.height);
-            }
-          } catch (err) {}
-          screenDrawBusy = false;
-        };
-        screenImgLoader.onerror = () => {
-          clearTimeout(screenBusyResetTimer);
-          screenDrawBusy = false;
-        };
-        screenImgLoader.src = "data:image/jpeg;base64," + e.detail.jpg;
-      });
-    }
-
-    // 4. All-Page Voice Control Sync
     document.addEventListener("click", (e) => {
-      if (applyingNativeVoiceSync || !hasActiveLocalVoiceOrScreen()) return;
+      if (applyingNativeVoiceSync || !hasActiveLocalVoice()) return;
       const btn = e.target?.closest?.("button");
       if (!btn) return;
       const txt = (btn.textContent || "").trim().toLowerCase();
@@ -1538,8 +1169,6 @@
             const spkBtn = findVoiceControlButton("speaker");
             if (spkBtn) spkBtn.click();
           }
-        } else if (msg.action === "device_audio") {
-          setLocalStreamDeviceAudio(Boolean(msg.state?.deviceAudio));
         } else if (msg.action === "leave") {
           forceStopLocalVoiceTracks();
           const leaveBtn = findVoiceControlButton("leave");
@@ -1552,9 +1181,8 @@
     });
   }
   installNativeMediaAndVoiceBridge();
-// === END NATIVE-BRIDGE v13.0 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
-
-    // =========================================================================
+// === END NATIVE-BRIDGE v13.1 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
+ // =========================================================================
   // 6B. UNIVERSAL DRAGGABLE VOICE LAYOUT ENGINE (WORKS ON EVERY PAGE!)
   // =========================================================================
   const VOICE_DOCK_POS_KEY = "tx_voice_dock_pos_v13";
@@ -1768,7 +1396,85 @@
   }
 
   // =========================================================================
-  // 7. VIDEO SELF-HEAL + WINDOWS WEBVIEW2 RECOVERY + MINI-REEL PIP
+  // 6D. GLOBAL UPLOAD REEL ROLE/VIP GATE, TOUR DE-COLLISION & SWITCH ACCOUNT
+  // =========================================================================
+  function canUserUploadReels() {
+    try {
+      const raw = localStorage.getItem("tournyx_user");
+      if (!raw || raw === "undefined" || raw === "null") return false;
+      const u = JSON.parse(raw);
+      if (!u || !u.email || String(u.email).toLowerCase() === "guest@tournyx.com") return false;
+      const role = String(u.role || "").trim().toLowerCase();
+      if (role === "organizer" || role === "admin" || role === "superadmin") return true;
+      return String(u.is_premium).toLowerCase() === "true" || u.is_vip === true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  const REEL_UPLOAD_BTN_SELECTOR = [
+    "[data-tx-reel-upload]",
+    '[onclick*="openUploadReelModal"]',
+    'button[aria-label*="Upload Reel" i]',
+    'button[aria-label*="Create and Upload Reel" i]'
+  ].join(",");
+
+  function enforceReelUploadVisibility() {
+    const allowed = canUserUploadReels();
+    document.documentElement.dataset.txCanUploadReels = allowed ? "1" : "0";
+    document.querySelectorAll(REEL_UPLOAD_BTN_SELECTOR).forEach((el) => {
+      if (el.closest("#uploadReelModal")) return;
+      if (allowed) {
+        if (el.dataset.txUploadHidden === "1") {
+          el.style.removeProperty("display");
+          delete el.dataset.txUploadHidden;
+        }
+      } else {
+        el.dataset.txUploadHidden = "1";
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  function initShellTourDeCollision() {
+    window.addEventListener("message", (e) => {
+      if (!isTrustedOrigin(e.origin)) return;
+      if (e?.data?.type === "TX_SHELL_TOUR_ACTIVE") {
+        const active = Boolean(e.data.active);
+        window.__txShellTourActive = active;
+        const pageGuide = document.getElementById("tx-page-guide-overlay");
+        if (pageGuide && active) {
+          pageGuide.classList.remove("is-active");
+          pageGuide.style.display = "none";
+        }
+      } else if (e?.data?.type === "TX_SHELL_TOUR_DONE") {
+        window.__txShellTourActive = false;
+      }
+    });
+  }
+
+  function initAccountSwitchInterceptor() {
+    if (!isNative && !isInShell) return;
+    if (currentPageFile() === "login.html") return;
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.("button, a");
+      if (!btn || e.defaultPrevented) return;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      const isSwitch =
+        btn.hasAttribute("data-switch-account") ||
+        btn.id === "btnSwitchAccount" ||
+        txt === "switch account" ||
+        txt === "change account";
+      if (!isSwitch) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      triggerAccountSwitch();
+    }, true);
+  }
+
+  // =========================================================================
+  // 7. VIDEO SELF-HEAL (ZERO FALSE CODEC BANNERS!) + MINI-REEL PIP
   // =========================================================================
   function extractReelMetadataFromVideo(v) {
     const slide = v.closest?.("article, section, [data-reel-id], .reel-slide, .reel-item") || document;
@@ -1867,7 +1573,7 @@
   }
 
   function healVideoElement(v) {
-    if (!v || v.id === "txYtVideoEl" || v.id === "voiceScreenVideo" || v.__txVideoHealed) return;
+    if (!v || v.id === "txYtVideoEl" || v.id === "bgVideo" || v.__txVideoHealed) return;
     v.__txVideoHealed = true;
     v.__txHealRetries = 0;
 
@@ -1917,13 +1623,16 @@
         }, 450);
       });
 
+      // Require readyState >= 2 and currentTime > 3.5s so slow buffering never triggers false codec errors
       v.addEventListener("timeupdate", () => {
-        if (v.paused || document.documentElement.classList.contains("tx-tab-frozen")) return;
+        if (v.paused || v.readyState < 2 || document.documentElement.classList.contains("tx-tab-frozen")) return;
+        if (v.videoWidth > 0) return;
+
         const q = typeof v.getVideoPlaybackQuality === "function" ? v.getVideoPlaybackQuality() : null;
-        const noVisualFrame = (v.videoWidth === 0 || (q && q.totalVideoFrames === 0 && v.currentTime > 1.4));
+        const noVisualFrame = (v.videoWidth === 0 && (!q || q.totalVideoFrames === 0));
         if (!noVisualFrame) return;
 
-        if (v.__txHealRetries < 1) {
+        if (v.__txHealRetries < 1 && v.currentTime > 2.2) {
           v.__txHealRetries++;
           const resumeAt = Math.max(0, v.currentTime || 0);
           const curSrc = v.currentSrc || v.getAttribute("src") || "";
@@ -1935,7 +1644,7 @@
               v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
             }, { once: true });
           }
-        } else if (v.currentTime > 1.8 && v.videoWidth === 0) {
+        } else if (v.__txHealRetries >= 1 && v.currentTime > 3.5 && v.videoWidth === 0) {
           showCodecRecoveryCardForVideo(v);
         }
       });
@@ -2007,14 +1716,16 @@
         vBatchTimer = null;
         pendingNodes.forEach(healSubtree);
         pendingNodes.clear();
+        enforceReelUploadVisibility();
         if (page === "reels.html") resumeVisibleReelsVideo();
       }, 360);
     });
     vObs.observe(document.body, { childList: true, subtree: true });
 
     window.addEventListener("message", (e) => {
-      if (e?.data?.type === "TX_TAB_ACTIVATED" && page === "reels.html") {
-        setTimeout(resumeVisibleReelsVideo, 140);
+      if (e?.data?.type === "TX_TAB_ACTIVATED") {
+        enforceReelUploadVisibility();
+        if (page === "reels.html") setTimeout(resumeVisibleReelsVideo, 140);
       }
     });
   }
@@ -2783,7 +2494,10 @@
     platform,
     loader: TournyxLoader,
     haptic: doNativeHaptic,
-    signOut: triggerAtomicSignOut,
+    signOut: () => triggerAtomicSignOut(false),
+    switchAccount: triggerAccountSwitch,
+    canUploadReels: canUserUploadReels,
+    syncUploadVisibility: enforceReelUploadVisibility,
     ensureScrollUnlocked,
     async notify(title, body = "", targetPage = "", tag = "") {
       if (localStorage.getItem("tournyx_dnd") === "true") return false;
@@ -2890,8 +2604,9 @@
       return false;
     },
     notifyAuthSuccess(profile, targetUrl = "index.html") {
+      const supabaseToken = localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY) || "";
       if (isInShell) {
-        window.parent.postMessage({ type: "TX_AUTH_SUCCESS", profile, targetUrl }, MSG_ORIGIN);
+        window.parent.postMessage({ type: "TX_AUTH_SUCCESS", profile, targetUrl, supabaseToken }, MSG_ORIGIN);
       } else {
         window.location.replace(targetUrl || "index.html");
       }
@@ -2899,9 +2614,6 @@
     isHighSpecDevice,
     getGameBoostInfo,
     getQoSConfig: computeAdaptiveQoSConfig,
-    applyHighQualityScreenSender,
-    setStreamDeviceAudio: setLocalStreamDeviceAudio,
-    isStreamDeviceAudioEnabled: () => Boolean(streamDeviceAudioEnabled),
     makeDraggableVoice: makeVoiceElementDraggable,
     prepareUploadBlob,
     uploadFileSafe,
@@ -2934,7 +2646,7 @@
     setLowData(enabled) {
       const val = enabled ? "1" : "0";
       localStorage.setItem("tournyx_low_data", val);
-      emitShellToast(enabled ? "Low-Data Saver ON — Stream & media capped" : "Low-Data Saver OFF — Full HD arena", { warn: Boolean(enabled), key: "low_data_t" });
+      emitShellToast(enabled ? "Low-Data Saver ON — Media bandwidth capped" : "Low-Data Saver OFF — Full HD arena", { warn: Boolean(enabled), key: "low_data_t" });
     },
     setPerfTier(tier, isAuto = false) {
       if (!isAuto && !["ultra", "balanced", "lite"].includes(tier)) return;
@@ -3038,15 +2750,19 @@
     });
   }
 
-  // Standalone Web Browser / PWA Boot (window.TournyxNative is already exposed above!)
+  // Standalone Web Browser / PWA Boot (Keeps Website & Dedicated App 100% Synced)
   if (!isNative && !isInShell) {
     window.addEventListener("DOMContentLoaded", () => {
       initTabFreezeListener();
       optimizeOffscreenImages();
+      enforceReelUploadVisibility();
       initUniversalDraggableVoiceDocks();
       mountDesktopPersistentSidebar();
       injectSidebarVersionAndGraphics();
       runStartupFpsWatchdog();
+      window.addEventListener("storage", (ev) => {
+        if (ev.key === "tournyx_user") enforceReelUploadVisibility();
+      });
       document.addEventListener("keydown", (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCommandPalette(); }
         else if (e.key === "Escape" && document.getElementById("tx-cmd-palette")?.classList.contains("is-active")) toggleCommandPalette(false);
@@ -3119,7 +2835,7 @@
       st.textContent = `
         #tx-ptr-pill {
           position: fixed !important;
-          top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+          top: calc(var(--tx-safe-top, 0px) + 12px) !important;
           left: 50% !important;
           right: auto !important;
           bottom: auto !important;
@@ -3227,7 +2943,8 @@
           window.loadProfileData ? () => window.loadProfileData(true) : null,
           window.syncProfileData ? () => window.syncProfileData(true) : null,
           window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
-          window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null
+          window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null,
+          window.syncRedeemHub ? () => window.syncRedeemHub(true) : null
         ].filter((fn) => typeof fn === "function");
 
         if (directSyncFns.length > 0) {
@@ -3404,7 +3121,6 @@
     }
     window.addEventListener("load", checkNow, { once: true });
 
-    // Hard 2.2s fail-safe so empty states or slow offline connections never trap the loader
     setTimeout(() => {
       readyObs.disconnect();
       clearTimeout(settledTimer);
@@ -3458,6 +3174,9 @@
     setTimeout(() => document.body.classList.remove("tx-page-entering"), 120);
 
     initTabFreezeListener();
+    initShellTourDeCollision();
+    initAccountSwitchInterceptor();
+    enforceReelUploadVisibility();
     optimizeOffscreenImages();
     initUniversalDraggableVoiceDocks();
     suppressDuplicateLoginSplash();
@@ -3474,7 +3193,7 @@
     runStartupFpsWatchdog();
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && !hasActiveLocalVoiceOrScreen()) {
+      if (document.hidden && !hasActiveLocalVoice()) {
         document.querySelectorAll("video").forEach((v) => { try { if (!v.paused) v.pause(); } catch (e) {} });
       }
     });
@@ -3500,4 +3219,3 @@
     bootNativePage();
   }
 })();
-
