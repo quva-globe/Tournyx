@@ -394,6 +394,40 @@
       pointer-events: auto;
     }
 
+    /* Android 13+ / Desktop Notification Permission Prompt Banner */
+    #tx-notif-perm-banner {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translate3d(-50%, -150%, 0);
+      width: min(calc(100vw - 20px), 440px);
+      z-index: 9150;
+      padding: 11px 12px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(24, 22, 50, 0.98) 0%, rgba(10, 12, 24, 0.99) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.56);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.90), 0 0 24px -6px rgba(56, 189, 248, 0.34);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.24s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.18s ease;
+    }
+    #tx-notif-perm-banner.is-active {
+      transform: translate3d(-50%, 0, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    @media (min-width: 1024px) {
+      body:not(.tx-auth-locked) #tx-voice-live-alert,
+      body:not(.tx-auth-locked) #tx-notif-perm-banner {
+        left: calc(var(--tx-shell-sb-w, 248px) + (100vw - var(--tx-shell-sb-w, 248px)) / 2);
+      }
+    }
+
     /* Live App Update Modal */
     #tx-app-update-modal {
       position: fixed;
@@ -519,7 +553,7 @@
 <body class="is-native-app">
 
   <!-- =========================================================================
-       LOCKED PERSISTENT DESKTOP SIDEBAR (>= 1024px — NEVER HIDES DURING LOADS!)
+       LOCKED PERSISTENT DESKTOP SIDEBAR (>= 1024px — COMPLETE WEB + APP LINKS)
        ========================================================================= -->
   <aside id="tx-shell-sidebar" aria-label="Tournyx Desktop Navigation">
     <div class="tx-shell-sb-head">
@@ -527,7 +561,7 @@
         <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx">
         <div class="tx-shell-sb-brand-meta">
           <div style="font-family:Orbitron,sans-serif;font-size:13.5px;font-weight:900;letter-spacing:0.10em;line-height:1.1;">TOURNYX<span style="color:#38BDF8;">.</span></div>
-          <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v12.2 • ARENA</div>
+          <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v13.0 • ARENA</div>
         </div>
       </button>
       <button id="txShellSbToggle" type="button" class="tx-shell-sb-collapse" title="Collapse / Expand Menu" aria-label="Toggle Sidebar">
@@ -535,7 +569,7 @@
       </button>
     </div>
 
-   <div class="tx-shell-sb-scroll">
+    <div class="tx-shell-sb-scroll">
       <div class="tx-shell-sb-section">Arena</div>
       <button type="button" class="tx-shell-sb-item is-active" data-sb-idx="0" data-sb-nav="index.html"><i class="fa-solid fa-house"></i><span class="tx-shell-sb-label">Home Arena</span></button>
       <button type="button" class="tx-shell-sb-item" data-sb-idx="1" data-sb-nav="explore.html"><i class="fa-solid fa-compass" style="color:#38BDF8;"></i><span class="tx-shell-sb-label">Explore Cups</span></button>
@@ -637,6 +671,29 @@
       <button id="txMiniPipExpand" type="button"
         style="min-height:30px;padding:0 10px;border-radius:9px;border:none;background:linear-gradient(135deg,#8B5CF6,#38BDF8);color:#FFFFFF;font-size:10.5px;font-weight:800;cursor:pointer;">
         Open Reel
+      </button>
+    </div>
+  </div>
+
+  <!-- Android 13+ / Desktop Notification Permission Prompt Banner -->
+  <div id="tx-notif-perm-banner" role="dialog" aria-label="Enable Tournyx Alerts">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+      <div style="width:38px;height:38px;border-radius:13px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.48);color:#38BDF8;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i class="fa-solid fa-bell"></i>
+      </div>
+      <div style="min-width:0;">
+        <div id="txNotifPermTitle" style="font-size:12.5px;font-weight:900;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Enable Live Arena Alerts</div>
+        <div id="txNotifPermBody" style="font-size:10.5px;color:#CBD5E1;line-height:1.3;">Get instant Clan Voice, DM, Room ID &amp; Claim Points alerts.</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <button id="txNotifPermEnableBtn" type="button"
+        style="min-height:36px;padding:0 12px;border-radius:12px;border:none;background:linear-gradient(135deg,#8B5CF6,#38BDF8);color:#FFFFFF;font-size:11px;font-weight:900;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;">
+        ALLOW
+      </button>
+      <button id="txNotifPermCloseBtn" type="button" aria-label="Dismiss Notification Prompt"
+        style="width:30px;height:30px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#94A3B8;cursor:pointer;">
+        <i class="fa-solid fa-xmark"></i>
       </button>
     </div>
   </div>
@@ -813,16 +870,18 @@
     <button type="button" class="tx-dock-item" data-dock-idx="4" data-dock-tab="clans.html"><i class="fa-solid fa-shield-halved"></i><span>Clans</span></button>
     <button type="button" class="tx-dock-item" data-dock-idx="5" data-dock-tab="profile.html"><i class="fa-solid fa-user"></i><span>Profile</span></button>
   </nav>
-<!-- === END APP-SHELL v12.2 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
-  <script>
+<!-- === END APP-SHELL v13.0 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+
+    <script>
     (() => {
       "use strict";
 
       const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
       const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
       const PUBLIC_ORIGIN = "https://tournyx.in";
-      const APP_BUILD_CODE = 1220;
-      const APP_VERSION_LABEL = "12.2.0";
+      const APP_BUILD_CODE = 1300;
+      const APP_VERSION_LABEL = "13.0.0";
+      const ALERTS_CHANNEL_ID = "tournyx_live_alerts_v12";
 
       const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
       const APP_OPEN_URI = "in.tournyx.app://open";
@@ -858,7 +917,8 @@
         "tournyx_stream_device_audio",
         "tx_onboard_v6_done",
         "tx_app_tour_v1_done",
-        "tx_perms_boot_v2"
+        "tx_perms_boot_v2",
+        "tx_fcm_token"
       ];
 
       const PAGE_LOADER_LABELS = {
@@ -871,6 +931,11 @@
         "tickets.html": "Loading Tickets Vault",
         "withdraw.html": "Loading Winnings Vault",
         "redeem.html": "Loading Rewards Store",
+        "giveaway.html": "Loading Giveaways",
+        "offer.html": "Loading Offers Wall",
+        "refer.html": "Loading Refer & Earn",
+        "premium.html": "Loading VIP Plans",
+        "support.html": "Loading Support",
         "settings.html": "Loading App Engine",
         "tournament.html": "Loading Host Studio",
         "login.html": "Opening Sign In"
@@ -880,7 +945,7 @@
         {
           tabIdx: 0, page: "index.html", emoji: "🏠⚡",
           title: "Home Arena Command",
-          body: "Live Pongal festival drops, daily ₹0 scrims, 7-day check-in points, trending clutch highlights, and instant room alerts."
+          body: "Live festival drops, daily ₹0 scrims, 7-day check-in points, trending clutch highlights, and instant room alerts."
         },
         {
           tabIdx: 1, page: "explore.html", emoji: "🏆🔥",
@@ -920,7 +985,7 @@
       document.documentElement.dataset.txDedicatedApp = "1";
       document.body.classList.add(`platform-${platform}`);
 
-      // Unregister any stale web Service Worker inside local-bundled Native Apps so sw.js never stalls tabs
+      // Unregister stale web Service Workers inside local-bundled native apps
       try {
         if ((isCapacitor || isTauri) && "serviceWorker" in navigator) {
           navigator.serviceWorker.getRegistrations().then((regs) => {
@@ -929,7 +994,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.filter((k) => k === "tournyx-cache-v2" || k === "tournyx-cache-v1" || k === "tournyx-cache-v12").forEach((k) => caches.delete(k));
+            keys.filter((k) => /^tournyx-cache-v/i.test(k)).forEach((k) => caches.delete(k));
           }).catch(() => {});
         }
       } catch (e) {}
@@ -1045,6 +1110,7 @@
       const dockItems = Array.from(dockEl?.querySelectorAll("[data-dock-tab]") || []);
       const voicePill = document.getElementById("tx-floating-voice-pill");
       const voiceLiveAlertEl = document.getElementById("tx-voice-live-alert");
+      const notifPermBannerEl = document.getElementById("tx-notif-perm-banner");
       const bootSkeletonEl = document.getElementById("tx-tab-boot-skeleton");
       const miniLoaderEl = document.getElementById("tx-shell-mini-loader");
       const miniPipEl = document.getElementById("tx-mini-reel-pip");
@@ -1078,6 +1144,10 @@
       let activeMiniReelId = "";
       let shellSupabase = null;
       let globalRealtimeChannel = null;
+      let fcmListenersBound = false;
+      let tauriNotifPermGranted = null;
+      const recentNotifTags = new Map();
+
       let voiceState = {
         active: false,
         roomName: "Tournyx Squad Voice",
@@ -1098,6 +1168,17 @@
           const h = new URL(origin).hostname.toLowerCase();
           return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
         } catch (e) { return false; }
+      }
+
+      function getShellSupabaseClient() {
+        if (shellSupabase) return shellSupabase;
+        if (!window.supabase) return null;
+        try {
+          shellSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false }
+          });
+        } catch (e) {}
+        return shellSupabase;
       }
 
       function doHaptic(style = "light") {
@@ -1265,7 +1346,7 @@
       }
 
       // ========================================================================
-      // 3. FROSTED-BLUR ATOMIC CONTENT LOADER + COMPACT MINI PILL
+      // 3. FROSTED-BLUR ATOMIC CONTENT LOADER + 2-IFRAME MOBILE MEMORY ENGINE
       // ========================================================================
       function showMiniLoader(label = "Syncing...") {
         if (!miniLoaderEl) return;
@@ -1289,7 +1370,6 @@
 
         clearTimeout(bootSkelTimer);
         bootSkeletonEl.classList.add("is-active");
-        // Safety fail-safe: reveal even if a remote API times out offline
         bootSkelTimer = setTimeout(() => {
           revealPendingFrame(pendingRevealKey || activeFrameKey);
         }, 2800);
@@ -1317,7 +1397,6 @@
         clearTimeout(frameWatchdogTimer);
         clearTimeout(windowsBlankRecoveryTimer);
 
-        // Reveal newly painted tab first, then hide previous tab + fade out light-blur veil
         targetFrame.classList.remove("is-booting");
         targetFrame.classList.add("is-visible");
 
@@ -1341,7 +1420,7 @@
         Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
           if (!frame || frame.src === "about:blank") return;
           const isActive = k === activeKey;
-          const keepVoiceAlive = k === "clans.html" && voiceState.active;
+          const keepVoiceAlive = k === "clans.html" && (voiceState.active || voiceState.sharing);
           const shouldFreeze = !isActive && !keepVoiceAlive;
 
           try {
@@ -1369,19 +1448,20 @@
         });
       }
 
-      // Strict 2-iframe mobile cap: active tab + 1 warm tab (always protects clans.html while Voice is live)
+      // Strict 2-iframe mobile cap: active tab + 1 warm tab (always protects clans.html during Voice/Share)
       function enforceMemoryBudget(currentKey) {
         const isDesk = window.innerWidth >= 1024 && (platform === "windows" || platform === "macos" || platform === "linux" || platform === "web");
         if (isDesk) return;
 
+        const protectClans = voiceState.active || voiceState.sharing;
         const maxAlive = 2;
         while (frameUsageOrder.length > maxAlive) {
           const victim =
             frameUsageOrder.find(
-              (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active)
+              (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && protectClans)
             ) ||
             frameUsageOrder.find(
-              (k) => k !== currentKey && !(k === "clans.html" && voiceState.active)
+              (k) => k !== currentKey && !(k === "clans.html" && protectClans)
             );
           if (!victim) break;
           const f = POOL_FRAMES[victim];
@@ -1417,6 +1497,7 @@
       // ========================================================================
       async function performAtomicSignOut() {
         hideCrossTabVoiceAlert();
+        hideNotifPermBanner();
         closeMiniReelPlayer();
         finishFirstTimeTour(false);
         voiceState = {
@@ -1428,6 +1509,15 @@
 
         try { window.TournyxAndroidBridge?.stopVoiceService?.(); } catch (e) {}
         try { window.TournyxAndroidBridge?.stopScreenShare?.(); } catch (e) {}
+
+        // Deactivate device FCM token for signed-out account so next user doesn't receive previous user's pushes
+        try {
+          const tok = localStorage.getItem("tx_fcm_token");
+          const sb = getShellSupabaseClient();
+          if (tok && sb) {
+            await sb.from("user_push_tokens").delete().eq("token", tok).catch(() => {});
+          }
+        } catch (e) {}
 
         const authKeysToWipe = [
           "tournyx_user",
@@ -1704,8 +1794,310 @@
       }
 
       // ========================================================================
-      // 8. GLOBAL ALL-PAGE REALTIME ALERTS
+      // 8. FORCED ANDROID 13+ PERMISSION FLOW + KILLED-APP FCM + UNIFIED OS ALERTS
       // ========================================================================
+      function hideNotifPermBanner() {
+        notifPermBannerEl?.classList.remove("is-active");
+      }
+
+      function showNotifPermBanner(isBlockedForever = false) {
+        if (!notifPermBannerEl || isAuthMode) return;
+        const titleEl = document.getElementById("txNotifPermTitle");
+        const bodyEl = document.getElementById("txNotifPermBody");
+        const btnEl = document.getElementById("txNotifPermEnableBtn");
+        if (titleEl) titleEl.textContent = isBlockedForever ? "Notifications Blocked by OS" : "Enable Live Arena Alerts";
+        if (bodyEl) {
+          bodyEl.textContent = isBlockedForever
+            ? "Open Android Settings to enable Clan Voice, DM & Claim Points alerts."
+            : "Get instant Clan Voice, DM, Room ID & Claim Points alerts.";
+        }
+        if (btnEl) btnEl.textContent = isBlockedForever ? "SETTINGS" : "ALLOW";
+        notifPermBannerEl.classList.add("is-active");
+      }
+
+      async function triggerNotificationPermissionFlow(openSettingsIfBlocked = true) {
+        if (platform === "android" && window.TournyxAndroidBridge) {
+          const state = window.TournyxAndroidBridge.getNotificationPermissionState?.() || "prompt";
+          if (state === "granted") {
+            hideNotifPermBanner();
+            initCapacitorFcmPush();
+            return true;
+          }
+          if (state === "denied_forever") {
+            if (openSettingsIfBlocked) {
+              window.TournyxAndroidBridge.openNotificationSettings?.();
+            } else {
+              showNotifPermBanner(true);
+            }
+            return false;
+          }
+          window.TournyxAndroidBridge.requestNotificationPermission?.(openSettingsIfBlocked);
+          return false;
+        }
+
+        if (platform === "ios" && window.Capacitor?.Plugins?.PushNotifications) {
+          try {
+            const p = await window.Capacitor.Plugins.PushNotifications.requestPermissions();
+            if (p?.receive === "granted") {
+              hideNotifPermBanner();
+              initCapacitorFcmPush();
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try {
+            const inv = window.__TAURI_INTERNALS__.invoke;
+            let granted = await inv("plugin:notification|is_permission_granted").catch(() => false);
+            if (!granted) {
+              const res = await inv("plugin:notification|request_permission").catch(() => "denied");
+              granted = res === "granted" || res === true;
+            }
+            tauriNotifPermGranted = Boolean(granted);
+            if (tauriNotifPermGranted) {
+              hideNotifPermBanner();
+              showObsidianToast("Desktop notifications enabled!", { tag: "ALERTS ACTIVE", icon: "fa-bell", key: "notif_on" });
+            }
+            return tauriNotifPermGranted;
+          } catch (e) {}
+        }
+
+        try {
+          if ("Notification" in window) {
+            const res = await Notification.requestPermission();
+            if (res === "granted") {
+              hideNotifPermBanner();
+              return true;
+            }
+          }
+        } catch (e) {}
+        return false;
+      }
+
+      async function checkAndPromptNotificationPermission(forceShow = false) {
+        if (isAuthMode || !hasValidUser()) return;
+        const lastDismissed = Number(localStorage.getItem("tx_notif_banner_dismissed_at") || 0);
+        if (!forceShow && Date.now() - lastDismissed < 12 * 60 * 60 * 1000) return;
+
+        if (platform === "android" && window.TournyxAndroidBridge) {
+          const state = window.TournyxAndroidBridge.getNotificationPermissionState?.() || "granted";
+          if (state === "granted") {
+            hideNotifPermBanner();
+            initCapacitorFcmPush();
+            return;
+          }
+          showNotifPermBanner(state === "denied_forever");
+          return;
+        }
+
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try {
+            const granted = await window.__TAURI_INTERNALS__.invoke("plugin:notification|is_permission_granted").catch(() => true);
+            tauriNotifPermGranted = Boolean(granted);
+            if (!tauriNotifPermGranted) showNotifPermBanner(false);
+            else hideNotifPermBanner();
+          } catch (e) {}
+        }
+      }
+
+      document.getElementById("txNotifPermCloseBtn")?.addEventListener("click", () => {
+        try { localStorage.setItem("tx_notif_banner_dismissed_at", String(Date.now())); } catch (e) {}
+        hideNotifPermBanner();
+      });
+      document.getElementById("txNotifPermEnableBtn")?.addEventListener("click", () => {
+        triggerNotificationPermissionFlow(true);
+      });
+
+      window.addEventListener("tournyx:notification-permission", (e) => {
+        const granted = Boolean(e?.detail?.granted);
+        if (granted) {
+          hideNotifPermBanner();
+          showObsidianToast("Live Arena Alerts enabled!", { tag: "NOTIFICATIONS ON", icon: "fa-bell", key: "notif_granted" });
+          initCapacitorFcmPush();
+        } else if (e?.detail?.state === "denied_forever") {
+          showNotifPermBanner(true);
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && platform === "android" && window.TournyxAndroidBridge?.hasNotificationPermission?.()) {
+          hideNotifPermBanner();
+          initCapacitorFcmPush();
+        }
+      });
+
+      async function syncFcmTokenToSupabase(tokenValue) {
+        const cleanTok = String(tokenValue || "").trim();
+        if (!cleanTok) return;
+        try { localStorage.setItem("tx_fcm_token", cleanTok); } catch (e) {}
+        try { window.Capacitor?.Plugins?.Preferences?.set?.({ key: "tx_fcm_token", value: cleanTok }); } catch (e) {}
+
+        let user = null;
+        try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
+        const email = normStr(user?.email);
+        if (!email || email === "guest@tournyx.com" || !navigator.onLine) return;
+
+        const sb = getShellSupabaseClient();
+        if (!sb) return;
+        try {
+          await sb.from("user_push_tokens").upsert(
+            {
+              user_email: email,
+              token: cleanTok,
+              platform,
+              app_version: APP_VERSION_LABEL,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: "token" }
+          );
+        } catch (e) {}
+      }
+
+      async function initCapacitorFcmPush() {
+        if (!isCapacitor || !hasValidUser()) return;
+        const Push = window.Capacitor?.Plugins?.PushNotifications;
+        if (!Push) return;
+
+        try {
+          // Ensure high-priority channel exists via Capacitor plugin as well
+          if (platform === "android" && typeof Push.createChannel === "function") {
+            await Push.createChannel({
+              id: ALERTS_CHANNEL_ID,
+              name: "Tournyx Live Alerts (Voice, Chat & Rewards)",
+              description: "Instant heads-up alerts for Clan Voice rooms, Messages, Scrims & Claimed Points",
+              importance: 5,
+              visibility: 1,
+              vibration: true
+            }).catch(() => {});
+          }
+
+          if (!fcmListenersBound) {
+            fcmListenersBound = true;
+            Push.addListener("registration", (token) => {
+              if (token?.value) syncFcmTokenToSupabase(token.value);
+            });
+            Push.addListener("registrationError", () => {
+              // Safe silent fallback when building without google-services.json
+            });
+            Push.addListener("pushNotificationReceived", (notification) => {
+              const data = notification?.data || {};
+              const title = String(notification?.title || data.title || "Tournyx Alert");
+              const body = String(notification?.body || data.body || "");
+              const targetPage = data.deep_page || data.target_page || data.page || resolveNotifTargetPage(data.notif_type, data.reference_id);
+              const tag = `fcm_${data.tag || notification?.id || Date.now()}`;
+
+              showObsidianToast(body || title, {
+                tag: title.toUpperCase().slice(0, 36),
+                icon: "fa-bell",
+                key: tag,
+                durationMs: 4600,
+                onClick: () => navigate(targetPage)
+              });
+              sendNativeOsNotification(title, body, targetPage, tag);
+            });
+            Push.addListener("pushNotificationActionPerformed", (action) => {
+              const data = action?.notification?.data || {};
+              const dest = data.deep_page || data.target_page || data.page || data.url || resolveNotifTargetPage(data.notif_type, data.reference_id);
+              if (dest) {
+                const resolved = resolvePageUrl(dest);
+                if (resolved) {
+                  if (normalizeHtmlFileName(resolved) === "reels.html") {
+                    const rid = new URLSearchParams(resolved.split("?")[1] || "").get("id");
+                    if (rid) { openReel(rid); return; }
+                  }
+                  navigate(resolved);
+                }
+              }
+            });
+          }
+
+          let perm = await Push.checkPermissions();
+          if (perm?.receive === "prompt") {
+            perm = await Push.requestPermissions();
+          }
+          if (perm?.receive === "granted") {
+            await Push.register();
+          }
+        } catch (e) {}
+      }
+
+      async function sendNativeOsNotification(title, body, targetPage = "index.html", tag = "") {
+        if (localStorage.getItem("tournyx_dnd") === "true") return false;
+        const cleanTitle = String(title || "Tournyx Esports").trim().slice(0, 96);
+        const cleanBody = String(body || "").trim().slice(0, 240);
+        const cleanTag = String(tag || `${cleanTitle}:${cleanBody.slice(0, 32)}`).trim();
+
+        const now = Date.now();
+        const lastSent = recentNotifTags.get(cleanTag) || 0;
+        if (now - lastSent < 4000) return false;
+        recentNotifTags.set(cleanTag, now);
+        if (recentNotifTags.size > 40) {
+          const oldest = recentNotifTags.keys().next().value;
+          if (oldest !== undefined) recentNotifTags.delete(oldest);
+        }
+
+        // 1. Android Dedicated Capacitor App (Heads-up Notification + Tap Deep-Link)
+        if (platform === "android" && window.TournyxAndroidBridge) {
+          try {
+            if (!window.TournyxAndroidBridge.hasNotificationPermission?.()) {
+              checkAndPromptNotificationPermission(false);
+              return false;
+            }
+            if (typeof window.TournyxAndroidBridge.showAppNotification === "function") {
+              window.TournyxAndroidBridge.showAppNotification(cleanTitle, cleanBody, targetPage || "index.html", cleanTag);
+              return true;
+            }
+            window.TournyxAndroidBridge.showWelcomeBackNotification?.(cleanTitle, cleanBody);
+            return true;
+          } catch (e) {}
+        }
+
+        // 2. Windows / macOS Tauri 2 Desktop App (Native OS Toast)
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try {
+            const inv = window.__TAURI_INTERNALS__.invoke;
+            if (tauriNotifPermGranted !== true) {
+              let granted = await inv("plugin:notification|is_permission_granted").catch(() => false);
+              if (!granted) {
+                const res = await inv("plugin:notification|request_permission").catch(() => "denied");
+                granted = res === "granted" || res === true;
+              }
+              tauriNotifPermGranted = Boolean(granted);
+            }
+            if (tauriNotifPermGranted) {
+              await inv("plugin:notification|notify", {
+                options: { title: cleanTitle, body: cleanBody }
+              });
+              return true;
+            }
+          } catch (e) {}
+        }
+
+        // 3. Web / iOS Fallback
+        try {
+          if ("Notification" in window) {
+            if (Notification.permission === "default") {
+              await Notification.requestPermission().catch(() => {});
+            }
+            if (Notification.permission === "granted") {
+              const n = new Notification(cleanTitle, {
+                body: cleanBody,
+                icon: "favicon.png",
+                tag: cleanTag
+              });
+              n.onclick = () => {
+                try { window.focus(); } catch (e) {}
+                if (targetPage) navigate(targetPage);
+              };
+              return true;
+            }
+          }
+        } catch (e) {}
+        return false;
+      }
+
       function showCrossTabVoiceAlert(payload) {
         if (!voiceLiveAlertEl || !payload || isAuthMode) return;
         if (localStorage.getItem("tournyx_dnd") === "true") return;
@@ -1751,41 +2143,54 @@
         if (t.includes("match") || t.includes("room")) return "matches.html";
         if (t.includes("reel")) return refId ? `reels.html?id=${encodeURIComponent(refId)}` : "reels.html";
         if (t.includes("profile") || t.includes("follow")) return "profile.html";
+        if (t.includes("giveaway")) return "giveaway.html";
+        if (t.includes("offer")) return "offer.html";
+        if (t.includes("refer")) return "refer.html";
         return "index.html";
       }
 
+      function collectUserClanIds(userObj) {
+        const ids = new Set();
+        try {
+          const cachedClans = JSON.parse(localStorage.getItem("tournyx_my_clans_cache") || "[]");
+          if (Array.isArray(cachedClans)) {
+            cachedClans.forEach((c) => { if (c?.clan_id || c?.clanId) ids.add(String(c.clan_id || c.clanId)); });
+          }
+        } catch (e) {}
+        try {
+          const profileClans = JSON.parse(userObj?.clan_name || "[]");
+          if (Array.isArray(profileClans)) {
+            profileClans.forEach((c) => { if (c?.clan_id || c?.clanId) ids.add(String(c.clan_id || c.clanId)); });
+          }
+        } catch (e) {}
+        if (userObj?.clan_id || userObj?.clanId) ids.add(String(userObj.clan_id || userObj.clanId));
+        return ids;
+      }
+
       function initGlobalRealtimeMonitor() {
-        if (!window.supabase || !hasValidUser()) return;
+        if (!hasValidUser()) return;
+        const sb = getShellSupabaseClient();
+        if (!sb) return;
         let user = null;
         try { user = JSON.parse(localStorage.getItem("tournyx_user") || "null"); } catch (e) {}
         const myEmail = normStr(user?.email);
         if (!myEmail) return;
 
         try {
-          if (!shellSupabase) {
-            shellSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-              auth: { persistSession: false }
-            });
-          }
           if (globalRealtimeChannel) {
-            try { shellSupabase.removeChannel(globalRealtimeChannel); } catch (e) {}
+            try { sb.removeChannel(globalRealtimeChannel); } catch (e) {}
           }
 
-          let myClanIds = new Set();
-          try {
-            const cachedClans = JSON.parse(localStorage.getItem("tournyx_my_clans_cache") || "[]");
-            if (Array.isArray(cachedClans)) {
-              cachedClans.forEach((c) => { if (c?.clan_id) myClanIds.add(String(c.clan_id)); });
-            }
-          } catch (e) {}
-          if (user?.clan_id || user?.clanId) myClanIds.add(String(user.clan_id || user.clanId));
-
-          globalRealtimeChannel = shellSupabase.channel("tx-shell-global-realtime-v122")
+          globalRealtimeChannel = sb.channel(`tx-shell-realtime-v13-${myEmail.replace(/[^a-z0-9]/g, "")}`)
+            // 1. Live Clan Voice Rooms
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "clan_voice_rooms" }, (payload) => {
               const r = payload?.new;
               if (!r || isAuthMode) return;
               if (normStr(r.host_email || r.created_by) === myEmail) return;
+
+              const myClanIds = collectUserClanIds(user);
               if (myClanIds.size > 0 && r.clan_id && !myClanIds.has(String(r.clan_id))) return;
+
               const vInfo = {
                 roomId: String(r.id || r.room_id || ""),
                 clanId: String(r.clan_id || ""),
@@ -1794,16 +2199,19 @@
                 hostIgn: String(r.host_ign || r.host_name || "Squadmate"),
                 memberCount: Number(r.active_count || 1)
               };
+              const targetPage = vInfo.roomId
+                ? `clans.html?join_voice=${encodeURIComponent(vInfo.roomId)}`
+                : "clans.html";
+
               showCrossTabVoiceAlert(vInfo);
-              try {
-                if (document.hidden && window.TournyxAndroidBridge?.showWelcomeBackNotification) {
-                  window.TournyxAndroidBridge.showWelcomeBackNotification(
-                    `🎧 ${vInfo.clanName} Voice LIVE`,
-                    `${vInfo.hostIgn} started "${vInfo.roomName}" — tap to join!`
-                  );
-                }
-              } catch (e) {}
+              sendNativeOsNotification(
+                `🎧 ${vInfo.clanName} Voice LIVE`,
+                `${vInfo.hostIgn} started "${vInfo.roomName}" — tap to join!`,
+                targetPage,
+                `voice_${vInfo.roomId || vInfo.clanId}`
+              );
             })
+            // 2. All User Notifications (Chat Requests, Scrims, Payouts, Match Rooms, Rewards)
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications" }, (payload) => {
               const row = payload?.new;
               if (!row || isAuthMode) return;
@@ -1813,6 +2221,7 @@
               const title = String(row.title || "Tournyx Alert");
               const body = String(row.body || "");
               const targetPage = resolveNotifTargetPage(row.notif_type, row.reference_id);
+              const tag = `un_${row.notif_type || "gen"}_${row.reference_id || row.id || Date.now()}`;
 
               if (normStr(row.notif_type) === "voice_room_live" && row.reference_id) {
                 showCrossTabVoiceAlert({
@@ -1825,17 +2234,35 @@
                 showObsidianToast(body || title, {
                   tag: title.toUpperCase().slice(0, 36),
                   icon: "fa-bell",
-                  key: `un_${row.id || Date.now()}`,
+                  key: tag,
                   durationMs: 4800,
                   onClick: () => navigate(targetPage)
                 });
               }
 
-              try {
-                if (document.hidden && window.TournyxAndroidBridge?.showWelcomeBackNotification) {
-                  window.TournyxAndroidBridge.showWelcomeBackNotification(title, body || "Open Tournyx Esports");
-                }
-              } catch (e) {}
+              sendNativeOsNotification(title, body || "Open Tournyx Esports", targetPage, tag);
+            })
+            // 3. Direct Messages Instant Fallback
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, (payload) => {
+              const row = payload?.new;
+              if (!row || isAuthMode) return;
+              const sender = normStr(row.sender_email);
+              const recipient = normStr(row.recipient_email);
+              if (sender === myEmail) return;
+              if (recipient && recipient !== myEmail) return;
+
+              const senderName = String(row.sender_name || "Player").trim();
+              const msgBody = String(row.body || "Sent you a message").trim();
+              const dmTag = `dm_${row.conversation_id || sender}`;
+
+              showObsidianToast(`${senderName}: ${msgBody}`, {
+                tag: "NEW MESSAGE",
+                icon: "fa-paper-plane",
+                key: dmTag,
+                durationMs: 4400,
+                onClick: () => navigate("index.html")
+              });
+              sendNativeOsNotification(`💬 ${senderName}`, msgBody, "index.html", dmTag);
             })
             .subscribe();
         } catch (e) {}
@@ -1866,8 +2293,8 @@
             pendingUpdateDownloadUrl = platMeta.download_url || `${PUBLIC_ORIGIN}/download.html`;
             const ver = String(manifest.latest_version || APP_VERSION_LABEL);
             const items = Array.isArray(manifest.changelog?.[0]?.items) ? manifest.changelog[0].items : [
-              "Ultra-smooth local native engine, zero scroll freeze & instant tab switching",
-              "Zero-lag adaptive screen share + mobile internal game audio"
+              "Capacitor 8 + Tauri 2 local native engine, zero-black-screen loader & instant tab switching",
+              "Zero-lag Clan Screen Share + live OS notifications"
             ];
 
             document.getElementById("txUpdateTag").textContent = `NEW BUILD v${ver} AVAILABLE`;
@@ -2238,6 +2665,8 @@
         const isAuth = isAuthMode || pageFile === "login.html";
         const isSubPage = !isAuth && (!PRIMARY_DOCK_SET.has(pageFile) || activeFrameKey === "__sub__");
 
+        if (isAuth) hideNotifPermBanner();
+
         document.documentElement.classList.toggle("tx-auth-locked", isAuth);
         document.body.classList.toggle("tx-auth-locked", isAuth);
         document.documentElement.classList.toggle("tx-subpage-locked", isSubPage);
@@ -2269,7 +2698,7 @@
           }
         }
 
-        const showPill = voiceState.active && !isAuth && activeFrameKey !== "clans.html" && !hasShellModalOpen();
+        const showPill = (voiceState.active || voiceState.sharing) && !isAuth && activeFrameKey !== "clans.html" && !hasShellModalOpen();
         if (voicePill) {
           voicePill.classList.toggle("is-active", showPill);
           const dockVisibleNow = !hideDockPermanent && !hideForActiveModal && !hideForScroll;
@@ -2481,7 +2910,10 @@
 
         const enteringAuth = fileOnly === "login.html";
         isAuthMode = enteringAuth;
-        if (enteringAuth) hideCrossTabVoiceAlert();
+        if (enteringAuth) {
+          hideCrossTabVoiceAlert();
+          hideNotifPermBanner();
+        }
         if (fileOnly === "reels.html") closeMiniReelPlayer();
 
         const targetKey = enteringAuth
@@ -2510,7 +2942,7 @@
           !loadedFrameKeys.has(targetKey) ||
           options.force === true ||
           targetKey === "__sub__" ||
-          (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
+          (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && (voiceState.active || voiceState.sharing)));
 
         activeFrameKey = targetKey;
         currentPage = resolved;
@@ -2522,7 +2954,6 @@
         pauseHiddenFrameVideos(targetKey);
 
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
-          // Keep the previous tab visible behind the light-blur loader -> ZERO black screen!
           pendingRevealKey = targetKey;
           if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
           else if (options.useMiniLoader) showMiniLoader("Refreshing...");
@@ -2533,7 +2964,6 @@
           targetFrame.src = resolved;
           armFrameSelfHealWatchdog(targetFrame, resolved);
         } else {
-          // Warm tab: instant 0ms switch
           pendingRevealKey = null;
           ALL_FRAMES.forEach((f) => {
             f.classList.toggle("is-visible", f === targetFrame);
@@ -2611,7 +3041,7 @@
 
         const wasActive = voiceState.active;
         voiceState = Object.assign({}, voiceState, patch || {}, { active: nextActive });
-        if (!voiceState.active) {
+        if (!voiceState.active && !voiceState.sharing) {
           overlayHidesDock = false;
           scrollHidesDock = false;
         }
@@ -2732,7 +3162,13 @@
 
       window.addEventListener("tournyx:native-location", (e) => broadcastToFrames("tournyx:native-location", e.detail));
       window.addEventListener("tournyx:native-location-error", (e) => broadcastToFrames("tournyx:native-location-error", e.detail));
-      window.addEventListener("tournyx:permissions-result", (e) => broadcastToFrames("tournyx:permissions-result", e.detail));
+      window.addEventListener("tournyx:permissions-result", (e) => {
+        broadcastToFrames("tournyx:permissions-result", e.detail);
+        if (e?.detail?.notificationsGranted) {
+          hideNotifPermBanner();
+          initCapacitorFcmPush();
+        }
+      });
 
       window.addEventListener("tournyx:screen-frame", (e) => dispatchToClansOnly("tournyx:screen-frame", e.detail));
       window.addEventListener("tournyx:screen-audio", (e) => dispatchToClansOnly("tournyx:screen-audio", e.detail));
@@ -2766,6 +3202,16 @@
               revealPendingFrame(activeFrameKey);
             }
           }
+          return;
+        }
+
+        if (msg.type === "TX_NATIVE_NOTIFY" && msg.title) {
+          sendNativeOsNotification(msg.title, msg.body || "", msg.targetPage || currentPage, msg.tag || "");
+          return;
+        }
+
+        if (msg.type === "TX_REQUEST_NOTIF_PERM") {
+          triggerNotificationPermissionFlow(msg.openSettingsIfBlocked !== false);
           return;
         }
 
@@ -2814,6 +3260,8 @@
           const dest = resolvePageUrl(msg.targetUrl || "index.html") || "index.html";
           navigate(dest, { force: true, fromBack: true });
           initGlobalRealtimeMonitor();
+          initCapacitorFcmPush();
+          setTimeout(() => checkAndPromptNotificationPermission(true), 1200);
           setTimeout(() => startFirstTimeTour(false), 900);
           return;
         }
@@ -2891,6 +3339,9 @@
         handleDeepLink,
         signOut: performAtomicSignOut,
         stepTab,
+        notify: sendNativeOsNotification,
+        requestNotificationPermission: triggerNotificationPermissionFlow,
+        registerFcm: initCapacitorFcmPush,
         setVoiceState: (st) => setVoiceState(st, "page"),
         getVoiceState: () => Object.assign({}, voiceState),
         forwardVoiceAction: (act) => forwardVoiceActionToClans(act),
@@ -2966,6 +3417,7 @@
                 { key: "net_on" }
               );
               initGlobalRealtimeMonitor();
+              initCapacitorFcmPush();
             }
           }
         };
@@ -2980,6 +3432,9 @@
             if (localStorage.getItem("tx_perms_boot_v2") !== "1") {
               localStorage.setItem("tx_perms_boot_v2", "1");
               window.TournyxAndroidBridge.requestAllAppPermissions();
+            } else {
+              // On subsequent launches, enforce Android 13+ notification check if still not granted
+              setTimeout(() => checkAndPromptNotificationPermission(false), 1200);
             }
           } catch (e) {}
         } else if (platform === "ios" && window.Capacitor?.Plugins?.Geolocation?.requestPermissions) {
@@ -2989,12 +3444,13 @@
               window.Capacitor.Plugins.Geolocation.requestPermissions().catch(() => {});
             }
           } catch (e) {}
+        } else if (isTauri) {
+          setTimeout(() => checkAndPromptNotificationPermission(false), 1600);
         }
       }
 
       // ========================================================================
       // 13. PURE #000000 FRAMELESS LOGO (3x SHINE) + ANIMATED TYPOGRAPHY SPLASH
-      //     (100% PRESERVED — ZERO-GAP HANDOFF FROM ANDROID LAUNCH SPLASH)
       // ========================================================================
       function runColdSplash(onComplete) {
         let finished = false;
@@ -3025,7 +3481,6 @@
         `;
         document.body.appendChild(splash);
 
-        // Hide Android/iOS native splash on the very next painted frame for zero black gap
         requestAnimationFrame(() => {
           try { window.Capacitor?.Plugins?.SplashScreen?.hide?.(); } catch (e) {}
         });
@@ -3069,6 +3524,7 @@
             if (tourOverlayEl?.classList.contains("is-active")) { finishFirstTimeTour(true); return; }
             if (updateModalEl?.classList.contains("is-active")) { updateModalEl.classList.remove("is-active"); updateDockAndPillVisibility(); return; }
             if (voiceLiveAlertEl?.classList.contains("is-active")) { hideCrossTabVoiceAlert(); return; }
+            if (notifPermBannerEl?.classList.contains("is-active")) { hideNotifPermBanner(); return; }
             if (vaultModalEl?.classList.contains("is-active")) { closeOfflineVault(); return; }
             if (welcomeModalEl?.classList.contains("is-active")) { closeWelcomeModal(); return; }
 
@@ -3169,7 +3625,7 @@
               return;
             }
 
-            if (voiceState.active && window.TournyxAndroidBridge?.moveToBackground) {
+            if ((voiceState.active || voiceState.sharing) && window.TournyxAndroidBridge?.moveToBackground) {
               window.TournyxAndroidBridge.moveToBackground();
               return;
             }
@@ -3192,7 +3648,6 @@
       });
 
       window.addEventListener("DOMContentLoaded", async () => {
-        // Start cold splash immediately on frame 1 so the user sees the dragon logo right away
         let splashComplete = false;
         let postSplashQueue = [];
         const onSplashReady = (fn) => {
@@ -3230,6 +3685,7 @@
           updateDockAndPillVisibility();
           triggerStartupNativePermissions();
           initGlobalRealtimeMonitor();
+          initCapacitorFcmPush();
           setTimeout(checkLiveBinaryUpdate, 1800);
           if (hasValidUser() && !welcomeModalEl?.classList.contains("is-active")) {
             setTimeout(() => startFirstTimeTour(false), 700);
@@ -3240,3 +3696,4 @@
   </script>
 </body>
 </html>
+
