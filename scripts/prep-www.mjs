@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Tournyx Esports — Cross-Platform Native Bundle Compiler (v13.0.0)
- * Compiles local zero-lag www/ bundle for Capacitor 8 (Android/iOS) & Tauri 2 (Windows/macOS).
+ * Tournyx Esports — Cross-Platform Native Bundle Compiler (v13.1.0)
+ * Compiles local zero-lag www/ bundle for Capacitor 8 (Android 16 / iOS 26 SPM) & Tauri 2 (Windows / macOS).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +16,7 @@ const WWW = path.join(ROOT, "www");
 const VENDOR = path.join(WWW, "vendor");
 const require = createRequire(import.meta.url);
 
-// Web-only files that must NEVER be copied into Capacitor/Tauri local bundles
+// Web-only files that must NEVER be bundled into Capacitor/Tauri native packages
 const BLOCKED_ROOT_FILES = new Set([
   "sw.js",
   "service-worker.js",
@@ -36,7 +36,7 @@ const BLOCKED_ROOT_FILES = new Set([
 
 const ALLOWED_STATIC_EXTS = new Set([
   ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico",
-  ".json", ".woff", ".woff2", ".ttf", ".otf", ".mp3", ".wav", ".ogg", ".webm"
+  ".json", ".woff", ".woff2", ".ttf", ".otf", ".mp3", ".wav", ".ogg", ".webm", ".mp4"
 ]);
 
 const STATIC_DIRS_TO_COPY = [
@@ -88,13 +88,22 @@ function toPosix(p) {
   return p.split(path.sep).join("/");
 }
 
+/**
+ * Inserts a snippet immediately before the LAST occurrence of </head> or </body>.
+ * Prevents breaking inline JavaScript strings such as doc.write("</body></html>") in redeem.html!
+ */
+function insertBeforeLastTag(html, closingTagLower, snippet) {
+  const idx = html.toLowerCase().lastIndexOf(closingTagLower);
+  if (idx === -1) return `${html}\n${snippet}`;
+  return `${html.slice(0, idx)}${snippet}\n${html.slice(idx)}`;
+}
+
 // =========================================================================
 // 1. LOCAL VENDOR ASSETS (FontAwesome 6, Supabase v2, HLS.js, Core Styles)
 // =========================================================================
 function copyLocalVendorAssets() {
   ensureDir(VENDOR);
 
-  // FontAwesome 6 (CSS + Webfonts)
   const faRoot = path.join(ROOT, "node_modules", "@fortawesome", "fontawesome-free");
   if (fs.existsSync(faRoot)) {
     copyDirFiltered(path.join(faRoot, "css"), path.join(VENDOR, "fa", "css"));
@@ -103,7 +112,6 @@ function copyLocalVendorAssets() {
     console.warn("[prep-www] Warning: @fortawesome/fontawesome-free not found in node_modules.");
   }
 
-  // Supabase JS v2 UMD bundle
   const sbCandidates = [
     path.join(ROOT, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.js"),
     path.join(ROOT, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.min.js")
@@ -115,7 +123,6 @@ function copyLocalVendorAssets() {
     console.warn("[prep-www] Warning: @supabase/supabase-js UMD bundle not found in node_modules.");
   }
 
-  // HLS.js bundle
   const hlsCandidates = [
     path.join(ROOT, "node_modules", "hls.js", "dist", "hls.min.js"),
     path.join(ROOT, "node_modules", "hls.js", "dist", "hls.js")
@@ -125,7 +132,6 @@ function copyLocalVendorAssets() {
     copyFileSafe(hlsSrc, path.join(VENDOR, "hls.min.js"));
   }
 
-  // Mirror tournyx-theme.css & native-app-shell.css into BOTH www/vendor/ and www/styles/
   const themeSrc = path.join(ROOT, "styles", "tournyx-theme.css");
   const shellCssSrc = path.join(ROOT, "styles", "native-app-shell.css");
 
@@ -133,7 +139,6 @@ function copyLocalVendorAssets() {
     copyFileSafe(themeSrc, path.join(VENDOR, "tournyx-theme.css"));
     copyFileSafe(themeSrc, path.join(WWW, "styles", "tournyx-theme.css"));
   } else {
-    // Ensure path exists even on minimal repos
     fs.writeFileSync(path.join(VENDOR, "tournyx-theme.css"), "/* Tournyx Theme Placeholder */\n", "utf8");
     ensureDir(path.join(WWW, "styles"));
     fs.writeFileSync(path.join(WWW, "styles", "tournyx-theme.css"), "/* Tournyx Theme Placeholder */\n", "utf8");
@@ -183,7 +188,6 @@ function compileLocalTailwindCss() {
     `${rootPosix}/tournyx-voice.js`
   ];
 
-  // Comprehensive Tournyx theme tokens so every custom class across all pages compiles statically
   const configBody = `
 module.exports = {
   darkMode: "class",
@@ -244,11 +248,10 @@ module.exports = {
 }
 
 // =========================================================================
-// 3. HTML PATCHER FOR NATIVE APPS (ZERO ADS/ONESIGNAL/SW + INSTANT LOCAL BOOT)
+// 3. HTML PATCHER FOR NATIVE APPS (SAFE LAST-TAG INJECTION + PRE-PAINT INSETS)
 // =========================================================================
 function buildHeadNativeShim(lowerName) {
-  const isShell = lowerName === "app-shell.html";
-  if (isShell) return "";
+  if (lowerName === "app-shell.html") return "";
 
   const fastBootRedirect =
     `if((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||window.__TAURI_INTERNALS__||window.__TAURI__){` +
@@ -256,11 +259,24 @@ function buildHeadNativeShim(lowerName) {
     `window.location.replace("app-shell.html?page="+encodeURIComponent(${JSON.stringify(lowerName)}+(window.location.search||"")+(window.location.hash||"")));` +
     `}}`;
 
+  // Propagate real Android/iOS safe-area insets synchronously into every child iframe before first paint
+  const safeInsetSync =
+    `var ab=(window.TournyxAndroidBridge||(window.top&&window.top.TournyxAndroidBridge));` +
+    `if(ab&&typeof ab.getSafeAreaInsets==="function"){` +
+    `var si=JSON.parse(ab.getSafeAreaInsets()||"{}");` +
+    `if(si.top>=0)d.style.setProperty("--tx-native-safe-top",si.top+"px");` +
+    `if(si.bottom>=0)d.style.setProperty("--tx-native-safe-bottom",si.bottom+"px");` +
+    `}else if(window.parent&&window.parent!==window){` +
+    `var pr=window.parent.document&&window.parent.document.documentElement;` +
+    `if(pr){var pt=pr.style.getPropertyValue("--tx-native-safe-top");var pb=pr.style.getPropertyValue("--tx-native-safe-bottom");` +
+    `if(pt)d.style.setProperty("--tx-native-safe-top",pt);if(pb)d.style.setProperty("--tx-native-safe-bottom",pb);}}`;
+
   return [
     `<script data-tx-prepaint="1">`,
     `(function(){try{`,
     `window.tailwind=window.tailwind||{config:{}};`,
     `var d=document.documentElement;d.classList.add("is-native-app");d.dataset.txNative="true";d.dataset.txDedicatedApp="1";d.style.backgroundColor="#050508";`,
+    safeInsetSync,
     fastBootRedirect,
     `}catch(e){}})();`,
     `</script>`,
@@ -273,7 +289,6 @@ function patchHtmlForNative(html, filename) {
   const lowerName = filename.toLowerCase();
   let out = html;
 
-  // Special handling for app-shell.html: keep structure intact, localize Supabase CDN so shell boots offline
   if (lowerName === "app-shell.html") {
     if (fs.existsSync(path.join(VENDOR, "supabase.js"))) {
       out = out.replace(
@@ -294,6 +309,9 @@ function patchHtmlForNative(html, filename) {
     /<script>\s*if\s*\(\s*["']serviceWorker["']\s+in\s+navigator\s*\)[\s\S]*?<\/script>\s*/gi,
     ""
   );
+
+  // Escape literal </body></html> inside inline doc.write() calls (prevents HTML parser / injector collision in redeem.html)
+  out = out.replace(/(doc\.write\([^)]*)<\/body><\/html>/gi, "$1<\\/body><\\/html>");
 
   // 2. Replace Heavy/Slow Remote CDNs With Pre-Compiled Local Vendor Files
   out = out.replace(
@@ -340,12 +358,12 @@ function patchHtmlForNative(html, filename) {
     out = out.replace(/(<head[^>]*>)/i, `$1\n  ${headShim}`);
   }
 
-  // Ensure Cache Shield loads early in <head> for instant SWR hydration & claim notifications
+  // Inject Cache Shield safely before the LAST </head>
   if (!/tournyx-cache-shield\.js/i.test(out) && fs.existsSync(path.join(ROOT, "js", "tournyx-cache-shield.js"))) {
-    out = out.replace(/<\/head>/i, '  <script src="js/tournyx-cache-shield.js"></script>\n</head>');
+    out = insertBeforeLastTag(out, "</head>", '  <script src="js/tournyx-cache-shield.js"></script>');
   }
 
-  // Ensure Native Bridge & Page Guide are wired cleanly before </body> (without duplicating)
+  // Inject Native Bridge & Page Guide safely before the LAST </body>
   const footerInjections = [];
   if (!/native-bridge\.js/i.test(out) && fs.existsSync(path.join(ROOT, "native-bridge.js"))) {
     footerInjections.push('  <script src="native-bridge.js" defer></script>');
@@ -353,25 +371,22 @@ function patchHtmlForNative(html, filename) {
   if (!/tournyx-guide\.js/i.test(out) && fs.existsSync(path.join(ROOT, "js", "tournyx-guide.js"))) {
     footerInjections.push('  <script src="js/tournyx-guide.js" defer></script>');
   }
-  if (footerInjections.length > 0 && /<\/body>/i.test(out)) {
-    out = out.replace(/<\/body>/i, `${footerInjections.join("\n")}\n</body>`);
+  if (footerInjections.length > 0) {
+    out = insertBeforeLastTag(out, "</body>", footerInjections.join("\n"));
   }
 
   // 4. Page-Specific Native Fixes
   if (lowerName === "index.html") {
-    // Prevent fallback festival banner block from overwriting tournyx-festival-banner.js in native app
     out = out.replace(
       /if\s*\(\s*festSlot\s*&&\s*!isNativeApp\(\)\s*\)\s*\{\s*festSlot\.innerHTML\s*=\s*"";\s*festSlot\.style\.display\s*=\s*"none";\s*\}\s*\{\s*const\s+fest\s*=/m,
       'if (festSlot && !isNativeApp()) {\n          festSlot.innerHTML = "";\n          festSlot.style.display = "none";\n        } else if (festSlot && !festSlot.dataset.txPongalMounted && !festSlot.querySelector("#txPongalFireworksCanvas")) {\n          const fest ='
     );
-    // Ensure tournyx-festival-banner.js is present on index.html
     if (!/tournyx-festival-banner\.js/i.test(out) && fs.existsSync(path.join(ROOT, "js", "tournyx-festival-banner.js"))) {
-      out = out.replace(/<\/body>/i, '  <script src="js/tournyx-festival-banner.js" defer></script>\n</body>');
+      out = insertBeforeLastTag(out, "</body>", '  <script src="js/tournyx-festival-banner.js" defer></script>');
     }
   }
 
   if (lowerName === "login.html") {
-    // Force Phone.Email SMS OTP return URL to live HTTPS tournyx.in so first-party cookies work in Chrome Custom Tabs
     out = out.replace(
       /window\.location\.origin\s*\+\s*["']\/login\.html["']/g,
       '"https://tournyx.in/login.html"'
@@ -426,29 +441,23 @@ function ensureOfflinePage() {
 }
 
 // =========================================================================
-// 5. MAIN BUILD PIPELINE + STRICT INTEGRITY VERIFICATION
+// 5. MAIN BUILD PIPELINE + STRICT STORE-COMPLIANCE INTEGRITY CHECKS
 // =========================================================================
 function main() {
   const startedAt = Date.now();
-  console.log("[prep-www] Compiling Tournyx Esports v13.0.0 local bundle...");
+  console.log("[prep-www] Compiling Tournyx Esports v13.1.0 local bundle...");
 
-  // Wipe old www/ completely so deleted pages or stale sw.js can never persist
   fs.rmSync(WWW, { recursive: true, force: true });
   ensureDir(WWW);
 
-  // 1. Copy local vendor dependencies & core CSS
   copyLocalVendorAssets();
-
-  // 2. Compile static Tailwind CSS into www/vendor/tournyx.min.css
   compileLocalTailwindCss();
 
-  // 3. Copy static subdirectories (js/, styles/, assets/, images/, etc.)
   let staticFileCount = 0;
   for (const dirName of STATIC_DIRS_TO_COPY) {
     staticFileCount += copyDirFiltered(path.join(ROOT, dirName), path.join(WWW, dirName));
   }
 
-  // Re-stamp canonical stylesheets after directory copy so styles/ & vendor/ stay 100% synced
   copyFileSafe(path.join(ROOT, "styles", "native-app-shell.css"), path.join(VENDOR, "native-app-shell.css"));
   copyFileSafe(path.join(ROOT, "styles", "native-app-shell.css"), path.join(WWW, "styles", "native-app-shell.css"));
   if (fs.existsSync(path.join(ROOT, "styles", "tournyx-theme.css"))) {
@@ -456,7 +465,6 @@ function main() {
     copyFileSafe(path.join(ROOT, "styles", "tournyx-theme.css"), path.join(WWW, "styles", "tournyx-theme.css"));
   }
 
-  // 4. Copy root runtime scripts, images, JSON manifests & patch all root HTML pages
   let htmlCount = 0;
   const rootEntries = fs.readdirSync(ROOT, { withFileTypes: true });
   for (const entry of rootEntries) {
@@ -474,7 +482,6 @@ function main() {
       fs.writeFileSync(destPath, patched, "utf8");
       htmlCount++;
     } else if (ext === ".js") {
-      // Allow core root scripts (native-bridge.js, tournyx-voice.js, etc.), excluding blocked web workers
       if (name.toLowerCase().includes("onesignal") || name.toLowerCase() === "sw.js") continue;
       fs.copyFileSync(srcPath, destPath);
       staticFileCount++;
@@ -484,10 +491,8 @@ function main() {
     }
   }
 
-  // 5. Ensure offline.html exists for Capacitor errorPath
   ensureOfflinePage();
 
-  // 6. Strict Post-Build Integrity Guards
   if (fs.existsSync(path.join(WWW, "sw.js"))) {
     throw new Error("INTEGRITY FAILURE: www/sw.js must never be bundled in native apps!");
   }
@@ -510,6 +515,17 @@ function main() {
   const bundledIndex = fs.readFileSync(path.join(WWW, "index.html"), "utf8");
   if (/cdn\.onesignal\.com|pagead2\.googlesyndication\.com|app-redirect\.js/i.test(bundledIndex)) {
     throw new Error("INTEGRITY FAILURE: Web-only SDK (OneSignal/AdSense/app-redirect) leaked into www/index.html!");
+  }
+
+  // Verify redeem.html script integrity (catches mid-script </body> injection bugs before build)
+  const redeemPath = path.join(WWW, "redeem.html");
+  if (fs.existsSync(redeemPath)) {
+    const bundledRedeem = fs.readFileSync(redeemPath, "utf8");
+    const bridgeIdx = bundledRedeem.indexOf('src="native-bridge.js"');
+    const lastBodyIdx = bundledRedeem.toLowerCase().lastIndexOf("</body>");
+    if (bridgeIdx !== -1 && lastBodyIdx !== -1 && (lastBodyIdx - bridgeIdx) > 400) {
+      throw new Error("INTEGRITY FAILURE: native-bridge.js was injected too early inside www/redeem.html!");
+    }
   }
 
   const elapsedMs = Date.now() - startedAt;
