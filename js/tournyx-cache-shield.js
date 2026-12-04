@@ -1,80 +1,43 @@
+/**
+ * Tournyx Esports — SWR Cache Shield, Offline Guard & Auto Claim Notifications (v13.0.0)
+ * Loaded early in <head> across Web, Capacitor 8 (Android/iOS) & Tauri 2 (Windows/macOS).
+ */
 (() => {
   "use strict";
 
-  if (window.__txCacheShieldInstalled) return;
-  window.__txCacheShieldInstalled = true;
+  if (window.__txCacheShieldV13Booted) return;
+  window.__txCacheShieldV13Booted = true;
 
   const SUPABASE_HOST = "zuatrwfrejnwfnldqqgy.supabase.co";
-  const IDB_NAME = "TournyxHighCacheDB";
-  const IDB_STORE = "kv_cache_v122";
-  const STATIC_CACHE = "tournyx-static-v122";
-  const MEDIA_CACHE = "tournyx-media-v122";
-  const SNAPSHOT_PREFIX = "tx_snap_v122:";
-  const LEGACY_SNAPSHOT_PREFIX = "tx_snap_v114:";
-  const SWR_FRESH_MS = 5 * 60 * 1000;
-  const OFFLINE_MAX_MS = 14 * 24 * 60 * 60 * 1000;
-  const IDB_TIMEOUT_MS = 300;
-  const MEM_CACHE_MAX = 80;
-  const PAYMENT_PAGES = new Set(["tickets.html", "withdraw.html", "redeem.html"]);
-  const MSG_ORIGIN = (window.location.origin && window.location.origin !== "null") ? window.location.origin : "*";
+  const CACHE_PREFIX = "tx_swr_v13:";
+  const SNAPSHOT_KEY = "tx_home_snapshot_v13";
+  const MAX_MEM_ENTRIES = 48;
+  const MAX_LS_ENTRIES = 24;
+  const MAX_ENTRY_BYTES = 120 * 1024; // 120 KB per cached response
+  const DEFAULT_TTL_MS = 45 * 1000;   // 45s fresh window before background revalidate
+  const STALE_MAX_MS = 30 * 60 * 1000; // 30m offline/stale fallback ceiling
 
-  // Bounded L1 RAM cache for <1ms hits (avoids repeated IndexedDB transaction overhead)
   const memCache = new Map();
-
-  let softBypassUntilMs = 0;
-  let activeLiveFetches = 0;
-  let miniPillShowTimer = null;
-  let softRefreshInProgress = false;
-
-  function isLocalBundledApp() {
-    const host = (window.location.hostname || "").toLowerCase();
-    const proto = (window.location.protocol || "").toLowerCase();
-    return Boolean(
-      host === "app.tournyx.in" ||
-      host === "tauri.localhost" ||
-      host === "localhost" ||
-      proto === "capacitor:" ||
-      proto === "tauri:" ||
-      window.Capacitor?.isNativePlatform?.() ||
-      window.top?.Capacitor?.isNativePlatform?.() ||
-      window.__TAURI_INTERNALS__ ||
-      window.top?.__TAURI_INTERNALS__
-    );
-  }
+  const inFlightRevalidations = new Map();
 
   function currentPageFile() {
-    const rawPath = (window.location.pathname || "/").replace(/\/+$/, "");
-    const seg = (rawPath.split("/").pop() || "index.html").toLowerCase();
-    if (!seg || seg === "/") return "index.html";
-    return seg.includes(".") ? seg : `${seg}.html`;
-  }
-
-  function getIstDateKey() {
-    const now = new Date();
-    const ist = new Date(now.getTime() + (now.getTimezoneOffset() + 330) * 60000);
-    const y = ist.getUTCFullYear();
-    const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
-    const d = String(ist.getUTCDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-
-  function getCurrentUserEmail() {
     try {
-      const raw = localStorage.getItem("tournyx_user");
-      if (!raw || raw === "undefined" || raw === "null") return "guest";
-      const u = JSON.parse(raw);
-      return String(u?.email || "guest").trim().toLowerCase() || "guest";
+      const rawPath = (window.location.pathname || "/").replace(/\/+$/, "");
+      const seg = (rawPath.split("/").pop() || "index.html").toLowerCase();
+      if (!seg || seg === "/") return "index.html";
+      return seg.includes(".") ? seg : `${seg}.html`;
     } catch (e) {
-      return "guest";
+      return "index.html";
     }
   }
 
-  function getNativePrefs() {
+  function isTrustedOrigin(origin) {
+    if (!origin || origin === "null" || origin === window.location.origin) return true;
     try {
-      const cap = window.Capacitor || window.top?.Capacitor;
-      return cap?.isNativePlatform?.() ? cap.Plugins?.Preferences : null;
+      const h = new URL(origin).hostname.toLowerCase();
+      return h === "app.tournyx.in" || h === "tournyx.in" || h === "www.tournyx.in" || h === "localhost" || h === "tauri.localhost";
     } catch (e) {
-      return null;
+      return false;
     }
   }
 
@@ -87,600 +50,399 @@
     return (h >>> 0).toString(36);
   }
 
-  function memCacheSet(key, entry) {
-    if (memCache.has(key)) memCache.delete(key);
-    memCache.set(key, entry);
-    if (memCache.size > MEM_CACHE_MAX) {
-      const oldestKey = memCache.keys().next().value;
-      if (oldestKey !== undefined) memCache.delete(oldestKey);
-    }
-  }
-
-  // =========================================================================
-  // 0. COMPACT MINI LOADING PILL (SUBTLE SYNC STATE — ZERO BLANK SCREEN)
-  // =========================================================================
-  function ensureMiniLoaderPill() {
-    if (!document.body) return null;
-    let pill = document.getElementById("tx-mini-sync-pill");
-    if (pill) return pill;
-
-    if (!document.getElementById("tx-mini-sync-css")) {
-      const st = document.createElement("style");
-      st.id = "tx-mini-sync-css";
-      st.textContent = `
-        #tx-mini-sync-pill {
-          position: fixed;
-          top: calc(env(safe-area-inset-top, 0px) + 12px);
-          left: 50%;
-          transform: translate3d(-50%, -44px, 0);
-          z-index: 9500;
-          padding: 6px 12px;
-          border-radius: 9999px;
-          background: rgba(12, 15, 28, 0.94);
-          border: 1px solid rgba(56, 189, 248, 0.45);
-          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          font-family: "JetBrains Mono", ui-monospace, monospace;
-          font-size: 10px;
-          font-weight: 800;
-          color: #E2E8F0;
-          opacity: 0;
-          pointer-events: none;
-          transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
-        }
-        #tx-mini-sync-pill.is-active {
-          opacity: 1;
-          transform: translate3d(-50%, 0, 0);
-        }
-        .tx-mini-sync-dot {
-          width: 12px;
-          height: 12px;
-          border-radius: 9999px;
-          border: 2px solid rgba(255, 255, 255, 0.18);
-          border-top-color: #38BDF8;
-          border-right-color: #8B5CF6;
-          animation: txMiniSyncSpin 0.68s linear infinite;
-          flex-shrink: 0;
-        }
-        @keyframes txMiniSyncSpin { to { transform: rotate(360deg); } }
-      `;
-      (document.head || document.documentElement).appendChild(st);
-    }
-
-    pill = document.createElement("div");
-    pill.id = "tx-mini-sync-pill";
-    pill.setAttribute("role", "status");
-    pill.setAttribute("aria-live", "polite");
-    pill.innerHTML = `<span class="tx-mini-sync-dot" aria-hidden="true"></span><span id="txMiniSyncText">Syncing...</span>`;
-    document.body.appendChild(pill);
-    return pill;
-  }
-
-  function showMiniSyncPill(label = "Syncing...") {
-    if (document.hidden || document.documentElement.classList.contains("tx-tab-frozen")) return;
-    const pill = ensureMiniLoaderPill();
-    if (!pill) return;
-    const txt = pill.querySelector("#txMiniSyncText");
-    if (txt) txt.textContent = label;
-    pill.classList.add("is-active");
-  }
-
-  function hideMiniSyncPill() {
-    clearTimeout(miniPillShowTimer);
-    document.getElementById("tx-mini-sync-pill")?.classList.remove("is-active");
-  }
-
-  function trackLiveNetworkStart(label = "Syncing...") {
-    activeLiveFetches++;
-    if (activeLiveFetches === 1) {
-      clearTimeout(miniPillShowTimer);
-      miniPillShowTimer = setTimeout(() => {
-        if (activeLiveFetches > 0) showMiniSyncPill(label);
-      }, 320);
-    }
-  }
-
-  function trackLiveNetworkEnd() {
-    activeLiveFetches = Math.max(0, activeLiveFetches - 1);
-    if (activeLiveFetches === 0) {
-      hideMiniSyncPill();
-      setSkeletonRefreshing(false);
-    }
-  }
-
-  // =========================================================================
-  // 1. HIGH-CAPACITY INDEXEDDB ENGINE (WITH 300ms FAIL-SAFE ANTI-STALL)
-  // =========================================================================
-  let idbPromise = null;
-
-  function openHighCacheDb() {
-    if (idbPromise) return idbPromise;
-    if (!("indexedDB" in window)) return Promise.resolve(null);
-    idbPromise = new Promise((resolve) => {
-      try {
-        const req = indexedDB.open(IDB_NAME, 3);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) {
-            db.createObjectStore(IDB_STORE, { keyPath: "k" });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch (e) {
-        resolve(null);
-      }
-    });
-    return idbPromise;
-  }
-
-  async function idbGet(key) {
-    const db = await openHighCacheDb();
-    if (!db) return null;
-    return Promise.race([
-      new Promise((resolve) => {
-        try {
-          const tx = db.transaction(IDB_STORE, "readonly");
-          const req = tx.objectStore(IDB_STORE).get(key);
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
-        } catch (e) {
-          resolve(null);
-        }
-      }),
-      new Promise((resolve) => setTimeout(() => resolve(null), IDB_TIMEOUT_MS))
-    ]);
-  }
-
-  async function idbPut(entry) {
-    const db = await openHighCacheDb();
-    if (!db) return;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).put(entry);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch (e) {
-        resolve();
-      }
-    });
-  }
-
-  async function idbClearAll() {
-    memCache.clear();
-    const db = await openHighCacheDb();
-    if (!db) return;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).clear();
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch (e) {
-        resolve();
-      }
-    });
-  }
-
-  // =========================================================================
-  // 2. SMART ASSET CACHE WARMER (SKIPS REDUNDANT DISK-TO-CACHE COPY IN NATIVE)
-  // =========================================================================
-  async function warmLocalDeviceAssetCache() {
-    // Capacitor & Tauri already serve www/ directly from local device storage — zero copy needed!
-    if (isLocalBundledApp()) return;
-    if (!("caches" in window) || !navigator.onLine) return;
-    if (sessionStorage.getItem("tx_assets_warmed_v122") === "1") return;
-    sessionStorage.setItem("tx_assets_warmed_v122", "1");
-
-    const runWarm = async () => {
-      try {
-        const res = await fetch("tx-asset-manifest.json", { cache: "no-store" });
-        if (!res.ok) return;
-        const manifest = await res.json();
-        const files = Array.isArray(manifest?.assets) ? manifest.assets : [];
-        if (!files.length) return;
-
-        const cache = await caches.open(STATIC_CACHE);
-        for (let i = 0; i < files.length; i += 4) {
-          if (document.hidden || document.documentElement.classList.contains("tx-tab-frozen")) break;
-          const slice = files.slice(i, i + 4);
-          await Promise.allSettled(slice.map(async (url) => {
-            const hit = await cache.match(url);
-            if (!hit) await cache.add(url);
-          }));
-        }
-      } catch (e) {}
-    };
-
-    if ("requestIdleCallback" in window) {
-      requestIdleCallback(() => { runWarm(); }, { timeout: 4000 });
-    } else {
-      setTimeout(runWarm, 2600);
-    }
-  }
-
-  // =========================================================================
-  // 3. ZERO-FLASH SNAPSHOT HYDRATION (DAILY STREAK, SPIN, WALLET & MATCHES)
-  // =========================================================================
-  function getSnapshotKey(email) {
-    return `${SNAPSHOT_PREFIX}${email || getCurrentUserEmail()}`;
-  }
-
-  function readCachedSnapshot(email) {
-    const resolvedEmail = email || getCurrentUserEmail();
-    const key = getSnapshotKey(resolvedEmail);
+  function getActiveUserEmail() {
     try {
-      const raw = localStorage.getItem(key) || localStorage.getItem(`${LEGACY_SNAPSHOT_PREFIX}${resolvedEmail}`);
+      const raw = localStorage.getItem("tournyx_user");
+      if (!raw || raw === "undefined" || raw === "null") return "anon";
+      const u = JSON.parse(raw);
+      return String(u?.email || "anon").trim().toLowerCase() || "anon";
+    } catch (e) {
+      return "anon";
+    }
+  }
+
+  // =========================================================================
+  // 1. PLAYER SNAPSHOT STORE (Instant Points / Streak / Spin Sync)
+  // =========================================================================
+  function getCachedSnapshot() {
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_KEY);
       if (!raw) return null;
-      const snap = JSON.parse(raw);
-      if (!snap || typeof snap !== "object") return null;
-      const todayIst = getIstDateKey();
-      if (snap.ist_date && snap.ist_date !== todayIst) {
-        snap.claimed_streak_today = false;
-        snap.spun_today = false;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed._email === getActiveUserEmail()) return parsed;
+    } catch (e) {}
+    return null;
+  }
+
+  function saveCachedSnapshot(patch = {}) {
+    if (!patch || typeof patch !== "object") return;
+    try {
+      const email = getActiveUserEmail();
+      const prev = getCachedSnapshot() || {};
+      const next = Object.assign({}, prev, patch, { _email: email, _updatedAt: Date.now() });
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(next));
+
+      // Mirror points / winnings updates into tournyx_user so header wallet pills stay synced immediately
+      if (patch.points !== undefined || patch.winnings !== undefined || patch.tickets !== undefined) {
+        const rawU = localStorage.getItem("tournyx_user");
+        if (rawU && rawU !== "undefined" && rawU !== "null") {
+          const u = JSON.parse(rawU);
+          if (u && typeof u === "object") {
+            if (patch.points !== undefined && Number.isFinite(Number(patch.points))) u.points = Number(patch.points);
+            if (patch.winnings !== undefined && Number.isFinite(Number(patch.winnings))) u.winnings = Number(patch.winnings);
+            if (patch.tickets !== undefined && Number.isFinite(Number(patch.tickets))) u.tickets = Number(patch.tickets);
+            localStorage.setItem("tournyx_user", JSON.stringify(u));
+          }
+        }
       }
-      return snap;
+    } catch (e) {}
+  }
+
+  // =========================================================================
+  // 2. MEMORY + LOCALSTORAGE SWR CACHE ENGINE (QUOTA-SAFE)
+  // =========================================================================
+  function pruneLocalStorageCache(keepCount = MAX_LS_ENTRIES) {
+    try {
+      const entries = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(CACHE_PREFIX)) continue;
+        try {
+          const obj = JSON.parse(localStorage.getItem(k) || "{}");
+          entries.push({ key: k, ts: Number(obj.ts) || 0 });
+        } catch (e) {
+          entries.push({ key: k, ts: 0 });
+        }
+      }
+      entries.sort((a, b) => b.ts - a.ts);
+      for (let i = keepCount; i < entries.length; i++) {
+        try { localStorage.removeItem(entries[i].key); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function readCacheEntry(cacheKey) {
+    const now = Date.now();
+    const memHit = memCache.get(cacheKey);
+    if (memHit) {
+      if (now - memHit.ts <= STALE_MAX_MS) return memHit;
+      memCache.delete(cacheKey);
+    }
+
+    try {
+      const raw = localStorage.getItem(CACHE_PREFIX + cacheKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.body !== "string") return null;
+      if (now - (Number(parsed.ts) || 0) > STALE_MAX_MS) {
+        localStorage.removeItem(CACHE_PREFIX + cacheKey);
+        return null;
+      }
+      memCache.set(cacheKey, parsed);
+      return parsed;
     } catch (e) {
       return null;
     }
   }
 
-  function saveCachedSnapshot(data) {
-    const email = getCurrentUserEmail();
-    if (!email || email === "guest" || !data || typeof data !== "object") return;
-    const prev = readCachedSnapshot(email) || {};
-    const merged = Object.assign({}, prev, data, {
-      ist_date: getIstDateKey(),
-      saved_at: Date.now()
-    });
-    const key = getSnapshotKey(email);
-    const json = JSON.stringify(merged);
-    try { localStorage.setItem(key, json); } catch (e) {}
-    try { getNativePrefs()?.set?.({ key, value: json }); } catch (e) {}
-    idbPut({ k: key, body: json, ts: Date.now(), email }).catch(() => {});
-  }
+  function writeCacheEntry(cacheKey, bodyText, contentRange = "", status = 200) {
+    if (typeof bodyText !== "string" || bodyText.length === 0 || bodyText.length > MAX_ENTRY_BYTES) return;
+    const entry = {
+      ts: Date.now(),
+      status: Number(status) || 200,
+      contentRange: String(contentRange || ""),
+      body: bodyText
+    };
 
-  function applyZeroFlashHomeHydration() {
-    if (currentPageFile() !== "index.html") return;
-    const email = getCurrentUserEmail();
-    const btn = document.getElementById("btnClaimStreak");
-    const daysEl = document.getElementById("streakDaysBig");
-    const subEl = document.getElementById("streakStatusSub");
-    const spinDot = document.getElementById("spinDotBadge");
-    const ptsEl = document.getElementById("hdrWalletPts");
-    const passesEl = document.getElementById("hdrWalletPasses");
-
-    if (email === "guest") return;
-
-    const snap = readCachedSnapshot(email);
-    if (!snap) {
-      if (btn) {
-        btn.disabled = true;
-        btn.classList.add("tx-skel-btn");
-        btn.innerHTML = `<span class="tx-skel-bar" style="width:82px;height:12px;"></span>`;
-      }
-      return;
+    memCache.set(cacheKey, entry);
+    if (memCache.size > MAX_MEM_ENTRIES) {
+      const oldestKey = memCache.keys().next().value;
+      if (oldestKey !== undefined) memCache.delete(oldestKey);
     }
-
-    if (btn) {
-      btn.classList.remove("tx-skel-btn");
-      if (snap.claimed_streak_today === true) {
-        btn.disabled = true;
-        btn.className = "min-h-[44px] px-5 rounded-xl bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 flex-shrink-0";
-        btn.innerHTML = `<i class="fa-solid fa-check"></i><span>Checked In</span>`;
-      }
-    }
-    if (daysEl && typeof snap.streak_days === "number") {
-      daysEl.textContent = String(snap.streak_days);
-    }
-    if (subEl && snap.claimed_streak_today === true && typeof snap.streak_days === "number") {
-      subEl.textContent = `Day ${snap.streak_days} checked in ✓ — see you tomorrow!`;
-    }
-    if (spinDot && snap.spun_today === true) {
-      spinDot.classList.add("hidden");
-    }
-    if (ptsEl && typeof snap.points === "number") {
-      ptsEl.textContent = Math.max(0, Math.floor(snap.points)).toLocaleString("en-IN");
-    }
-    if (passesEl && typeof snap.passes === "number") {
-      passesEl.textContent = Math.max(0, Math.floor(snap.passes)).toLocaleString("en-IN");
-    }
-  }
-
-  // =========================================================================
-  // 4. ZERO-BLANK IN-PLACE SOFT REFRESH ENGINE
-  //    Never calls window.location.reload() automatically -> Fixes Profile blanking!
-  // =========================================================================
-  let skelTimer = null;
-
-  function setSkeletonRefreshing(active) {
-    if (!document.body) return;
-    clearTimeout(skelTimer);
-    if (active) {
-      document.body.classList.add("tx-refresh-skeleton");
-      skelTimer = setTimeout(() => document.body.classList.remove("tx-refresh-skeleton"), 2200);
-    } else {
-      document.body.classList.remove("tx-refresh-skeleton");
-    }
-  }
-
-  async function triggerSoftRefreshInPlace() {
-    if (softRefreshInProgress) return;
-    if (!navigator.onLine) {
-      window.parent?.postMessage?.({
-        type: "TX_TOAST",
-        message: "You are offline — showing saved vault data.",
-        opts: { warn: true, key: "soft_off" }
-      }, MSG_ORIGIN);
-      return;
-    }
-
-    softRefreshInProgress = true;
-    softBypassUntilMs = Date.now() + 8000;
-    memCache.clear();
-    showMiniSyncPill("Refreshing...");
 
     try {
-      // 1. Try known page-specific in-place sync functions first (zero DOM flash!)
-      const candidates = [
-        window.__txPullRefresh,
-        window.loadProfileData ? () => window.loadProfileData(true) : null,
-        window.syncProfileData ? () => window.syncProfileData(true) : null,
-        window.syncRegisteredMatches ? () => window.syncRegisteredMatches(true) : null,
-        window.syncAllClanData ? () => window.syncAllClanData(true) : null,
-        window.syncClansData ? () => window.syncClansData(true) : null,
-        window.loadAllTournaments ? () => window.loadAllTournaments(true) : null,
-        window.fetchTournaments ? () => window.fetchTournaments(true) : null,
-        window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
-        window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null
-      ].filter((fn) => typeof fn === "function");
-
-      if (candidates.length > 0) {
-        await Promise.race([
-          Promise.resolve().then(() => candidates[0]()),
-          new Promise((r) => setTimeout(r, 2500))
-        ]);
-      } else {
-        // 2. Tap the page's own refresh icon button if available
-        const syncBtn = document.querySelector("#syncSpinIcon")?.closest("button");
-        if (syncBtn && !syncBtn.disabled) {
-          syncBtn.click();
-          await new Promise((r) => setTimeout(r, 600));
-        } else {
-          // 3. Fire non-destructive refresh events (index.html listens to 'online' -> loadSuperAppHome)
-          try { window.dispatchEvent(new CustomEvent("tournyx:soft-refresh")); } catch (e) {}
-          try { window.dispatchEvent(new Event("online")); } catch (e) {}
-          await new Promise((r) => setTimeout(r, 600));
-        }
-      }
+      localStorage.setItem(CACHE_PREFIX + cacheKey, JSON.stringify(entry));
     } catch (e) {
-    } finally {
-      setTimeout(() => {
-        if (activeLiveFetches === 0) hideMiniSyncPill();
-        setSkeletonRefreshing(false);
-        softRefreshInProgress = false;
-      }, 300);
+      // QuotaExceededError: prune half of our own SWR cache entries and retry once
+      pruneLocalStorageCache(Math.floor(MAX_LS_ENTRIES / 2));
+      try {
+        localStorage.setItem(CACHE_PREFIX + cacheKey, JSON.stringify(entry));
+      } catch (err) {}
     }
   }
 
-  const isPaymentPage = PAYMENT_PAGES.has(currentPageFile());
-  if (isPaymentPage) {
-    try { sessionStorage.setItem("tx_force_fresh", "1"); } catch (e) {}
+  function clearAllReadCache(includeSnapshot = false) {
+    memCache.clear();
+    inFlightRevalidations.clear();
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(CACHE_PREFIX)) toRemove.push(k);
+      }
+      toRemove.forEach((k) => {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      if (includeSnapshot) {
+        try { localStorage.removeItem(SNAPSHOT_KEY); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function buildSyntheticResponse(entry) {
+    const headers = new Headers({
+      "content-type": "application/json; charset=utf-8",
+      "x-tx-cache": "HIT"
+    });
+    if (entry.contentRange) {
+      headers.set("content-range", entry.contentRange);
+    }
+    return new Response(entry.body, {
+      status: entry.status || 200,
+      statusText: "OK",
+      headers
+    });
   }
 
   // =========================================================================
-  // 5. HIGH-CACHE SUPABASE & SNAPSHOT INTERCEPTOR (L1 RAM + L2 IDB + MINI PILL)
+  // 3. CLAIM & REWARD NOTIFICATION DISPATCHER (ALL PLATFORMS)
   // =========================================================================
-  if (typeof window.fetch === "function") {
+  function dispatchClaimNotification(kind, payload) {
+    if (!payload || typeof payload !== "object") return;
+    const notifyFn = window.TournyxNative?.notify;
+
+    if (kind === "streak") {
+      const dayNum = Number(payload.streak_day || payload.streak_days || 1);
+      const ptsAdded = Number(payload.points_awarded || payload.awarded || 0);
+      const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
+      saveCachedSnapshot({
+        streak_days: dayNum,
+        claimed_streak_today: true,
+        ...(newPts !== undefined ? { points: newPts } : {})
+      });
+      if (typeof notifyFn === "function") {
+        notifyFn(
+          `🔥 Day ${dayNum} Check-In Claimed!`,
+          `+${ptsAdded} TX Points added.${newPts !== undefined ? ` Balance: ${newPts.toLocaleString("en-IN")} PTS.` : ""}`,
+          "index.html",
+          `streak_${dayNum}`
+        );
+      }
+      return;
+    }
+
+    if (kind === "spin") {
+      const label = String(payload.reward_label || payload.reward || "Bonus Reward").trim();
+      const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
+      saveCachedSnapshot({
+        spun_today: true,
+        ...(newPts !== undefined ? { points: newPts } : {})
+      });
+      if (typeof notifyFn === "function") {
+        notifyFn(
+          `🎡 Daily Spin Won: ${label}!`,
+          `Credited to your Tournyx Vault.${newPts !== undefined ? ` Balance: ${newPts.toLocaleString("en-IN")} PTS.` : ""}`,
+          "index.html",
+          "daily_spin"
+        );
+      }
+      return;
+    }
+
+    if (kind === "creator") {
+      const ptsAdded = Number(payload.points_awarded || payload.awarded || 0);
+      const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
+      if (newPts !== undefined) saveCachedSnapshot({ points: newPts });
+      if (typeof notifyFn === "function") {
+        notifyFn(
+          `🏆 Creator Milestone Claimed!`,
+          `+${ptsAdded} TX Points credited for your verified views.`,
+          "index.html",
+          "creator_claim"
+        );
+      }
+      return;
+    }
+
+    if (kind === "generic") {
+      const newPts = payload.new_points !== undefined ? Number(payload.new_points) : undefined;
+      if (newPts !== undefined) saveCachedSnapshot({ points: newPts });
+      const msg = String(payload.message || payload.reward_label || "Your Tournyx reward has been credited.").trim();
+      if (typeof notifyFn === "function") {
+        notifyFn(
+          `🎁 Reward Claimed!`,
+          msg,
+          currentPageFile(),
+          `reward_${Date.now()}`
+        );
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. FETCH INTERCEPTOR (SUPABASE SWR + AUTO-INVALIDATION + CLAIM HOOKS)
+  // =========================================================================
+  function shouldSkipCacheForUrl(urlStr) {
+    // Never cache auth, storage uploads, realtime, push tokens, or live voice/chat tables
+    return /\/auth\/v1\/|\/storage\/v1\/|\/functions\/v1\/|user_push_tokens|clan_voice_rooms|dm_messages|user_notifications|voice_signals/i.test(urlStr);
+  }
+
+  function extractRequestMeta(input, init) {
+    const urlStr = typeof input === "string"
+      ? input
+      : (input instanceof URL ? input.toString() : String(input?.url || ""));
+    const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
+    const bodyStr = typeof init?.body === "string" ? init.body : "";
+    return { urlStr, method, bodyStr };
+  }
+
+  if (typeof window.fetch === "function" && !window.fetch.__txCacheShieldWrapped) {
     const prevFetch = window.fetch.bind(window);
 
-    window.fetch = async function(input, init) {
-      const urlStr = typeof input === "string" ? input : (input?.url || "");
-      const method = String(init?.method || (typeof input !== "string" ? input?.method : "GET") || "GET").toUpperCase();
-
-      if (!urlStr.includes(SUPABASE_HOST) || !urlStr.includes("/rest/v1/")) {
+    const shieldedFetch = async function(input, init) {
+      const { urlStr, method, bodyStr } = extractRequestMeta(input, init);
+      if (!urlStr || !urlStr.includes(SUPABASE_HOST)) {
         return prevFetch(input, init);
       }
 
-      // Payment pages ALWAYS read live server balances & transactions
-      if (PAYMENT_PAGES.has(currentPageFile())) {
-        trackLiveNetworkStart("Verifying vault...");
-        try { return await prevFetch(input, init); }
-        finally { trackLiveNetworkEnd(); }
+      const isRest = urlStr.includes("/rest/v1/");
+      if (!isRest || shouldSkipCacheForUrl(urlStr)) {
+        return prevFetch(input, init);
       }
 
       const isSnapshotRpc = method === "POST" && urlStr.includes("/rpc/get_home_player_snapshot");
       const isStreakClaim = method === "POST" && urlStr.includes("/rpc/claim_daily_streak");
       const isSpinClaim = method === "POST" && urlStr.includes("/rpc/spin_daily_crate");
+      const isCreatorClaim = method === "POST" && urlStr.includes("/rpc/claim_creator_milestone_pts");
+      const isGenericClaim = method === "POST" && /\/rest\/v1\/rpc\/(claim_|redeem_)[a-z0-9_]+/i.test(urlStr);
       const isReadGet = method === "GET";
       const isReadRpc = method === "POST" && /\/rest\/v1\/rpc\/get_[a-z0-9_]+/i.test(urlStr);
 
-      if (isStreakClaim || isSpinClaim) {
+      // A. Claim & Reward RPCs: pass directly to network, invalidate stale read cache, and fire OS notification
+      if (isStreakClaim || isSpinClaim || isCreatorClaim || isGenericClaim) {
         const resp = await prevFetch(input, init);
         if (resp && resp.ok) {
+          clearAllReadCache(false);
           resp.clone().json().then((j) => {
-            if (j?.ok) {
-              if (isStreakClaim) saveCachedSnapshot({ streak_days: j.streak_day, claimed_streak_today: true, points: j.new_points });
-              if (isSpinClaim) saveCachedSnapshot({ spun_today: true, points: j.new_points });
-            }
+            if (!j || j.ok === false || j.error) return;
+            if (isStreakClaim) dispatchClaimNotification("streak", j);
+            else if (isSpinClaim) dispatchClaimNotification("spin", j);
+            else if (isCreatorClaim) dispatchClaimNotification("creator", j);
+            else dispatchClaimNotification("generic", j);
           }).catch(() => {});
         }
         return resp;
       }
 
-      if (!isReadGet && !isReadRpc) {
-        return prevFetch(input, init);
+      // B. Non-read mutations (INSERT / UPDATE / DELETE / non-get RPC): bust read cache so UI stays consistent
+      if (!isReadGet && !isReadRpc && !isSnapshotRpc) {
+        const resp = await prevFetch(input, init);
+        if (resp && resp.ok) {
+          clearAllReadCache(false);
+        }
+        return resp;
       }
 
-      const email = getCurrentUserEmail();
-      const bodySig = isReadRpc && typeof init?.body === "string" ? init.body : "";
-      const cacheKey = `txidb:${email}:${hashKey(`${method}|${urlStr}|${bodySig}`)}`;
-      const forceFresh = sessionStorage.getItem("tx_force_fresh") === "1" || Date.now() < softBypassUntilMs;
+      // C. Read-Only Requests (GET + get_* RPCs): Stale-While-Revalidate + Offline Fallback
+      const cacheKey = hashKey(`${getActiveUserEmail()}|${method}|${urlStr}|${bodyStr.slice(0, 240)}`);
+      const cached = readCacheEntry(cacheKey);
+      const now = Date.now();
+      const forceNetwork = Boolean(window.__txForceNetworkUntil && now < window.__txForceNetworkUntil);
 
-      const fetchLiveAndStore = async (showSpinner = false) => {
-        if (showSpinner) trackLiveNetworkStart(Date.now() < softBypassUntilMs ? "Refreshing..." : "Loading...");
-        try {
-          const resp = await prevFetch(input, init);
-          if (resp && resp.ok) {
-            const ct = resp.headers.get("content-type") || "application/json; charset=utf-8";
-            resp.clone().text().then((txt) => {
-              if (txt && txt.length < 360000) {
-                const entry = { k: cacheKey, body: txt, ct, ts: Date.now(), email };
-                memCacheSet(cacheKey, entry);
-                idbPut(entry).catch(() => {});
-              }
+      const fetchAndStore = async () => {
+        const netResp = await prevFetch(input, init);
+        if (netResp && netResp.ok) {
+          const ct = String(netResp.headers.get("content-type") || "").toLowerCase();
+          if (ct.includes("application/json")) {
+            const cr = netResp.headers.get("content-range") || "";
+            netResp.clone().text().then((txt) => {
+              writeCacheEntry(cacheKey, txt, cr, netResp.status);
               if (isSnapshotRpc) {
                 try {
-                  const parsed = JSON.parse(txt);
-                  if (parsed?.ok) {
-                    saveCachedSnapshot(parsed);
-                    setSkeletonRefreshing(false);
-                  }
+                  const snap = JSON.parse(txt);
+                  if (snap && typeof snap === "object") saveCachedSnapshot(snap);
                 } catch (e) {}
               }
             }).catch(() => {});
           }
-          return resp;
-        } finally {
-          if (showSpinner) trackLiveNetworkEnd();
         }
+        return netResp;
       };
 
-      if (isSnapshotRpc && !forceFresh) {
-        const localSnap = readCachedSnapshot(email);
-        if (localSnap && localSnap.ok) {
-          if (navigator.onLine) fetchLiveAndStore(false).catch(() => {});
-          return new Response(JSON.stringify(localSnap), {
-            status: 200,
-            headers: { "Content-Type": "application/json; charset=utf-8", "X-Tournyx-Cache": "SNAP-0MS" }
+      // Offline: return cached response immediately if available
+      if (!navigator.onLine) {
+        if (cached) return buildSyntheticResponse(cached);
+        return prevFetch(input, init);
+      }
+
+      // Serve cached entry immediately when within TTL or stale window (unless softRefresh forced live fetch)
+      if (cached && !forceNetwork) {
+        const ageMs = now - (Number(cached.ts) || 0);
+        if (ageMs > DEFAULT_TTL_MS && !inFlightRevalidations.has(cacheKey)) {
+          const p = fetchAndStore().catch(() => {}).finally(() => {
+            inFlightRevalidations.delete(cacheKey);
           });
+          inFlightRevalidations.set(cacheKey, p);
         }
+        return buildSyntheticResponse(cached);
       }
 
-      if (!forceFresh) {
-        // Check L1 RAM cache first (<1ms) before touching IndexedDB
-        const memHit = memCache.get(cacheKey);
-        const hit = memHit || (await idbGet(cacheKey));
-        if (hit && typeof hit.body === "string") {
-          if (!memHit) memCacheSet(cacheKey, hit);
-          const age = Date.now() - Number(hit.ts || 0);
-          const valid = !navigator.onLine ? age < OFFLINE_MAX_MS : age < SWR_FRESH_MS;
-          if (valid) {
-            if (navigator.onLine) fetchLiveAndStore(false).catch(() => {});
-            return new Response(hit.body, {
-              status: 200,
-              headers: { "Content-Type": hit.ct || "application/json; charset=utf-8", "X-Tournyx-Cache": memHit ? "RAM-HIT" : "IDB-HIT" }
-            });
-          }
-        }
-      }
-
+      // Cold miss or forced refresh: fetch live with automatic fallback to cached data on transient network failure
       try {
-        return await fetchLiveAndStore(true);
+        return await fetchAndStore();
       } catch (err) {
-        const stale = memCache.get(cacheKey) || (await idbGet(cacheKey));
-        if (stale && typeof stale.body === "string") {
-          return new Response(stale.body, {
-            status: 200,
-            headers: { "Content-Type": stale.ct || "application/json; charset=utf-8", "X-Tournyx-Cache": "IDB-OFFLINE" }
-          });
-        }
+        if (cached) return buildSyntheticResponse(cached);
         throw err;
       }
     };
+
+    shieldedFetch.__txCacheShieldWrapped = true;
+    window.fetch = shieldedFetch;
   }
 
   // =========================================================================
-  // 6. SOFT-REFRESH MESSAGE HOOKS, LOGOUT PURGE & OFFLINE PAYMENT GUARD
+  // 5. PUBLIC API + SOFT REFRESH HOOKS (USED BY PULL-TO-REFRESH & SHELL)
   // =========================================================================
+  async function softRefresh() {
+    window.__txForceNetworkUntil = Date.now() + 8000;
+    clearAllReadCache(false);
+
+    const refreshFns = [
+      window.__txPullRefresh,
+      window.loadSuperAppHome ? () => window.loadSuperAppHome() : null,
+      window.syncRegisteredMatches ? () => window.syncRegisteredMatches(true) : null,
+      window.syncAllClanData ? () => window.syncAllClanData(true) : null,
+      window.syncClansData ? () => window.syncClansData(true) : null,
+      window.loadAllTournaments ? () => window.loadAllTournaments(true) : null,
+      window.fetchTournaments ? () => window.fetchTournaments(true) : null,
+      window.loadProfileData ? () => window.loadProfileData(true) : null,
+      window.syncProfileData ? () => window.syncProfileData(true) : null,
+      window.syncWithdrawData ? () => window.syncWithdrawData(true) : null,
+      window.syncWalletAndVault ? () => window.syncWalletAndVault(true) : null
+    ].filter((fn) => typeof fn === "function");
+
+    if (refreshFns.length > 0) {
+      await Promise.resolve().then(() => refreshFns[0]());
+      return true;
+    }
+
+    window.dispatchEvent(new CustomEvent("tournyx:pull-refresh"));
+    return false;
+  }
+
   window.addEventListener("message", (e) => {
-    const t = e?.data?.type;
-    if (t === "TX_TAB_ACTIVATED") {
-      applyZeroFlashHomeHydration();
-      hideMiniSyncPill();
-    } else if (t === "TX_TAB_STATE" && e?.data?.frozen) {
-      hideMiniSyncPill();
-    } else if (t === "TX_SOFT_REFRESH" || t === "TX_TRIGGER_SKELETON_REFRESH") {
-      triggerSoftRefreshInPlace();
+    if (!isTrustedOrigin(e.origin)) return;
+    if (e?.data?.type === "TX_SOFT_REFRESH") {
+      softRefresh().catch(() => {});
     }
   });
 
-  const origRemove = Storage.prototype.removeItem;
-  Storage.prototype.removeItem = function(key) {
-    origRemove.call(this, key);
-    if (this === window.localStorage && key === "tournyx_user") {
-      idbClearAll().catch(() => {});
-    }
-  };
-
-  if (isPaymentPage) {
-    document.addEventListener("click", (e) => {
-      const btn = e.target?.closest?.("button");
-      if (!btn || navigator.onLine) return;
-      const txt = (btn.textContent || "").trim().toLowerCase();
-      if (/pay|buy|withdraw|payout|checkout|upi/i.test(txt)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        window.parent?.postMessage?.({
-          type: "TX_TOAST",
-          message: "Internet connection required for secure UPI payments & withdrawals.",
-          opts: { error: true, tag: "PAYMENT SHIELD", key: "pay_offline" }
-        }, MSG_ORIGIN);
-      }
-    }, true);
-  }
-
   window.TournyxCache = {
-    setSkeletonRefreshing,
-    showMiniSyncPill,
-    hideMiniSyncPill,
-    clearAll: async () => {
-      await idbClearAll();
-      if ("caches" in window) {
-        await Promise.allSettled([
-          caches.delete(STATIC_CACHE),
-          caches.delete(MEDIA_CACHE),
-          caches.delete("tournyx-static-v114"),
-          caches.delete("tournyx-media-v114")
-        ]);
-      }
-    },
-    refreshWithSkeleton: triggerSoftRefreshInPlace,
-    softRefresh: triggerSoftRefreshInPlace,
-    hardReload: () => {
-      sessionStorage.setItem("tx_force_fresh", "1");
-      window.location.reload();
-    },
-    getSnapshot: () => readCachedSnapshot(getCurrentUserEmail())
+    version: "13.0.0",
+    softRefresh,
+    clear: (includeSnapshot = false) => clearAllReadCache(includeSnapshot),
+    invalidate: () => clearAllReadCache(false),
+    getSnapshot: getCachedSnapshot,
+    saveSnapshot: saveCachedSnapshot
   };
-
-  async function bootCacheShield() {
-    const email = getCurrentUserEmail();
-    if (email !== "guest" && !localStorage.getItem(getSnapshotKey(email))) {
-      try {
-        const res = await getNativePrefs()?.get?.({ key: getSnapshotKey(email) });
-        if (res?.value) localStorage.setItem(getSnapshotKey(email), res.value);
-      } catch (e) {}
-    }
-
-    applyZeroFlashHomeHydration();
-
-    if (sessionStorage.getItem("tx_force_fresh") === "1" && !isPaymentPage) {
-      sessionStorage.removeItem("tx_force_fresh");
-      setSkeletonRefreshing(true);
-      setTimeout(() => setSkeletonRefreshing(false), 1000);
-    }
-
-    warmLocalDeviceAssetCache();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootCacheShield, { once: true });
-  } else {
-    bootCacheShield();
-  }
 })();
