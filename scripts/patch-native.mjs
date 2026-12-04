@@ -1592,6 +1592,18 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
+        @JavascriptInterface
+        public boolean isFirebaseConfigured() {
+            try {
+                int resId = getResources().getIdentifier("google_app_id", "string", getPackageName());
+                if (resId == 0) return false;
+                String appId = getString(resId);
+                return appId != null && !appId.trim().isEmpty();
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         // --- FORCED ANDROID 13+ NOTIFICATION PERMISSION BRIDGE ---
         @JavascriptInterface
         public boolean hasNotificationPermission() {
