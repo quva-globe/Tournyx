@@ -3423,7 +3423,7 @@
         };
 
         // 1. Trigger Edge Function Push (OneSignal + FCM for killed/backgrounded devices)
-        const pushReq = dbClient.functions.invoke("tournyx-push-notify", { body: pushBody }).catch(() => {});
+        const pushReq = dbClient.functions.invoke("tournyx-push-notify", { body: pushBody }).then(() => {}, () => {});
 
         // 2. Insert into user_notifications so Android/iOS/Windows/Web shell Realtime + 15s Poller always deliver it!
         const senderName = String(user.ign || user.username || "Clan Captain").trim();
@@ -3438,7 +3438,7 @@
           reference_id: referenceId ? String(referenceId) : null,
           is_read: false
         }));
-        const dbNotifReq = dbClient.from("user_notifications").insert(notifRows).catch(() => {});
+        const dbNotifReq = dbClient.from("user_notifications").insert(notifRows).then(() => {}, () => {});
 
         await Promise.allSettled([pushReq, dbNotifReq]);
       }
@@ -3692,7 +3692,7 @@
           const tIds = [...new Set(list.map((r) => r.tournament_id).filter(Boolean))];
           let tourneyMap = {};
           if (tIds.length > 0) {
-            const { data: tRows } = await dbClient.from("Tournaments").select("*").in("id", tIds).catch(() => ({ data: [] }));
+            const { data: tRows } = await dbClient.from("Tournaments").select("*").in("id", tIds).then((r) => r, () => ({ data: [] }));
             (tRows || []).forEach((t) => { tourneyMap[String(t.id)] = t; });
           }
           clanRegistrations = list.map((r) => ({ ...r, tournament: tourneyMap[String(r.tournament_id)] || null }));
@@ -3850,7 +3850,7 @@
             }
             if (dirty) {
               delete c._needsAutoHeal;
-              persistClanToDb(c).catch(() => {});
+              persistClanToDb(c).then(() => {}, () => {});
             }
           }
 
@@ -4987,7 +4987,7 @@
                 room_id: roomId,
                 room_pass: roomPass || "NONE",
                 status: "ACCEPTED"
-              }).eq("id", challengeId).catch(() => {});
+              }).eq("id", challengeId).then(() => {}, () => {});
             }
             await fetchScrimChallenges();
             renderRequests();
@@ -5288,7 +5288,7 @@
         const clan = userLiveClans.find((c) => c.clanId === activeReadyCheck.clanId);
         if (clan) {
           clan.activeReadyCheck = activeReadyCheck;
-          persistClanToDb(clan).catch(() => {});
+          persistClanToDb(clan).then(() => {}, () => {});
         }
         renderReadyCheckGrid();
         showToast(status === "READY" ? "Marked READY for match!" : "Marked BUSY.");
@@ -6902,7 +6902,7 @@
           }];
 
           // Close any stale inactive rooms for this clan first
-          await dbClient.from("clan_voice_rooms").update({ is_active: false }).eq("clan_id", activeClan.clanId).eq("is_active", true).catch(() => {});
+          await dbClient.from("clan_voice_rooms").update({ is_active: false }).eq("clan_id", activeClan.clanId).eq("is_active", true).then(() => {}, () => {});
 
           const { data: created, error } = await dbClient.from("clan_voice_rooms").insert([{
             clan_id: activeClan.clanId,
@@ -6981,7 +6981,7 @@
             const queue = Array.isArray(room.knock_queue) ? [...room.knock_queue] : [];
             if (!queue.some((k) => normStr(k.email) === me.email)) {
               queue.push({ email: me.email, name: me.name, avatar: me.avatar, ts: Date.now() });
-              await dbClient.from("clan_voice_rooms").update({ knock_queue: queue }).eq("id", room.id).catch(() => {});
+              await dbClient.from("clan_voice_rooms").update({ knock_queue: queue }).eq("id", room.id).then(() => {}, () => {});
             }
             sendTournyxPushAlert({
               emails: [room.host_email],
@@ -7047,7 +7047,7 @@
           activeVoiceRoom.participants = parts;
           activeVoiceRoomsMap[room.clan_id] = activeVoiceRoom;
 
-          await dbClient.from("clan_voice_rooms").update({ participants: parts, is_active: true }).eq("id", room.id).catch(() => {});
+          await dbClient.from("clan_voice_rooms").update({ participants: parts, is_active: true }).eq("id", room.id).then(() => {}, () => {});
 
           requestVoiceWakeLock();
           startLocalAudioVad(me.key, localAudioStream);
@@ -7109,7 +7109,7 @@
             activeVoiceRoom.participants = list;
             activeVoiceRoom.knock_queue = latest.knock_queue || [];
             activeVoiceRoom.access_mode = latest.access_mode || activeVoiceRoom.access_mode;
-            await dbClient.from("clan_voice_rooms").update({ participants: list }).eq("id", activeVoiceRoom.id).catch(() => {});
+            await dbClient.from("clan_voice_rooms").update({ participants: list }).eq("id", activeVoiceRoom.id).then(() => {}, () => {});
             renderActiveVoiceRoomUI();
           } catch (e) {}
         }, 18000);
@@ -7268,7 +7268,7 @@
         }
         audio.srcObject = stream;
         audio.muted = isVoiceDeafened;
-        audio.play().catch(() => {});
+        audio.play().then(() => {}, () => {});
         startLocalAudioVad(peerKey, stream);
       }
 
@@ -7278,7 +7278,7 @@
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!AudioCtx || !stream || !stream.getAudioTracks().length) return;
           if (!voiceAudioCtx) voiceAudioCtx = new AudioCtx();
-          if (voiceAudioCtx.state === "suspended") voiceAudioCtx.resume().catch(() => {});
+          if (voiceAudioCtx.state === "suspended") voiceAudioCtx.resume().then(() => {}, () => {});
 
           const src = voiceAudioCtx.createMediaStreamSource(stream);
           const analyser = voiceAudioCtx.createAnalyser();
@@ -7454,7 +7454,7 @@
         renderActiveVoiceRoomUI();
         syncVoiceStateToShell();
         if (isDbReady && dbClient) {
-          dbClient.from("clan_voice_rooms").update({ participants: activeVoiceRoom.participants }).eq("id", activeVoiceRoom.id).catch(() => {});
+          dbClient.from("clan_voice_rooms").update({ participants: activeVoiceRoom.participants }).eq("id", activeVoiceRoom.id).then(() => {}, () => {});
         }
       }
 
@@ -7488,7 +7488,7 @@
       async function changeVoiceRoomAccess(val) {
         if (!activeVoiceRoom || !isDbReady || !dbClient) return;
         activeVoiceRoom.access_mode = val;
-        await dbClient.from("clan_voice_rooms").update({ access_mode: val }).eq("id", activeVoiceRoom.id).catch(() => {});
+        await dbClient.from("clan_voice_rooms").update({ access_mode: val }).eq("id", activeVoiceRoom.id).then(() => {}, () => {});
         renderActiveVoiceRoomUI();
         showToast(`Room access set to ${val.replace("_", " ")}`);
       }
@@ -7501,7 +7501,7 @@
         if (!approved.includes(clean)) approved.push(clean);
         activeVoiceRoom.knock_queue = nextQueue;
         activeVoiceRoom.approved_emails = approved;
-        await dbClient.from("clan_voice_rooms").update({ knock_queue: nextQueue, approved_emails: approved }).eq("id", activeVoiceRoom.id).catch(() => {});
+        await dbClient.from("clan_voice_rooms").update({ knock_queue: nextQueue, approved_emails: approved }).eq("id", activeVoiceRoom.id).then(() => {}, () => {});
         sendTournyxPushAlert({
           emails: [clean],
           heading: `🎧 Approved to Join Voice!`,
@@ -7520,7 +7520,7 @@
         const clean = normStr(peerEmail);
         const nextQueue = (activeVoiceRoom.knock_queue || []).filter((k) => normStr(k.email) !== clean);
         activeVoiceRoom.knock_queue = nextQueue;
-        await dbClient.from("clan_voice_rooms").update({ knock_queue: nextQueue }).eq("id", activeVoiceRoom.id).catch(() => {});
+        await dbClient.from("clan_voice_rooms").update({ knock_queue: nextQueue }).eq("id", activeVoiceRoom.id).then(() => {}, () => {});
         renderActiveVoiceRoomUI();
       }
 
@@ -7548,7 +7548,7 @@
         if (!activeVoiceRoom) return;
         Object.keys(peerConnections).forEach(cleanupPeer);
         startVoiceSignalingMesh(activeVoiceRoom.id);
-        Object.values(remoteAudioEls).forEach((el) => { el.play().catch(() => {}); });
+        Object.values(remoteAudioEls).forEach((el) => { el.play().then(() => {}, () => {}); });
         showToast("Reconnected Squad Voice audio mesh!");
       }
 
@@ -7822,7 +7822,7 @@
         activeChatMessages.push(msgObj);
         activeClan.messages = activeChatMessages.slice(-60);
         renderChatMessages();
-        persistClanToDb(activeClan).catch(() => {});
+        persistClanToDb(activeClan).then(() => {}, () => {});
       }
 
       function hideEmojiPicker() {
@@ -7850,10 +7850,10 @@
         renderChatMessages();
 
         if (!useFallbackClanChat && isDbReady && dbClient && msg.id && !String(msg.id).startsWith("MSG-")) {
-          await dbClient.from("clan_messages").update({ reaction: emoji }).eq("id", msg.id).catch(() => {});
+          await dbClient.from("clan_messages").update({ reaction: emoji }).eq("id", msg.id).then(() => {}, () => {});
         } else if (activeClan) {
           activeClan.messages = activeChatMessages.slice(-60);
-          persistClanToDb(activeClan).catch(() => {});
+          persistClanToDb(activeClan).then(() => {}, () => {});
         }
       }
 
@@ -7861,10 +7861,10 @@
         activeChatMessages.forEach((m) => { m.is_pinned = false; });
         renderChatMessages();
         if (!useFallbackClanChat && isDbReady && dbClient && activeClan) {
-          await dbClient.from("clan_messages").update({ is_pinned: false }).eq("clan_id", activeClan.clanId).catch(() => {});
+          await dbClient.from("clan_messages").update({ is_pinned: false }).eq("clan_id", activeClan.clanId).then(() => {}, () => {});
         } else if (activeClan) {
           activeClan.messages = activeChatMessages.slice(-60);
-          persistClanToDb(activeClan).catch(() => {});
+          persistClanToDb(activeClan).then(() => {}, () => {});
         }
       }
 
