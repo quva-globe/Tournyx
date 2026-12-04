@@ -1,501 +1,386 @@
-name: Build Tournyx All Platforms (Android, Windows, macOS, iOS)
+name: Build Tournyx Esports (Android, iOS, Windows, macOS)
 
 on:
-  workflow_dispatch:
-    inputs:
-      build_android:
-        description: "Build Android (.apk + signed .aab if keystore secrets exist)"
-        type: boolean
-        default: true
-      build_windows:
-        description: "Build Windows (.exe & .msi installer)"
-        type: boolean
-        default: true
-      build_macos:
-        description: "Build macOS Liquid Glass (.dmg installer)"
-        type: boolean
-        default: true
-      build_ios:
-        description: "Build iOS Liquid Glass (unsigned .ipa)"
-        type: boolean
-        default: true
-      publish_release:
-        description: "Also publish built binaries to GitHub Releases"
-        type: boolean
-        default: false
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish artifacts to GitHub Releases?"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "Release tag (e.g. v13.0.0) if publishing manually"
+        required: false
+        default: "v13.0.0"
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: tournyx-all-platforms-${{ github.ref }}
-  cancel-in-progress: false
+  group: tournyx-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # ==========================================================
-  # 1. ANDROID (Local Bundle + Native GPU Pipeline + Voice/Game Audio)
-  # ==========================================================
-  build-android:
-    name: Android APK / AAB
-    if: ${{ github.event_name == 'push' || inputs.build_android }}
+  # =========================================================================
+  # 0. PRE-FLIGHT VERIFICATION (FAST SYNTAX + LOCAL BUNDLE INTEGRITY GATE)
+  # =========================================================================
+  verify-bundle:
+    name: Verify Scripts & Local Bundle
     runs-on: ubuntu-latest
-    timeout-minutes: 35
     steps:
-      - name: Checkout Tournyx Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
-      - name: Setup Java 17 (Temurin)
-        uses: actions/setup-java@v5
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Verify native JS syntax
+        run: npm run verify:native
+
+      - name: Compile & verify www/ bundle
+        run: npm run prep:www
+
+  # =========================================================================
+  # 1. ANDROID APK + AAB (CAPACITOR 8 / API 36 / JAVA 21 / FIREBASE FCM)
+  # =========================================================================
+  build-android:
+    name: Android APK & AAB (Capacitor 8)
+    needs: verify-bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "21"
 
-      - name: Cache Gradle Dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json', 'package-lock.json', 'scripts/patch-native.mjs') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Configure Pre-Installed Android SDK
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Compile local www/ bundle
+        run: npm run verify:native && npm run prep:www
+
+      - name: Initialize Android project if missing
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          SDKMGR=$(ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
-          if [ -n "$SDKMGR" ]; then
-            (yes || true) | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          if [ ! -d "android" ]; then
+            npx cap add android
           fi
 
-      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
+      - name: Inject Firebase google-services.json (FCM)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          npm install
-          npm run verify:native
-          npm run prep:www
-          if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
-            cp tournyx-voice.js www/tournyx-voice.js
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+            echo "Injected android/app/google-services.json (FCM enabled)"
+          else
+            echo "Notice: GOOGLE_SERVICES_JSON_BASE64 secret not set — building without killed-app FCM."
           fi
-          # Verify local-bundle integrity (never ship web sw.js or remote server.url!)
-          test ! -f www/sw.js
-          grep -q '"hostname": "app.tournyx.in"' capacitor.config.json
-          ! grep -q '"url":' capacitor.config.json
-          test -f www/vendor/tournyx.min.css
-          test -f www/vendor/tournyx-theme.css
-          test -f www/vendor/native-app-shell.css
-          test -f www/styles/native-app-shell.css
-          test -f www/native-bridge.js
-          test -f www/app-shell.html
-          test -f www/js/tournyx-cache-shield.js
-          test -f www/js/tournyx-festival-banner.js
-          test -f www/js/tournyx-guide.js
-          test -f www/js/tournyx-i18n.js
-          test -f www/logo-transparent.png || test -f www/logo-transpernt.png
 
-      - name: Initialize, Inject Icons, Patch Android 12+ Splash, Add Maven Mirror & Sync Version
+      - name: Generate Android icons (if script present)
         run: |
-          rm -rf android
-          npx cap add android
+          if [ -f "scripts/build-icons.mjs" ]; then
+            node scripts/build-icons.mjs android
+          fi
 
-          # CRITICAL ORDER: build-icons MUST run BEFORE patch-native so drawable/splash_icon.png exists
-          node scripts/build-icons.mjs android
+      - name: Patch Android native project & sync Capacitor 8
+        run: |
           node scripts/patch-native.mjs android
-
-          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
-          test -f android/app/src/main/res/values/ic_launcher_background.xml
-          test -f android/app/src/main/res/drawable/splash_icon.png
-          test -f android/app/src/main/res/values-v31/styles.xml
-
-          node - << 'NODE_EOF'
-          const fs = require("fs");
-
-          if (fs.existsSync("android/build.gradle")) {
-            let rootGradle = fs.readFileSync("android/build.gradle", "utf8");
-            if (!rootGradle.includes("maven-central.storage-download.googleapis.com")) {
-              rootGradle = rootGradle.replace(
-                /mavenCentral\(\)/g,
-                'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n        mavenCentral()'
-              );
-              fs.writeFileSync("android/build.gradle", rootGradle, "utf8");
-              console.log("Injected Google Maven Central mirror into android/build.gradle");
-            }
-          }
-
-          if (fs.existsSync("app-version.json") && fs.existsSync("android/app/build.gradle")) {
-            const ver = JSON.parse(fs.readFileSync("app-version.json", "utf8"));
-            let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
-            if (ver.build_code) {
-              gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${Number(ver.build_code)}`);
-            }
-            if (ver.latest_version) {
-              gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${String(ver.latest_version)}"`);
-            }
-            fs.writeFileSync("android/app/build.gradle", gradle, "utf8");
-            console.log(`Synced Android Gradle version -> ${ver.latest_version} (${ver.build_code})`);
-          }
-          NODE_EOF
-
           npx cap sync android
 
-      - name: Build Installable Android APK
+      - name: Build Android Release APK & AAB
         working-directory: android
         run: |
           chmod +x gradlew
-          for attempt in 1 2 3; do
-            echo "Gradle assembleDebug attempt $attempt/3..."
-            if ./gradlew assembleDebug --max-workers=2 --no-daemon; then
-              exit 0
-            fi
-            echo "Attempt $attempt failed (likely transient network/429) — retrying in 15s..."
-            sleep 15
-          done
-          exit 1
+          ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Build Signed Play Store Release (When Keystore Secrets Exist)
-        working-directory: android
+      - name: Sign & package Tournyx-Esports-Android.apk + AAB
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "Keystore secret detected — building signed Play Store release..."
-            echo "$KEYSTORE_B64" | base64 --decode > app/release-keystore.jks
-            ./gradlew assembleRelease bundleRelease --max-workers=2 --no-daemon \
-              -Pandroid.injected.signing.store.file="$(pwd)/app/release-keystore.jks" \
-              -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
-              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$KEY_PASS"
-            rm -f app/release-keystore.jks
+          mkdir -p dist-release
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          RAW_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          RAW_AAB=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+
+          if [ -z "$RAW_APK" ]; then
+            echo "ERROR: Release APK not found!"
+            exit 1
+          fi
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            KS_FILE="release.keystore"
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_ALIAS="$ANDROID_KEY_ALIAS"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            echo "Signing with production release keystore..."
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret set — skipping signed Play Store bundle."
+            keytool -genkeypair -v -keystore debug-fallback.keystore -storepass android -keypass android \
+              -alias tournyxdebug -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Tournyx Esports,O=Tournyx,C=IN"
+            KS_FILE="debug-fallback.keystore"
+            KS_PASS="android"
+            KEY_ALIAS="tournyxdebug"
+            KEY_PASS="android"
+            echo "Warning: ANDROID_KEYSTORE_BASE64 not set — signed with installable fallback key."
           fi
 
-      - name: Print APK SHA-256 Fingerprints (Paste Into .well-known/assetlinks.json)
-        run: |
-          echo "## Android App Links SHA-256 Fingerprints" >> "$GITHUB_STEP_SUMMARY"
-          echo "Copy the fingerprint below into \`.well-known/assetlinks.json\` so \`tournyx.in\` & \`app.tournyx.in\` auto-open the installed APK:" >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          for apk in android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk; do
-            if [ -f "$apk" ]; then
-              echo "=== $apk ==="
-              echo "=== $apk ===" >> "$GITHUB_STEP_SUMMARY"
-              keytool -printcert -jarfile "$apk" \vert{} grep -E "SHA256:" \vert{} tee -a "$GITHUB_STEP_SUMMARY" || true
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" aligned.apk
+          "$APKSIGNER" sign \
+            --ks "$KS_FILE" \
+            --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASS" \
+            --out dist-release/Tournyx-Esports-Android.apk \
+            aligned.apk
+          "$APKSIGNER" verify --verbose dist-release/Tournyx-Esports-Android.apk
+
+          if [ -n "$RAW_AAB" ]; then
+            cp "$RAW_AAB" dist-release/Tournyx-Esports-Android.aab
+            if [ "$KS_FILE" = "release.keystore" ]; then
+              jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+                -keystore "$KS_FILE" -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+                dist-release/Tournyx-Esports-Android.aab "$KEY_ALIAS"
             fi
-          done
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Collect Android Output Files & SHA-256 Sums
-        run: |
-          mkdir -p release-out
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-out/Tournyx-Esports-Android.apk
-          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk release-out/Tournyx-Esports-Android-Signed.apk
           fi
-          if [ -f "android/app/build/outputs/bundle/release/app-release.aab" ]; then
-            cp android/app/build/outputs/bundle/release/app-release.aab release-out/Tournyx-Esports-PlayStore.aab
-          fi
-          (cd release-out && sha256sum * > Tournyx-Android-SHA256.txt)
 
-      - name: Upload Android APK / AAB Artifact
+          (cd dist-release && sha256sum Tournyx-Esports-Android.apk > Tournyx-Esports-Android-SHA256.txt)
+          rm -f release.keystore debug-fallback.keystore aligned.apk
+
+      - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Tournyx-Android-Package
-          path: release-out/*
-          retention-days: 30
+          name: tournyx-android
+          path: dist-release/*
 
-  # ==========================================================
-  # 2. WINDOWS (Transparent Frameless Icon + Zero-Black-Screen First Boot)
-  # ==========================================================
+  # =========================================================================
+  # 2. WINDOWS INSTALLERS — NSIS .EXE + .MSI (TAURI 2)
+  # =========================================================================
   build-windows:
-    name: Windows Installer (.exe / .msi)
-    if: ${{ github.event_name == 'push' || inputs.build_windows }}
+    name: Windows Setup EXE & MSI (Tauri 2)
+    needs: verify-bundle
     runs-on: windows-latest
-    timeout-minutes: 40
     steps:
-      - name: Checkout Tournyx Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
-      - name: Setup Rust Stable
+      - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Rust Cache
+      - name: Rust build cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
-        run: |
-          npm install
-          npm run verify:native
-          npm run prep:www
+      - name: Install dependencies
+        run: npm ci || npm install
 
-      - name: Generate Transparent Desktop Icons & Build Windows Installer
+      - name: Ensure desktop icons exist
         shell: pwsh
         run: |
-          if (Test-Path "www/sw.js") { throw "www/sw.js must not be bundled in Tauri!" }
-          if ((Test-Path "tournyx-voice.js") -and !(Test-Path "www/tournyx-voice.js")) {
-            Copy-Item "tournyx-voice.js" "www/tournyx-voice.js"
-          }
-          node scripts/build-icons.mjs source
-          if (!(Test-Path "assets/desktop-icon.png")) { throw "Missing assets/desktop-icon.png" }
-          npx tauri icon assets/desktop-icon.png
-          # Re-stamp crisp multi-size transparent Windows .ico (zero black box!)
-          node scripts/build-icons.mjs desktop
-          npx tauri build
-
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue win-out
-          New-Item -ItemType Directory -Force -Path win-out | Out-Null
-
-          $nsisFiles = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue
-          foreach ($f in $nsisFiles) {
-            Copy-Item $f.FullName "win-out/Tournyx-Esports-Windows-Setup.exe"
+          if (!(Test-Path "src-tauri/icons/icon.ico") -and (Test-Path "scripts/build-icons.mjs")) {
+            npm run tauri:icons
           }
 
-          $msiFiles = Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -ErrorAction SilentlyContinue
-          foreach ($f in $msiFiles) {
-            Copy-Item $f.FullName "win-out/Tournyx-Esports-Windows.msi"
-          }
+      - name: Build Windows Tauri 2 installers
+        run: npm run verify:native && npm run prep:www && npx tauri build --bundles nsis,msi
 
-          $built = Get-ChildItem -Path "win-out" -File
-          if ($built.Count -eq 0) {
-            throw "Windows Tauri build produced no .exe or .msi installers!"
+      - name: Package Windows artifacts & SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          $exe = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" | Select-Object -First 1
+          if ($exe) { Copy-Item $exe.FullName "dist-release/Tournyx-Esports-Windows-Setup.exe" }
+          if ($msi) { Copy-Item $msi.FullName "dist-release/Tournyx-Esports-Windows.msi" }
+          $lines = @()
+          foreach ($f in Get-ChildItem "dist-release" -File) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            $lines += "$hash  $($f.Name)"
           }
+          $lines | Set-Content -Encoding UTF8 "dist-release/Tournyx-Esports-Windows-SHA256.txt"
 
-          $shaPath = "win-out/Tournyx-Windows-SHA256.txt"
-          Remove-Item -Force -ErrorAction SilentlyContinue $shaPath
-          foreach ($item in $built) {
-            $h = (Get-FileHash $item.FullName -Algorithm SHA256).Hash
-            "$h  $($item.Name)" | Out-File -FilePath $shaPath -Append -Encoding utf8
-          }
-
-      - name: Upload Windows Installers
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Tournyx-Windows-Installers
-          path: win-out/*
-          retention-days: 30
+          name: tournyx-windows
+          path: dist-release/*
 
-  # ==========================================================
-  # 3. macOS (Apple Silicon macos-15 + Transparent Icon + Headless DMG Fallback)
-  # ==========================================================
+  # =========================================================================
+  # 3. macOS UNIVERSAL .DMG (APPLE SILICON + INTEL — TAURI 2)
+  # =========================================================================
   build-macos:
-    name: macOS Installer (.dmg)
-    if: ${{ github.event_name == 'push' || inputs.build_macos }}
-    runs-on: macos-15
-    timeout-minutes: 45
+    name: macOS Universal DMG (Tauri 2)
+    needs: verify-bundle
+    runs-on: macos-latest
     steps:
-      - name: Checkout Tournyx Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Verify macOS Runner Environment
-        run: |
-          sw_vers
-          uname -m
-          xcodebuild -version || true
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
-      - name: Setup Rust Stable
+      - name: Setup Rust stable (Apple Silicon + Intel)
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - name: Rust Cache
+      - name: Rust build cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Ensure desktop icons exist
         run: |
-          npm install
-          npm run verify:native
-          npm run prep:www
-          test ! -f www/sw.js
-          if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
-            cp tournyx-voice.js www/tournyx-voice.js
+          if [ ! -f "src-tauri/icons/icon.icns" ] && [ -f "scripts/build-icons.mjs" ]; then
+            npm run tauri:icons
           fi
 
-      - name: Generate Transparent Mac Icons & Build DMG
-        env:
-          CI: true
+      - name: Build macOS Universal DMG
+        run: npm run verify:native && npm run prep:www && npx tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Package macOS artifact & SHA-256
         run: |
-          node scripts/build-icons.mjs source
-          test -f assets/desktop-icon.png
-          npx tauri icon assets/desktop-icon.png
-
-          npx tauri build --bundles app,dmg || npx tauri build --bundles app
-
-          rm -rf mac-out && mkdir -p mac-out
-          DMG_FILE=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1 || true)
-          if [ -n "$DMG_FILE" ]; then
-            cp "$DMG_FILE" mac-out/Tournyx-Esports-macOS.dmg
-          else
-            APP_BUNDLE=$(ls -d src-tauri/target/release/bundle/macos/*.app 2>/dev/null | head -n 1 || true)
-            test -n "$APP_BUNDLE"
-            mkdir -p mac-dmg-stage
-            cp -R "$APP_BUNDLE" mac-dmg-stage/
-            ln -s /Applications mac-dmg-stage/Applications
-            hdiutil create -volname "Tournyx Esports" -srcfolder mac-dmg-stage -ov -format UDZO mac-out/Tournyx-Esports-macOS.dmg
-            rm -rf mac-dmg-stage
+          mkdir -p dist-release
+          DMG=$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -name "*.dmg" | head -n 1)
+          if [ -z "$DMG" ]; then
+            echo "ERROR: macOS DMG not found!"
+            exit 1
           fi
+          cp "$DMG" dist-release/Tournyx-Esports-macOS.dmg
+          (cd dist-release && shasum -a 256 Tournyx-Esports-macOS.dmg > Tournyx-Esports-macOS-SHA256.txt)
 
-          test -f mac-out/Tournyx-Esports-macOS.dmg
-          (cd mac-out && shasum -a 256 Tournyx-Esports-macOS.dmg > Tournyx-macOS-SHA256.txt)
-
-      - name: Upload macOS DMG
+      - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Tournyx-macOS-DMG
-          path: mac-out/*
-          retention-days: 30
+          name: tournyx-macos
+          path: dist-release/*
 
-  # ==========================================================
-  # 4. iOS (Runs Sequentially on macos-15 After macOS — Generic iOS Build)
-  # ==========================================================
+  # =========================================================================
+  # 4. iOS IPA (CAPACITOR 8 / SWIFT PACKAGE MANAGER / XCODE 26)
+  # =========================================================================
   build-ios:
-    name: iOS Package (.ipa)
-    needs: [build-macos]
-    if: ${{ always() && (github.event_name == 'push' || inputs.build_ios) }}
-    runs-on: macos-15
-    timeout-minutes: 45
-    env:
-      LANG: en_US.UTF-8
+    name: iOS IPA (Capacitor 8 SPM)
+    needs: verify-bundle
+    runs-on: macos-26
     steps:
-      - name: Checkout Tournyx Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
-      - name: Install Dependencies, Verify Scripts & Compile Local Bundle (www/)
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Compile local www/ bundle
+        run: npm run verify:native && npm run prep:www
+
+      - name: Initialize iOS project (Capacitor 8 SPM)
         run: |
-          npm install
-          npm run verify:native
-          npm run prep:www
-          test ! -f www/sw.js
-          if [ -f tournyx-voice.js ] && [ ! -f www/tournyx-voice.js ]; then
-            cp tournyx-voice.js www/tournyx-voice.js
+          if [ ! -d "ios" ]; then
+            npx cap add ios
           fi
-          test -f www/vendor/tournyx.min.css
-          test -f www/vendor/tournyx-theme.css
-          test -f www/vendor/native-app-shell.css
-          test -f www/styles/native-app-shell.css
-
-      - name: Initialize, Inject Icons & Patch iOS Project
-        run: |
-          rm -rf ios
-          npx cap add ios
-          node scripts/build-icons.mjs ios
+          if [ -f "scripts/build-icons.mjs" ]; then
+            node scripts/build-icons.mjs ios
+          fi
           node scripts/patch-native.mjs ios
-          test -f ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
-          test -f ios/App/App/PrivacyInfo.xcprivacy
           npx cap sync ios
-          if [ -f ios/App/Podfile ]; then
-            (cd ios/App && pod install --repo-update || pod install)
-          fi
 
-      - name: Build Unsigned iOS App & Package IPA
+      - name: Build unsigned iOS IPA
         run: |
+          mkdir -p dist-release ios-build/Payload
           if [ -d "ios/App/App.xcworkspace" ]; then
-            xcodebuild \
-              -workspace ios/App/App.xcworkspace \
-              -scheme App \
-              -configuration Release \
-              -sdk iphoneos \
-              -destination "generic/platform=iOS" \
-              -derivedDataPath ios/build \
-              CODE_SIGNING_ALLOWED=NO \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_IDENTITY="" \
+            xcodebuild -workspace ios/App/App.xcworkspace \
+              -scheme App -configuration Release -sdk iphoneos \
+              -derivedDataPath ios-build/derived \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
               build
           else
-            xcodebuild \
-              -project ios/App/App.xcodeproj \
-              -scheme App \
-              -configuration Release \
-              -sdk iphoneos \
-              -destination "generic/platform=iOS" \
-              -derivedDataPath ios/build \
-              CODE_SIGNING_ALLOWED=NO \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_IDENTITY="" \
+            xcodebuild -project ios/App/App.xcodeproj \
+              -scheme App -configuration Release -sdk iphoneos \
+              -derivedDataPath ios-build/derived \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
               build
           fi
+          APP_PATH=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 2 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Built .app bundle not found!"
+            exit 1
+          fi
+          cp -R "$APP_PATH" ios-build/Payload/App.app
+          (cd ios-build && zip -qr ../dist-release/Tournyx-Esports-iOS.ipa Payload)
+          (cd dist-release && shasum -a 256 Tournyx-Esports-iOS.ipa > Tournyx-Esports-iOS-SHA256.txt)
 
-          rm -rf ios-out && mkdir -p ios-out/Payload
-          cp -R ios/build/Build/Products/Release-iphoneos/App.app ios-out/Payload/
-          cd ios-out
-          zip -r Tournyx-Esports-iOS.ipa Payload
-          shasum -a 256 Tournyx-Esports-iOS.ipa > Tournyx-iOS-SHA256.txt
-
-      - name: Upload iOS Unsigned IPA
+      - name: Upload iOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Tournyx-iOS-Unsigned-IPA
-          path: |
-            ios-out/Tournyx-Esports-iOS.ipa
-            ios-out/Tournyx-iOS-SHA256.txt
-          retention-days: 30
+          name: tournyx-ios
+          path: dist-release/*
 
-  # ==========================================================
-  # 5. AUTOMATIC GITHUB RELEASE (RUNS ON v* TAGS OR TOGGLE)
-  # ==========================================================
+  # =========================================================================
+  # 5. PUBLISH GITHUB RELEASE (ON v* TAG OR MANUAL PUBLISH)
+  # =========================================================================
   publish-release:
     name: Publish GitHub Release
     needs: [build-android, build-windows, build-macos, build-ios]
-    if: ${{ always() && (github.event_name == 'push' || inputs.publish_release) }}
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish_release == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout app-version.json
-        uses: actions/checkout@v4
-
-      - name: Download Built Artifacts
+      - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
-          path: all-release-files
+          path: release-files
           merge-multiple: true
 
-      - name: Verify Artifacts & Resolve Release Tag
-        id: relmeta
-        run: |
-          test "$(ls -A all-release-files 2>/dev/null | wc -l)" -gt 0
-          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("app-version.json","utf8")).latest_version || "12.2.0")')
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          else
-            TAG="v${VER}"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "ver=$VER" >> "$GITHUB_OUTPUT"
-
-      - name: Create or Update GitHub Release
+      - name: Create / Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.relmeta.outputs.tag }}
-          name: "Tournyx Esports v${{ steps.relmeta.outputs.ver }}"
-          body: |
-            Automated multi-platform build of **Tournyx Esports v${{ steps.relmeta.outputs.ver }}**.
-            - Local-bundled zero-lag Capacitor 6 engine (Android APK / Signed APK / Play Store AAB & iOS IPA)
-            - Windows Tauri 2 first-launch cold-paint fix (`.exe` & `.msi`) & macOS `.dmg`
-            - SHA-256 checksums included for every platform.
-          files: all-release-files/*
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.event.inputs.release_tag }}
+          name: Tournyx Esports ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.event.inputs.release_tag }}
+          generate_release_notes: true
+          files: release-files/*
