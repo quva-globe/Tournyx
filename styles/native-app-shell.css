@@ -1,20 +1,25 @@
 /* =========================================================================
-   TOURNYX ESPORTS — NATIVE APP SHELL v12.2 (CAPACITOR 6 + TAURI 2)
+   TOURNYX ESPORTS — NATIVE APP SHELL v13.0.0 (CAPACITOR 8 + TAURI 2)
+   - Capacitor 8 SystemBars Edge-to-Edge CSS Safe-Area Tokens (Android 15/16)
    - Single-Root Iframe Touch Scroll Engine + Modal Scroll Lock
    - Pure #000000 Frameless 3x Logo Shine Splash + Animated Typography
    - Frosted-Blur Non-Blocking Centered Logo Loader (Zero Black Screen)
-   - Locked Desktop Shell Sidebar (Zero Double Sidebars on All Pages)
+   - Locked Desktop Shell Sidebar (Complete Arena + Rewards + Studio Links)
    - Anti-Truncation Mobile Header & Wallet Pill Lock
    - Reels Mobile Header Restore + Full-Bleed Zero Bottom Gap + Desktop Tag Wrap
    - Login Page Mobile Full-Scroll & Credits Visibility Fix
    - Dedicated-App-Only Festival Banner Clearance & Zero-Overflow Guard
-   - Hard Auth, Sub-Page, Footer & Overlay Bottom-Dock Locks
+   - Hard Auth, Sub-Page, Footer, PTR Pill & Overlay Bottom-Dock Locks
    - 100% Bright Spotlight Cutout Guide + Non-Overflowing Back/Next Footer
    - High-Content Feed Virtualization + Android Zero-Overdraw Speed Lock
    ========================================================================= */
 
 :root {
   --tx-shell-sb-w: 248px;
+  --tx-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --tx-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --tx-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --tx-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }
 
 body.tx-shell-sidebar-collapsed {
@@ -120,6 +125,8 @@ html.tx-auth-locked #tx-native-dock,
 body.tx-auth-locked #tx-native-dock,
 html.tx-auth-locked #tx-floating-voice-pill,
 body.tx-auth-locked #tx-floating-voice-pill,
+html.tx-auth-locked #tx-notif-perm-banner,
+body.tx-auth-locked #tx-notif-perm-banner,
 html.tx-auth-locked #tx-shell-sidebar,
 body.tx-auth-locked #tx-shell-sidebar,
 html.tx-subpage-locked #tx-native-dock,
@@ -192,8 +199,8 @@ body.is-native-app.tx-page-login {
   overflow-x: hidden !important;
   overflow-y: visible !important;
   -webkit-overflow-scrolling: touch !important;
-  padding-top: env(safe-area-inset-top, 0px) !important;
-  padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-top: var(--tx-safe-top) !important;
+  padding-bottom: calc(36px + var(--tx-safe-bottom)) !important;
 }
 
 body.is-native-app.tx-page-login footer,
@@ -259,7 +266,7 @@ html.is-native-app #preloader {
 /* Bottom Safe-Area Clearance Above Floating Liquid Glass Dock (Mobile Only) */
 body.is-native-app.tx-has-dock:not(.tx-page-reels):not(.tx-page-login):not(.tx-subpage-locked) main,
 html.is-native-app:not(.tx-shell-root):not(.tx-subpage-locked) body:not(.tx-page-reels):not(.tx-page-login) main {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(96px + var(--tx-safe-bottom)) !important;
 }
 
 @media (min-width: 1024px) {
@@ -270,7 +277,7 @@ html.is-native-app:not(.tx-shell-root):not(.tx-subpage-locked) body:not(.tx-page
 
 body.is-native-app #commandDrawer,
 body.is-native-app .command-drawer {
-  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(28px + var(--tx-safe-bottom)) !important;
 }
 
 /* Disable Heavy Canvas Particles Inside Native App for Battery-Friendly Smoothness */
@@ -390,8 +397,15 @@ html.tx-tab-frozen * {
     overflow-x: hidden;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     padding-right: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  }
+  .tx-shell-sb-scroll::-webkit-scrollbar { width: 4px; }
+  .tx-shell-sb-scroll::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 9999px;
   }
 
   .tx-shell-sb-section {
@@ -407,7 +421,7 @@ html.tx-tab-frozen * {
 
   .tx-shell-sb-item {
     width: 100%;
-    min-height: 40px;
+    min-height: 38px;
     padding: 0 11px;
     border-radius: 12px;
     border: 1px solid transparent;
@@ -422,6 +436,7 @@ html.tx-tab-frozen * {
     cursor: pointer;
     text-align: left;
     white-space: nowrap;
+    flex-shrink: 0;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
 
@@ -556,6 +571,12 @@ html.tx-tab-frozen * {
 /* =========================================================================
    2. PRE-PAINT MOBILE HEADER ANTI-TRUNCATION LOCK, REELS, SETTINGS & CLANS
    ========================================================================= */
+@media (max-width: 1023px) {
+  body.is-native-app:not(.tx-page-login):not(.tx-page-reels) header {
+    padding-top: var(--tx-safe-top) !important;
+  }
+}
+
 @media (max-width: 639px) {
   html.is-native-app:not(.tx-shell-root) header > div,
   html[data-tx-native="true"]:not(.tx-shell-root) header > div,
@@ -675,20 +696,20 @@ html.tx-tab-frozen * {
     visibility: visible !important;
     opacity: 1 !important;
     top: 0 !important;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    padding-top: calc(var(--tx-safe-top) + 12px) !important;
     z-index: 40 !important;
   }
 
   body.is-native-app.tx-page-reels:not(.modal-open) .reel-slide > .reel-scrubber-hit {
-    bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(50px + var(--tx-safe-bottom)) !important;
   }
 
   body.is-native-app.tx-page-reels:not(.modal-open) .reel-slide > .reel-chrome-fade.bottom-9 {
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(82px + var(--tx-safe-bottom)) !important;
   }
 
   body.is-native-app.tx-page-reels:not(.modal-open) .reel-slide > .reel-chrome-fade.right-3 {
-    bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(92px + var(--tx-safe-bottom)) !important;
   }
 }
 
@@ -829,6 +850,7 @@ html[data-tx-platform="android"] .modal-content,
 html[data-tx-platform="android"] #tx-native-dock,
 html[data-tx-platform="android"] #tx-floating-voice-pill,
 html[data-tx-platform="android"] #tx-voice-live-alert,
+html[data-tx-platform="android"] #tx-notif-perm-banner,
 html[data-tx-platform="windows"] .glass-surface,
 html[data-tx-platform="windows"] .glass-card,
 html[data-tx-platform="windows"] header,
@@ -1036,7 +1058,7 @@ html[data-tx-platform="macos"] body {
 /* Compact Floating Mini Loader Pill */
 #tx-shell-mini-loader {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(var(--tx-safe-top) + 12px);
   left: 50%;
   transform: translate3d(-50%, -44px, 0);
   z-index: 6500;
@@ -1095,7 +1117,7 @@ html[data-tx-platform="macos"] body {
 
 #tx-tour-skip-btn {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top, 0px));
+  top: calc(16px + var(--tx-safe-top));
   right: 16px;
   z-index: 9605;
   min-height: 38px;
@@ -1157,7 +1179,7 @@ html[data-tx-platform="macos"] body {
 #tx-mini-reel-pip {
   position: fixed;
   right: 16px;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(82px + var(--tx-safe-bottom));
   width: 210px;
   z-index: 6400;
   border-radius: 20px;
@@ -1238,7 +1260,7 @@ html[data-tx-platform="macos"] body {
 #tx-native-dock {
   position: fixed;
   left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(10px + var(--tx-safe-bottom));
   transform: translate3d(-50%, 0, 0);
   width: min(calc(100vw - 14px), 448px);
   z-index: 4800;
@@ -1273,7 +1295,7 @@ html[data-tx-platform="ios"] #tx-native-dock {
 }
 
 #tx-native-dock.is-reels-compact {
-  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(6px + var(--tx-safe-bottom));
   width: min(calc(100vw - 24px), 380px);
   padding: 3px;
   border-radius: 9999px;
@@ -1384,7 +1406,7 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
 #tx-toast-stack {
   position: fixed;
   left: 50%;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(82px + var(--tx-safe-bottom));
   transform: translateX(-50%);
   width: min(calc(100vw - 24px), 420px);
   z-index: 99982;
@@ -1392,6 +1414,13 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  body:not(.tx-auth-locked) #tx-toast-stack {
+    left: calc(var(--tx-shell-sb-w) + (100vw - var(--tx-shell-sb-w)) / 2);
+    bottom: 24px;
+  }
 }
 
 .tx-obsidian-toast {
@@ -1465,7 +1494,7 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
   body.is-native-app .voice-room-container {
     width: 100% !important; max-width: 100vw !important; max-height: 96dvh !important;
     overflow-y: auto !important; overflow-x: hidden !important;
-    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(28px + var(--tx-safe-bottom)) !important;
   }
   body.is-native-app .voice-room-header,
   body.is-native-app #voiceRoomModal header,
@@ -1475,7 +1504,7 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
   body.is-native-app #voiceRoomModal select,
   body.is-native-app .voice-room-header select { max-width: 100% !important; min-width: 0 !important; flex: 1 1 150px !important; }
   body.is-native-app .voice-controls-bar,
-  body.is-native-app #voiceControlsBar { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 10px !important; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.is-native-app #voiceControlsBar { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 10px !important; padding-bottom: calc(16px + var(--tx-safe-bottom)) !important; }
   body.is-native-app .voice-controls-bar button,
   body.is-native-app #voiceControlsBar button { min-height: 44px !important; }
 }
@@ -1483,7 +1512,7 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
 /* Pull-to-Refresh Pill (Strict Fixed Lock — Never Drops Into Page Flow) */
 #tx-ptr-pill {
   position: fixed !important;
-  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+  top: calc(var(--tx-safe-top) + 12px) !important;
   left: 50% !important;
   right: auto !important;
   bottom: auto !important;
@@ -1526,7 +1555,7 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
 
 #tx-update-pill,
 #tx-offline-pill {
-  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 16px; z-index: 99940;
+  position: fixed; top: calc(var(--tx-safe-top) + 12px); right: 16px; z-index: 99940;
   max-width: calc(100vw - 32px); padding: 9px 12px; border-radius: 16px; background: rgba(14, 16, 30, 0.96);
   border: 1px solid rgba(56, 189, 248, 0.45); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
   display: flex; align-items: center; gap: 10px; font-size: 12px; color: #F8FAFC;
