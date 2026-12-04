@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark" lang="en-IN" data-perf-tier="balanced" style="color-scheme: dark;">
+<html class="dark" lang="en-IN" data-perf-tier="balanced" data-tx-can-upload-reels="0" style="color-scheme: dark;">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -8,7 +8,7 @@
 
   <!-- SEO + GEO (INDIA SKILL-BASED ESPORTS REELS & GAMING SOCIAL HUB) -->
   <title>Clutch Reels (9:16) — Tournyx Esports India | BGMI, Free Fire MAX &amp; CODM Highlights</title>
-  <meta name="description" content="Swipe vertical 9:16 esports clutch reels, 1v4 Free Fire MAX & BGMI highlights, sensitivity loadouts, and verified creator moments on Tournyx Esports India. Edit, trim, grade, and upload HD clips.">
+  <meta name="description" content="Swipe vertical 9:16 esports clutch reels, 1v4 Free Fire MAX & BGMI highlights, sensitivity loadouts, and verified creator moments on Tournyx Esports India. Verified Organizers and VIP Players can edit, upload HD clips, and earn 1,000 TX Points per 1,000 views.">
   <meta name="keywords" content="Tournyx Clutch Reels, Esports Reels India, Free Fire MAX Headshot Clips, BGMI 1v4 Clutch, CODM Highlights, Valorant India Reels, Skill Based Gaming Social Media India, Quva">
   <meta name="robots" content="index, follow, max-image-preview:large, max-video-preview:-1">
   <meta name="author" content="Tournyx Esports Pvt Ltd">
@@ -27,7 +27,7 @@
   <meta property="og:image" content="https://tournyx.in/og-banner.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Clutch Reels — Tournyx Esports India">
-  <meta name="twitter:description" content="Vertical 9:16 BGMI, Free Fire MAX, CODM & Valorant highlights with creator studio & monetization.">
+  <meta name="twitter:description" content="Vertical 9:16 BGMI, Free Fire MAX, CODM & Valorant highlights with creator studio & 1,000 Views = 1,000 TX PTS monetization.">
   <meta name="twitter:image" content="https://tournyx.in/og-banner.png">
 
   <!-- PWA & Upgraded Brand Icons -->
@@ -37,7 +37,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" as="image" href="logo-full.png">
 
-  <!-- PRE-PAINT NATIVE APP SHELL & 60 FPS SMOOTH GRAPHICS DETECTOR -->
+  <!-- PRE-PAINT NATIVE APP SHELL, UPLOAD ELIGIBILITY & 60 FPS SMOOTH GRAPHICS DETECTOR -->
   <script>
     (function() {
       try {
@@ -57,6 +57,24 @@
         );
         window.__TX_IS_DEDICATED_APP = isNative;
         if (isNative) document.documentElement.classList.add("is-native-app");
+
+        // Zero-flash Upload Eligibility Check (Organizers/Admins & VIP Players ONLY)
+        var canUpload = false;
+        var rawU = localStorage.getItem("tournyx_user");
+        if (rawU && rawU !== "undefined" && rawU !== "null") {
+          var u = JSON.parse(rawU);
+          if (u && u.email && String(u.email).toLowerCase() !== "guest@tournyx.com") {
+            var r = String(u.role || "").trim().toLowerCase();
+            canUpload = (
+              r === "organizer" ||
+              r === "admin" ||
+              r === "superadmin" ||
+              String(u.is_premium).toLowerCase() === "true" ||
+              u.is_vip === true
+            );
+          }
+        }
+        document.documentElement.dataset.txCanUploadReels = canUpload ? "1" : "0";
 
         var savedTier = localStorage.getItem("tournyx_perf_tier");
         var isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
@@ -93,17 +111,17 @@
         "name": "Tournyx Esports Clutch Reels",
         "url": "https://tournyx.in/reels",
         "inLanguage": "en-IN",
-        "description": "Vertical 9:16 competitive gaming highlights and clutch reels uploaded by Indian BGMI, Free Fire MAX, CODM, and Valorant players."
+        "description": "Vertical 9:16 competitive gaming highlights and clutch reels uploaded by verified Organizers and Tournyx VIP creators."
       },
       {
         "@type": "FAQPage",
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "How do I edit and upload HD Clutch Reels on Tournyx Esports?",
+            "name": "Who can upload and monetize Clutch Reels on Tournyx Esports?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Tap Upload HD Reel on Tournyx Esports to select any gameplay video or external YouTube/Twitch/Vimeo link. Trim start/end points, apply color filters, capture or design a custom cover thumbnail, and publish directly to the algorithmic For You feed."
+              "text": "Verified Tournament Organizers and Tournyx VIP Players can edit, trim, grade, and upload HD Clutch Reels and earn 1,000 TX Points for every 1,000 verified views."
             }
           }
         ]
@@ -118,9 +136,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Shared Theme, Native Shell CSS, Native Bridge, Guide, i18n & App Redirect -->
+  <!-- Shared Theme, Native Shell CSS, Cache Shield, Native Bridge, Guide, i18n & App Redirect -->
   <link rel="stylesheet" href="styles/tournyx-theme.css">
   <link rel="stylesheet" href="styles/native-app-shell.css">
+  <script src="js/tournyx-cache-shield.js"></script>
   <script src="native-bridge.js" defer></script>
   <script src="js/tournyx-guide.js" defer></script>
   <script src="js/tournyx-i18n.js" defer></script>
@@ -186,6 +205,11 @@
       --sidebar-w: 248px;
     }
 
+    /* Zero-Flash Organizer & VIP Player Upload Gate (Website + Dedicated App) */
+    html[data-tx-can-upload-reels="0"] [data-tx-reel-upload="1"] {
+      display: none !important;
+    }
+
     body.sidebar-collapsed { --sidebar-w: 76px; }
 
     *, *::before, *::after {
@@ -225,7 +249,6 @@
     html[data-perf-tier="lite"] .reels-ambient-bg,
     body.power-save .reels-ambient-bg { background: #000000 !important; }
 
-    /* Brand Crest Logo Frame */
     .tx-brand-crest {
       border-radius: 12px;
       overflow: hidden;
@@ -235,7 +258,6 @@
       flex-shrink: 0;
     }
 
-    /* Multi-Accent Liquid Buttons */
     .btn-primary {
       background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 48%, #38BDF8 100%);
       color: #FFFFFF;
@@ -315,7 +337,6 @@
       background: rgba(12, 14, 24, 0.96) !important;
     }
 
-    /* Pro 9:16 Skeleton Loader */
     .reel-skel-stage {
       position: relative; width: 100%; height: 100%;
       background: radial-gradient(circle at 50% 40%, #11152A 0%, #050508 72%);
@@ -331,7 +352,6 @@
     @keyframes reelSkelSweep { to { transform: translate3d(120%, 0, 0); } }
     html[data-perf-tier="lite"] .reel-skel-stage::after { animation: none; }
 
-    /* Page Switch Progress Line */
     #txPageSwitchLine {
       position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; height: 3px;
       z-index: 9800; pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
@@ -357,7 +377,6 @@
     }
     @keyframes txSpin { to { transform: rotate(360deg); } }
 
-    /* DESKTOP PERSISTENT LEFT SIDEBAR (WEB ONLY — AUTO-HIDDEN INSIDE DESKTOP APP SHELL) */
     .desktop-sidebar { display: none; }
     @media (min-width: 1024px) {
       #tx-desktop-sidebar { display: none !important; }
@@ -391,105 +410,44 @@
     }
     .sidebar-nav-item.is-active i { color: #38BDF8; }
 
-    /* DESKTOP TOOLBAR ZERO-CLIPPING RESPONSIVE WRAP */
-    .reels-desktop-toolbar {
-      display: none;
-    }
+    .reels-desktop-toolbar { display: none; }
     @media (min-width: 1024px) {
       .reels-desktop-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        row-gap: 8px;
-        column-gap: 12px;
-        min-height: 66px;
-        padding: 10px 20px;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        row-gap: 8px; column-gap: 12px; min-height: 62px; padding: 10px 20px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        background: rgba(5, 5, 8, 0.90);
-        flex-shrink: 0;
-        width: 100%;
+        background: rgba(5, 5, 8, 0.90); flex-shrink: 0; width: 100%;
       }
-      .reels-desktop-left {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-        flex: 1 1 480px;
-        min-width: 0;
-      }
-      .reels-desktop-tags {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-      }
-      .reels-desktop-actions {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        flex-shrink: 0;
-        margin-left: auto;
-      }
+      .reels-desktop-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 480px; min-width: 0; }
+      .reels-desktop-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .reels-desktop-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; margin-left: auto; }
     }
 
-    /* VERTICAL 9:16 SNAP STAGE (60FPS SMOOTH GPU COMPOSITOR) */
     .reels-viewport-frame {
-      position: relative;
-      width: 100%;
-      height: 100dvh;
-      background: #000000;
-      overflow: hidden;
-      flex-shrink: 0;
+      position: relative; width: 100%; height: 100dvh; background: #000000; overflow: hidden; flex-shrink: 0;
     }
     @media (min-width: 1024px) {
       .reels-viewport-frame {
         width: min(426px, calc((100dvh - 128px) * 9 / 16));
-        height: calc(100dvh - 128px);
-        max-height: 840px;
-        border-radius: 26px;
+        height: calc(100dvh - 128px); max-height: 840px; border-radius: 26px;
         border: 1px solid rgba(255, 255, 255, 0.18);
         box-shadow: 0 28px 74px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(139, 92, 246, 0.22);
       }
     }
 
     .reels-snap-scroller {
-      width: 100%;
-      height: 100%;
-      overflow-y: scroll;
-      scroll-snap-type: y mandatory;
-      scroll-behavior: smooth;
-      overscroll-behavior-y: contain;
-      -webkit-overflow-scrolling: touch;
-      will-change: scroll-position;
+      width: 100%; height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory;
+      scroll-behavior: smooth; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; will-change: scroll-position;
     }
-    .reels-snap-scroller.is-ad-locked {
-      overflow-y: hidden !important;
-      touch-action: none;
-    }
+    .reels-snap-scroller.is-ad-locked { overflow-y: hidden !important; touch-action: none; }
 
     .reel-slide {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      scroll-snap-align: start;
-      scroll-snap-stop: always;
-      background: #030408;
-      overflow: hidden;
-      contain: strict;
-      user-select: none;
-      -webkit-user-select: none;
+      position: relative; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+      background: #030408; overflow: hidden; contain: strict; user-select: none; -webkit-user-select: none;
     }
 
-    .reel-media-video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      background: #000000;
-      transform: translateZ(0);
-    }
+    .reel-media-video { width: 100%; height: 100%; object-fit: cover; background: #000000; transform: translateZ(0); }
 
-    /* Video Color LUT Filter Presets */
     .tx-fx-none      { filter: none; }
     .tx-fx-esports   { filter: contrast(1.16) saturate(1.28) brightness(1.04); }
     .tx-fx-cyberpunk { filter: contrast(1.22) saturate(1.45) hue-rotate(-14deg); }
@@ -512,14 +470,10 @@
 
     body.cinema-mode .reel-chrome-fade,
     body.cinema-mode .reel-gradient-top,
-    body.cinema-mode .reel-gradient-bottom {
-      opacity: 0 !important;
-      pointer-events: none !important;
-    }
+    body.cinema-mode .reel-gradient-bottom { opacity: 0 !important; pointer-events: none !important; }
     #cinemaExitBtn { display: none; }
     body.cinema-mode #cinemaExitBtn { display: inline-flex; }
 
-    /* Right-Side Liquid Glass Action Rail */
     .reel-action-btn {
       width: 44px; height: 44px; border-radius: 9999px;
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(16, 18, 34, 0.68) 56%, rgba(8, 10, 20, 0.84) 100%);
@@ -542,7 +496,6 @@
     }
     @keyframes likeSpringPop { 0% { transform: scale(1); } 40% { transform: scale(1.26); } 70% { transform: scale(0.94); } 100% { transform: scale(1); } }
 
-    /* Kinetic Double-Tap Heart + Sparkles + Clutch Reactions */
     @keyframes reelHeartBurst {
       0%   { transform: translate(-50%, -50%) scale(0.32) rotate(-14deg); opacity: 0; }
       26%  { transform: translate(-50%, -50%) scale(1.30) rotate(5deg);  opacity: 1; }
@@ -566,7 +519,6 @@
       animation: floatClutchBadge 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* Interactive Draggable Bottom Scrubber */
     .reel-scrubber-hit {
       position: absolute; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); height: 26px;
       z-index: 32; display: flex; align-items: flex-end; padding: 0 12px 4px; cursor: pointer; touch-action: none;
@@ -599,7 +551,6 @@
 
     #toast { background-color: #161828 !important; border: 1px solid rgba(139, 92, 246, 0.52) !important; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92) !important; }
 
-    /* Sheets & Modals */
     .sheet-overlay {
       position: fixed; inset: 0; z-index: 6500; background: rgba(3, 4, 9, 0.84);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -673,7 +624,7 @@
       <div class="space-y-1">
         <span class="sidebar-section-lbl px-3 font-mono text-[10px] font-bold text-[#64748B] uppercase tracking-wider block mb-1.5">Discovery &amp; Studio</span>
         <button onclick="openSearchHubModal()" type="button" class="sidebar-nav-item w-full text-left"><i class="fa-solid fa-magnifying-glass w-5 text-center text-sm text-[#38BDF8]"></i><span class="sidebar-label text-white">Search &amp; Tags</span></button>
-        <button onclick="openUploadReelModal()" type="button" class="sidebar-nav-item w-full text-left"><i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-sm text-[#10B981]"></i><span class="sidebar-label text-white">Edit &amp; Upload Reel</span></button>
+        <button onclick="openUploadReelModal()" data-tx-reel-upload="1" type="button" class="sidebar-nav-item w-full text-left"><i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-sm text-[#10B981]"></i><span class="sidebar-label text-white">Edit &amp; Upload Reel</span></button>
         <button onclick="openCreatorDashboardModal()" type="button" class="sidebar-nav-item w-full text-left"><i class="fa-solid fa-chart-line w-5 text-center text-sm text-[#A855F7]"></i><span class="sidebar-label text-white">Creator Studio</span></button>
         <button onclick="openSavedVaultModal()" type="button" class="sidebar-nav-item w-full text-left"><i class="fa-solid fa-bookmark w-5 text-center text-sm text-[#FBBF24]"></i><span class="sidebar-label">Saved Vault</span></button>
         <button onclick="openWatchHistoryModal()" type="button" class="sidebar-nav-item w-full text-left"><i class="fa-solid fa-clock-rotate-left w-5 text-center text-sm text-[#38BDF8]"></i><span class="sidebar-label">Watch History</span></button>
@@ -703,7 +654,7 @@
        ========================================================= -->
   <div class="reels-workspace relative z-10 w-full h-[100dvh] flex flex-col">
 
-    <!-- DESKTOP UTILITY TOOLBAR (>= 1024px — ZERO OVERFLOW / ALL TAGS & BUTTONS CLEAR) -->
+    <!-- DESKTOP UTILITY TOOLBAR (>= 1024px) -->
     <header class="reels-desktop-toolbar">
       <div class="reels-desktop-left">
         <button onclick="openSearchHubModal()" type="button"
@@ -743,7 +694,7 @@
         <button onclick="openCreatorDashboardModal()" type="button" class="liquid-pill h-9 px-3 rounded-full font-display text-xs font-bold text-[#C4B5FD] inline-flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-chart-line text-[#A855F7]"></i> Studio
         </button>
-        <button onclick="openUploadReelModal()" type="button" class="btn-emerald h-9 px-3.5 rounded-full font-display text-xs inline-flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="openUploadReelModal()" data-tx-reel-upload="1" type="button" class="btn-emerald h-9 px-3.5 rounded-full font-display text-xs inline-flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-wand-magic-sparkles"></i> Edit &amp; Upload
         </button>
       </div>
@@ -795,7 +746,7 @@
                 class="liquid-pill w-9 h-9 rounded-full text-[#C4B5FD] flex items-center justify-center">
                 <i class="fa-solid fa-chart-line text-xs"></i>
               </button>
-              <button onclick="openUploadReelModal()" type="button" aria-label="Create and Upload Reel"
+              <button onclick="openUploadReelModal()" data-tx-reel-upload="1" type="button" aria-label="Create and Upload Reel"
                 class="btn-emerald h-9 px-3 rounded-full font-display text-xs inline-flex items-center gap-1 shadow-lg">
                 <i class="fa-solid fa-plus text-[11px]"></i>
               </button>
@@ -903,7 +854,7 @@
   </div>
 
   <!-- =========================================================
-       3. ALL 14 LIQUID GLASS MODALS & STUDIOS FOR REELS v12.0
+       3. ALL 15 LIQUID GLASS MODALS & STUDIOS FOR REELS v13.1
        ========================================================= -->
 
   <!-- MODAL 0: REAL-TIME SEARCH & DISCOVERY HUB -->
@@ -1209,22 +1160,31 @@
     </div>
   </div>
 
-  <!-- MODAL 6: CREATOR STUDIO & MONETIZATION DASHBOARD -->
+  <!-- MODAL 6: CREATOR STUDIO & MONETIZATION DASHBOARD (1,000 VIEWS = 1,000 TX PTS) -->
   <div id="creatorDashboardModal" class="sheet-overlay" style="z-index: 6680;" role="dialog" aria-modal="true" aria-label="Creator Studio and Monetization Dashboard">
     <div class="sheet-card wide" style="height: min(88dvh, 720px);">
       <div class="h-1.5 w-full bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#38BDF8]"></div>
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
         <div>
           <h3 class="font-display text-base font-extrabold text-white">Tournyx Creator Studio</h3>
-          <p class="font-body text-xs text-[#94A3B8]">Edit &amp; manage your reels, thumbnails &amp; verified earnings</p>
+          <p class="font-body text-xs text-[#94A3B8]">Organizers &amp; VIP Creators earn 1,000 TX PTS per 1,000 verified views</p>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="closeModal('creatorDashboardModal'); openUploadReelModal();" type="button" class="btn-emerald min-h-[36px] px-3.5 rounded-xl font-display text-xs">+ New Reel</button>
+          <button onclick="closeModal('creatorDashboardModal'); openUploadReelModal();" data-tx-reel-upload="1" type="button" class="btn-emerald min-h-[36px] px-3.5 rounded-xl font-display text-xs">+ New Reel</button>
           <button onclick="closeModal('creatorDashboardModal')" type="button" aria-label="Close"
             class="liquid-pill w-9 h-9 rounded-full text-[#94A3B8] hover:text-white flex items-center justify-center">
             <i class="fa-solid fa-xmark text-sm"></i>
           </button>
         </div>
+      </div>
+
+      <!-- Creator Eligibility Banner (Shown to Non-VIP Players) -->
+      <div id="csVipUpgradeBanner" class="hidden mx-5 mt-3 p-3.5 rounded-2xl bg-[#F59E0B]/14 border border-[#F59E0B]/45 flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0">
+        <div class="min-w-0 flex-1">
+          <div class="font-display text-xs font-extrabold text-[#FBBF24]"><i class="fa-solid fa-crown mr-1.5"></i>Unlock Reel Uploads &amp; 1,000 PTS / 1K Views</div>
+          <p class="font-body text-[11px] text-[#CBD5E1] mt-0.5">Reel uploads &amp; view monetization are exclusive to Verified Organizers and Tournyx VIP Players.</p>
+        </div>
+        <a href="premium.html" class="btn-gold min-h-[36px] px-3.5 rounded-xl font-display text-xs inline-flex items-center gap-1.5 flex-shrink-0">Upgrade VIP ↗</a>
       </div>
 
       <div class="px-5 pt-4 pb-2 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center flex-shrink-0">
@@ -1246,16 +1206,16 @@
       <div id="csMoneyPane" class="hidden sheet-body p-5 space-y-4">
         <div class="p-4 rounded-2xl glass-inset space-y-3 border border-[#8B5CF6]/35">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-display text-sm font-bold text-white">Tier 1 • Rising Creator</span>
-            <span class="px-2 py-0.5 rounded bg-[#8B5CF6]/20 font-mono text-[10px] font-bold text-[#38BDF8]">1K Views = +25 PTS</span>
+            <span class="font-display text-sm font-bold text-white">Tier 1 • Creator Rewards</span>
+            <span class="px-2.5 py-0.5 rounded bg-[#10B981]/20 border border-[#10B981]/45 font-mono text-[10px] font-black text-[#10B981]">1,000 Views = +1,000 PTS</span>
           </div>
           <div class="space-y-1.5">
             <div class="flex justify-between font-mono text-[11px] text-[#94A3B8]">
-              <span>Next Milestone Progress</span>
+              <span>Next 1,000-View Milestone</span>
               <strong id="csMilestoneText" class="text-white">0 / 1,000</strong>
             </div>
             <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
-              <div id="csMilestoneBar" class="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8]" style="width: 0%;"></div>
+              <div id="csMilestoneBar" class="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#10B981]" style="width: 0%;"></div>
             </div>
           </div>
           <button id="btnCsClaimPts" onclick="claimCreatorMilestoneFromStudio()" type="button" disabled
@@ -1285,7 +1245,7 @@
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2 flex-shrink-0">
         <div>
           <h3 id="urModalHeading" class="font-display text-base font-extrabold text-white">Edit &amp; Upload HD Clutch Reel</h3>
-          <p id="urModalSub" class="font-body text-xs text-[#94A3B8]">Trim clip • Apply Pro Color FX • Capture &amp; Design Cover Thumbnail • Zero-Cost Embeds or Cloud HD</p>
+          <p id="urModalSub" class="font-body text-xs text-[#94A3B8]">Trim clip • Apply Pro Color FX • Capture Cover Thumbnail • Earn 1,000 TX PTS / 1K Views</p>
         </div>
         <button onclick="closeModal('uploadReelModal')" type="button" aria-label="Close"
           class="liquid-pill w-9 h-9 rounded-full text-[#94A3B8] hover:text-white flex items-center justify-center">
@@ -1699,9 +1659,9 @@
         <i class="fa-solid fa-user-shield"></i>
       </div>
       <div class="space-y-1.5">
-        <h3 class="font-display text-xl font-extrabold text-white">Sign In to Interact &amp; Upload</h3>
+        <h3 class="font-display text-xl font-extrabold text-white">Sign In to Interact</h3>
         <p class="font-body text-sm text-[#94A3B8] leading-relaxed">
-          Log in to like reels, save to your Vault, message creators, drop sticker comments, edit &amp; upload 720p–1080p HD clips, and earn Creator Rewards.
+          Log in to like reels, save to your Vault, message creators, drop sticker comments, and unlock VIP Creator Rewards.
         </p>
       </div>
       <div class="space-y-2.5">
@@ -1709,6 +1669,28 @@
           <i class="fa-solid fa-right-to-bracket"></i> Log In / Sign Up
         </a>
         <button onclick="closeModal('authPromptModal')" type="button" class="btn-ghost w-full min-h-[44px] rounded-xl font-display text-xs uppercase">Keep Watching</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 14: VIP CREATOR & ORGANIZER UPLOAD GATE SHEET -->
+  <div id="vipCreatorGateModal" class="sheet-overlay" style="z-index: 7020;" role="dialog" aria-modal="true" aria-label="VIP Creator Access Required">
+    <div class="sheet-card p-6 text-center space-y-4 border border-[#F59E0B]/45">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-[#F59E0B]/18 border border-[#F59E0B]/50 flex items-center justify-center text-[#FBBF24] text-3xl">
+        <i class="fa-solid fa-crown"></i>
+      </div>
+      <div class="space-y-1.5">
+        <span class="px-2.5 py-0.5 rounded-full bg-[#10B981]/18 border border-[#10B981]/45 font-mono text-[10px] font-black text-[#10B981] uppercase">1,000 VIEWS = 1,000 TX PTS</span>
+        <h3 class="font-display text-lg font-extrabold text-white mt-1">VIP Creator &amp; Organizer Access</h3>
+        <p class="font-body text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+          Uploading and monetizing Clutch Reels is exclusive to <strong>Verified Organizers</strong> and <strong>Tournyx VIP Players</strong>. Upgrade to VIP to upload HD clips and earn <strong>1,000 TX Points per 1,000 verified views</strong>!
+        </p>
+      </div>
+      <div class="space-y-2.5">
+        <a href="premium.html" class="btn-gold w-full min-h-[48px] rounded-xl font-display text-sm uppercase flex items-center justify-center gap-2">
+          <i class="fa-solid fa-crown"></i> Unlock Tournyx VIP
+        </a>
+        <button onclick="closeModal('vipCreatorGateModal')" type="button" class="btn-ghost w-full min-h-[44px] rounded-xl font-display text-xs uppercase">Keep Watching</button>
       </div>
     </div>
   </div>
@@ -1725,10 +1707,9 @@
     </div>
     <button onclick="hideToast()" type="button" aria-label="Dismiss" class="text-[#94A3B8] hover:text-white p-1.5 pointer-events-auto flex-shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
   </div>
-<!-- === END REELS PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
+<!-- === END REELS v13.1 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE === -->
   <!-- DESKTOP HEADER ANTI-CLIPPING + SIDEBAR META-CARD SELF-CONTAINED FIX -->
-  <style id="tx-reels-v12-layout-fix">
-    /* 1. Fix Injected Sidebar Graphics & Low-Data Card (Web + Native App) */
+  <style id="tx-reels-v13-layout-fix">
     #desktopSidebar .tx-drawer-meta-card {
       margin: 12px 2px 4px !important;
       padding: 11px !important;
@@ -1765,7 +1746,6 @@
       display: none !important;
     }
 
-    /* 2. Fix Desktop Top Bar Search & All Filter Tags (Zero Clipping at 1024px–4K) */
     @media (min-width: 1024px) {
       .reels-desktop-toolbar {
         display: flex !important;
@@ -1829,7 +1809,7 @@
   </style>
 
   <!-- =========================================================
-       4. TOURNYX v12.0 VERTICAL REELS MASTER ENGINE (PART 2A)
+       4. TOURNYX v13.1 VERTICAL REELS REALTIME MASTER ENGINE
        ========================================================= -->
   <script>
     (() => {
@@ -1846,6 +1826,7 @@
         ALGO_PROFILE_KEY: "tournyx_reels_algo_v11",
         RECENT_SEARCHES_KEY: "tournyx_reels_recent_q_v11",
         WATCH_HISTORY_KEY: "tournyx_reels_history_v11",
+        PTS_PER_1K_VIEWS: 1000,
         QUERY_TIMEOUT_MS: 14000,
         PAGE_SIZE: 16,
         DIRECT_UPLOAD_LIMIT_BYTES: 45 * 1024 * 1024,
@@ -1967,15 +1948,8 @@
       let myAllowDms = localStorage.getItem("tournyx_allow_dms") !== "false";
 
       // ============================================================================
-      // 1. UTILITIES, SAFE ESCAPING, MULTI-PLATFORM EMBED DETECTOR & QUALITY
+      // 1. UTILITIES, ROLE/VIP UPLOAD ELIGIBILITY & MEDIA DETECTORS
       // ============================================================================
-      const isNativeApp = () => Boolean(
-        window.__TX_IS_DEDICATED_APP ||
-        window.TournyxNative?.isNative ||
-        window.Capacitor?.isNativePlatform?.() ||
-        window.__TAURI_INTERNALS__
-      );
-
       function doHaptic(style = "light") {
         if (document.documentElement.getAttribute("data-perf-tier") === "lite") return;
         if (localStorage.getItem("tournyx_haptics") === "false") return;
@@ -2017,6 +1991,51 @@
 
       function isUuid(val) {
         return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || "").trim());
+      }
+
+      function isLoggedIn() {
+        return Boolean(currentUser?.email && normStr(currentUser.email) !== "guest@tournyx.com");
+      }
+
+      function isVerifiedHost() {
+        return ["organizer", "admin", "superadmin"].includes(normStr(currentUser?.role));
+      }
+
+      function isVipPlayer() {
+        return String(currentUser?.is_premium).toLowerCase() === "true" || currentUser?.is_vip === true;
+      }
+
+      // Upload & Monetization Gate: Organizers/Admins OR Tournyx VIP Players ONLY
+      function canUploadReels() {
+        return isLoggedIn() && (isVerifiedHost() || isVipPlayer());
+      }
+
+      function syncUploadAccessUi() {
+        const allowed = canUploadReels();
+        document.documentElement.dataset.txCanUploadReels = allowed ? "1" : "0";
+        window.TournyxNative?.syncUploadVisibility?.();
+        const vipBanner = document.getElementById("csVipUpgradeBanner");
+        if (vipBanner) vipBanner.classList.toggle("hidden", allowed);
+      }
+
+      async function syncFreshUserEligibility() {
+        if (!isLoggedIn() || !isDbReady || !dbClient || !navigator.onLine) {
+          syncUploadAccessUi();
+          return;
+        }
+        try {
+          const email = normStr(currentUser.email);
+          const { data } = await safeQuery(() => dbClient
+            .from("Users")
+            .select("role, is_premium, points, username, ign, avatar")
+            .ilike("email", email)
+            .limit(1), []);
+          if (Array.isArray(data) && data[0]) {
+            currentUser = Object.assign({}, currentUser, data[0]);
+            localStorage.setItem("tournyx_user", JSON.stringify(currentUser));
+          }
+        } catch (e) {}
+        syncUploadAccessUi();
       }
 
       function getViewerSessionKey() {
@@ -2230,7 +2249,6 @@
         }, 180);
       }
 
-      // Smooth 60 FPS Balanced Default (never forces heavy ultra unless chosen manually)
       function detectHardwarePerfTier() {
         const isAuto = localStorage.getItem("tournyx_perf_auto") !== "0";
         const saved = localStorage.getItem("tournyx_perf_tier");
@@ -2422,14 +2440,6 @@
         } catch (e) {}
       }
 
-      function isLoggedIn() {
-        return Boolean(currentUser?.email && normStr(currentUser.email) !== "guest@tournyx.com");
-      }
-
-      function isVerifiedHost() {
-        return ["organizer", "admin", "superadmin"].includes(normStr(currentUser?.role));
-      }
-
       function requireAuthOrOpen(e) {
         if (!isLoggedIn()) {
           if (e) e.preventDefault();
@@ -2439,7 +2449,6 @@
         return true;
       }
 
-      // Universal Bottom-Dock Auto-Hide When ANY Modal/Sheet Opens
       function openModal(id) {
         doHaptic();
         const el = document.getElementById(id);
@@ -2497,7 +2506,113 @@
       }
 
       // ============================================================================
-      // 2. PERSONALIZED "FOR YOU" ALGORITHM ENGINE & WATCH HISTORY RECORDING
+      // 2. LIVE REALTIME SYNC (DELETE / INSERT / UPDATE ACROSS WEB & NATIVE APPS)
+      // ============================================================================
+      function removeReelEverywhereLocally(postId) {
+        const cleanId = String(postId || "").trim();
+        if (!cleanId) return;
+
+        const wasPresent = reelsList.some((r) => r.id === cleanId);
+        reelsList = reelsList.filter((r) => r.id !== cleanId);
+        studioMyReels = studioMyReels.filter((r) => r.id !== cleanId);
+        searchHubResults = searchHubResults.filter((r) => r.id !== cleanId);
+
+        // Clean local watch history
+        try {
+          const hist = JSON.parse(localStorage.getItem(CONFIG.WATCH_HISTORY_KEY) || "[]");
+          if (Array.isArray(hist)) {
+            localStorage.setItem(CONFIG.WATCH_HISTORY_KEY, JSON.stringify(hist.filter((x) => x && x.id !== cleanId)));
+          }
+        } catch (e) {}
+
+        try { window.TournyxCache?.invalidate?.(); } catch (e) {}
+
+        if (wasPresent) {
+          const prevIdx = Math.max(0, activeSlideIdx);
+          renderReelsStream(true);
+          if (renderedSlides.length > 0 && prevIdx > 0) {
+            const safeIdx = Math.min(prevIdx, renderedSlides.length - 1);
+            const targetEl = document.querySelector(`.reel-slide[data-slide-idx="${safeIdx}"]`);
+            if (targetEl) targetEl.scrollIntoView({ behavior: "auto", block: "start" });
+            activateSlide(safeIdx);
+          }
+        }
+      }
+
+      function applyRealtimeReelUpdate(updatedRow) {
+        if (!updatedRow?.id) return;
+        if (updatedRow.is_hidden === true) {
+          removeReelEverywhereLocally(updatedRow.id);
+          return;
+        }
+        const target = findReelById(updatedRow.id);
+        if (!target) return;
+
+        const prevTitle = target.title;
+        Object.assign(target, {
+          title: updatedRow.title ?? target.title,
+          game: updatedRow.game ?? target.game,
+          description: updatedRow.description ?? target.description,
+          caption: updatedRow.caption ?? target.caption,
+          tags: Array.isArray(updatedRow.tags) ? updatedRow.tags : target.tags,
+          likes_count: updatedRow.likes_count !== undefined ? safeNum(updatedRow.likes_count, target.likes_count) : target.likes_count,
+          comments_count: updatedRow.comments_count !== undefined ? safeNum(updatedRow.comments_count, target.comments_count) : target.comments_count,
+          views_count: updatedRow.views_count !== undefined ? safeNum(updatedRow.views_count, target.views_count) : target.views_count
+        });
+
+        const escId = CSS.escape(updatedRow.id);
+        document.querySelectorAll(`[data-rlike-cnt="${escId}"]`).forEach((el) => {
+          el.textContent = formatCompactNum(target.likes_count);
+        });
+        document.querySelectorAll(`[data-rcmt-cnt="${escId}"]`).forEach((el) => {
+          el.textContent = formatCompactNum(target.comments_count);
+        });
+        document.querySelectorAll(`[data-rviews-cnt="${escId}"]`).forEach((el) => {
+          el.textContent = formatCompactNum(target.views_count);
+        });
+        if (updatedRow.title && updatedRow.title !== prevTitle) {
+          const slide = document.querySelector(`.reel-slide[data-post-id="${escId}"]`);
+          const tEl = slide?.querySelector(".reel-title");
+          if (tEl) tEl.textContent = updatedRow.title;
+        }
+      }
+
+      function initReelsRealtime() {
+        if (!isDbReady || !dbClient) return;
+        if (realtimeReelsChannel) {
+          try { dbClient.removeChannel(realtimeReelsChannel); } catch (e) {}
+        }
+
+        realtimeReelsChannel = dbClient.channel("tx-reels-live-sync-v131")
+          .on("postgres_changes", { event: "DELETE", schema: "public", table: "social_posts" }, (payload) => {
+            const delId = payload?.old?.id;
+            if (delId) {
+              removeReelEverywhereLocally(delId);
+              if (modalStack.includes("creatorDashboardModal")) renderStudioMyReelsList();
+            }
+          })
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "social_posts" }, (payload) => {
+            if (payload?.new) applyRealtimeReelUpdate(payload.new);
+          })
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "social_posts" }, (payload) => {
+            const row = payload?.new;
+            if (!row || row.post_type !== "reel" || !row.media_url || row.is_hidden === true) return;
+            if (reelsList.some((r) => r.id === row.id)) return;
+            const myEmail = isLoggedIn() ? normStr(currentUser.email) : "";
+            const enriched = Object.assign({ is_mine: myEmail && normStr(row.author_email) === myEmail }, row);
+            reelsList.unshift(enriched);
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "social_comments" }, (payload) => {
+            const pid = payload?.new?.post_id || payload?.old?.post_id;
+            if (pid && activeCommentsPostId === pid && modalStack.includes("commentsModal")) {
+              refreshOpenCommentsList(pid);
+            }
+          })
+          .subscribe();
+      }
+
+      // ============================================================================
+      // 3. PERSONALIZED "FOR YOU" ALGORITHM ENGINE & WATCH HISTORY RECORDING
       // ============================================================================
       function loadAlgoProfile() {
         try {
@@ -2660,7 +2775,7 @@
       }
 
       // ============================================================================
-      // 3. REAL-TIME SEARCH & DISCOVERY HUB
+      // 4. REAL-TIME SEARCH & DISCOVERY HUB
       // ============================================================================
       function getRecentSearches() {
         try {
@@ -2862,7 +2977,7 @@
       }
 
       // ============================================================================
-      // 4. FILTERING, SPONSOR ADS & LIVE REELS FETCH
+      // 5. FILTERING, SPONSOR ADS & LIVE REELS FETCH
       // ============================================================================
       function setReelsFilter(mode, game) {
         doHaptic();
@@ -2993,8 +3108,13 @@
             feedHasMore = false;
           }
 
+          const myEmail = viewer || "";
+          const normalized = incoming.map((r) => Object.assign({}, r, {
+            is_mine: Boolean(r.is_mine || (myEmail && normStr(r.author_email) === myEmail))
+          }));
+
           const existingIds = new Set(reelsList.map((r) => r.id));
-          const uniqueNew = incoming.filter((r) => !existingIds.has(r.id));
+          const uniqueNew = normalized.filter((r) => !existingIds.has(r.id));
           const merged = reset ? uniqueNew : [...reelsList, ...uniqueNew];
           reelsList = rankReelsByAlgorithm(merged, filterMode, searchQuery);
         } finally {
@@ -3005,7 +3125,7 @@
       }
 
       // ============================================================================
-      // 5. VERTICAL SLIDES BUILDER
+      // 6. VERTICAL SLIDES BUILDER
       // ============================================================================
       function buildIdentityBadgeHtml(r) {
         const role = normStr(r.author_role);
@@ -3016,9 +3136,9 @@
           return `<span class="px-2 py-0.5 rounded bg-[#38BDF8]/22 border border-[#38BDF8]/50 font-mono text-[9px] font-bold text-[#38BDF8] uppercase">VERIFIED ORG</span>`;
         }
         if (r.is_verified_author) {
-          return `<span class="px-2 py-0.5 rounded bg-[#8B5CF6]/28 border border-[#8B5CF6]/55 font-mono text-[9px] font-bold text-[#E2E8F0] uppercase">PRO CREATOR</span>`;
+          return `<span class="px-2 py-0.5 rounded bg-[#F59E0B]/24 border border-[#F59E0B]/55 font-mono text-[9px] font-bold text-[#FBBF24] uppercase">VIP CREATOR</span>`;
         }
-        return `<span class="px-2 py-0.5 rounded bg-white/12 font-mono text-[9px] font-semibold text-[#E2E8F0] uppercase">PLAYER</span>`;
+        return `<span class="px-2 py-0.5 rounded bg-white/12 font-mono text-[9px] font-semibold text-[#E2E8F0] uppercase">CREATOR</span>`;
       }
 
       function buildReelSlideHtml(r, slideIdx) {
@@ -3104,7 +3224,7 @@
                 ${buildSourceBadgePillHtml(srcInfo)}
                 <span class="px-2 py-0.5 rounded-full liquid-pill font-mono text-[9.5px] font-bold text-[#38BDF8]">${escapeHtml(r.game)}</span>
                 <span class="px-2 py-0.5 rounded-full liquid-pill font-mono text-[9.5px] text-[#E2E8F0]">
-                  <i class="fa-solid fa-eye text-[8.5px] mr-1 text-[#A855F7]"></i>${formatCompactNum(r.views_count)}
+                  <i class="fa-solid fa-eye text-[8.5px] mr-1 text-[#A855F7]"></i><span data-rviews-cnt="${escapeHtml(r.id)}">${formatCompactNum(r.views_count)}</span>
                 </span>
                 <div class="flex items-center gap-1">
                   ${CLUTCH_REACTIONS.map((rx) => `
@@ -3135,10 +3255,16 @@
                     ${r.following_author ? "Following" : "Follow"}
                   </button>
                 ` : `
-                  <button data-redit-own="${escapeHtml(r.id)}" type="button"
-                    class="liquid-pill min-h-[32px] px-3 rounded-xl font-display text-[11px] font-bold text-[#38BDF8] flex-shrink-0">
-                    <i class="fa-solid fa-pen mr-1 text-[10px]"></i>Edit
-                  </button>
+                  <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button data-redit-own="${escapeHtml(r.id)}" type="button"
+                      class="liquid-pill min-h-[32px] px-3 rounded-xl font-display text-[11px] font-bold text-[#38BDF8]">
+                      <i class="fa-solid fa-pen mr-1 text-[10px]"></i>Edit
+                    </button>
+                    <button data-rdel-own="${escapeHtml(r.id)}" type="button" title="Delete Reel" aria-label="Delete Reel"
+                      class="liquid-pill min-h-[32px] px-2.5 rounded-xl font-display text-[11px] font-bold text-[#FCA5A5]">
+                      <i class="fa-solid fa-trash text-[10px]"></i>
+                    </button>
+                  </div>
                 `}
               </div>
 
@@ -3239,6 +3365,10 @@
         if (!reelsList.length) {
           renderedSlides = [];
           document.getElementById("desktopReelCounter").textContent = "0/0";
+          const uploadBtnHtml = canUploadReels()
+            ? `<button onclick="openUploadReelModal()" data-tx-reel-upload="1" type="button" class="btn-emerald min-h-[46px] rounded-xl font-display text-xs uppercase flex items-center justify-center gap-2"><i class="fa-solid fa-wand-magic-sparkles"></i> Edit &amp; Upload Reel</button>`
+            : `<a href="premium.html" class="btn-gold min-h-[46px] rounded-xl font-display text-xs uppercase flex items-center justify-center gap-2"><i class="fa-solid fa-crown"></i> Upgrade VIP to Upload &amp; Earn</a>`;
+
           container.innerHTML = `
             <div class="reel-slide flex flex-col items-center justify-center text-center p-8 space-y-5 bg-[#070812]">
               <div class="w-16 h-16 rounded-2xl bg-[#8B5CF6]/18 border border-[#8B5CF6]/45 text-[#38BDF8] flex items-center justify-center text-3xl">
@@ -3249,13 +3379,11 @@
                 <p class="font-body text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
                   ${searchQuery || filterGame !== "ALL" || filterMode !== "FOR_YOU"
                     ? "Try searching another #tag or game, or reset filters."
-                    : "Edit, trim & upload the first 720p–1080p HD vertical clutch clip on Tournyx Esports!"}
+                    : "Verified Organizers & VIP Players can publish HD clutches and earn 1,000 TX PTS per 1,000 views!"}
                 </p>
               </div>
               <div class="flex flex-col w-full max-w-xs gap-2.5">
-                <button onclick="openUploadReelModal()" type="button" class="btn-emerald min-h-[46px] rounded-xl font-display text-xs uppercase flex items-center justify-center gap-2">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i> Edit &amp; Upload Reel
-                </button>
+                ${uploadBtnHtml}
                 ${searchQuery || filterGame !== "ALL" || filterMode !== "FOR_YOU"
                   ? `<button onclick="resetAllReelsFilters()" type="button" class="btn-ghost min-h-[44px] rounded-xl font-display text-xs uppercase">Show For You Feed</button>`
                   : `<a href="index.html" class="btn-ghost min-h-[44px] rounded-xl font-display text-xs uppercase flex items-center justify-center">Back to Home Feed</a>`
@@ -3302,7 +3430,7 @@
       }
 
       // ============================================================================
-      // 6. SINGLE-ACTIVE-DECODER PLAYBACK + IN-APP AUTOPLAY & STALL WATCHDOG
+      // 7. SINGLE-ACTIVE-DECODER PLAYBACK + AUTOPLAY & STALL WATCHDOG
       // ============================================================================
       function destroyActiveHls() {
         if (activeHlsInstance) { try { activeHlsInstance.destroy(); } catch (e) {} activeHlsInstance = null; }
@@ -3381,9 +3509,10 @@
         });
 
         vid.addEventListener("timeupdate", () => {
-          if (vid.paused || vid.__txReelRetries >= 2) return;
+          if (vid.paused || vid.readyState < 2 || vid.__txReelRetries >= 2) return;
+          if (vid.videoWidth > 0) return;
           const q = typeof vid.getVideoPlaybackQuality === "function" ? vid.getVideoPlaybackQuality() : null;
-          if (vid.videoWidth === 0 || (q && q.totalVideoFrames === 0 && vid.currentTime > 1.6)) {
+          if (vid.videoWidth === 0 && (!q || q.totalVideoFrames === 0) && vid.currentTime > 2.4) {
             vid.__txReelRetries++;
             const resumeAt = Math.max(0, vid.currentTime || 0);
             if (mediaUrl && !/\.m3u8(\?|$)/i.test(mediaUrl)) {
@@ -3414,12 +3543,10 @@
 
       function deactivateSlide(idx) {
         if (idx < 0 || idx >= renderedSlides.length) return;
-
         const prevItem = renderedSlides[idx];
         if (prevItem?.type === "reel" && slideEnteredAt > 0 && (Date.now() - slideEnteredAt) < 1800) {
           recordReelAlgorithmSignal(prevItem.data, "SKIP", 5, 1);
         }
-
         clearAdTimers();
         unlockAdScroll();
         const vid = document.getElementById(`reel-vid-${idx}`);
@@ -3726,7 +3853,7 @@
       }
 
       // ============================================================================
-      // 7. DRAGGABLE SCRUBBER, KINETIC ANIMATIONS, SPEED (0.25x–5.0x) & GESTURES
+      // 8. DRAGGABLE SCRUBBER, KINETIC ANIMATIONS, SPEED & GESTURES
       // ============================================================================
       function bindDraggableScrubberEngine() {
         const container = document.getElementById("reelsSnapContainer");
@@ -3901,18 +4028,19 @@
         document.querySelectorAll(".reel-speed-sync-btn").forEach((b) => { b.textContent = `${rate}×`; });
         showToast(`Playback Speed: ${rate}×`);
       }
-      /* === END REELS PART 2A / PASTE PART 2B DIRECTLY BELOW THIS LINE === */
-     // ============================================================================
-      // 8. SOCIAL INTERACTIONS: LIKE, SAVE, FOLLOW, DESCRIPTION, SHARE & MORE MENU
+
+      // ============================================================================
+      // 9. SOCIAL INTERACTIONS: LIKE, SAVE, FOLLOW, DESCRIPTION, SHARE & MORE
       // ============================================================================
       function findReelById(id) {
         return reelsList.find((r) => r.id === id)
           || renderedSlides.find((s) => s.type === "reel" && s.data?.id === id)?.data
           || searchHubResults.find((r) => r.id === id)
+          || studioMyReels.find((r) => r.id === id)
           || null;
       }
 
-      async function toggleReelLike(postId, slideIdx) {
+      async function toggleReelLike(postId) {
         if (!requireAuthOrOpen()) return;
         const post = findReelById(postId);
         if (!post || inFlight.has(`like:${postId}`)) return;
@@ -4087,10 +4215,7 @@
         recordReelAlgorithmSignal(activeSharePost, "SHARE", 80, viewWatchSec);
         safeQuery(() => dbClient.rpc("increment_post_share", { p_post_id: activeSharePost.id }), null);
 
-        if (channel === "copy") {
-          await copyText(url, "Reel Link");
-          return;
-        }
+        if (channel === "copy") { await copyText(url, "Reel Link"); return; }
         if (channel === "whatsapp") {
           const waUrl = `https://wa.me/?text=${encodeURIComponent(`${text}\n\n👉 ${url}`)}`;
           if (window.TournyxNative?.openExternal) window.TournyxNative.openExternal(waUrl);
@@ -4181,8 +4306,18 @@
       }
 
       // ============================================================================
-      // 9. RICH COMMENTS DRAWER (TEXT, REPLIES, STICKERS & IMAGE ATTACHMENTS)
+      // 10. RICH COMMENTS DRAWER (TEXT, REPLIES, STICKERS & IMAGE ATTACHMENTS)
       // ============================================================================
+      async function refreshOpenCommentsList(postId) {
+        const { data: rows } = await safeQuery(() => dbClient
+          .from("social_comments")
+          .select("*")
+          .eq("post_id", postId)
+          .order("created_at", { ascending: false })
+          .limit(60), []);
+        renderCommentsList(Array.isArray(rows) ? rows : []);
+      }
+
       async function openCommentsModal(postId) {
         const post = findReelById(postId);
         if (!post) return;
@@ -4195,15 +4330,7 @@
         document.getElementById("cmPostTitle").textContent = post.title || "Clutch Reel";
         document.getElementById("cmList").innerHTML = `<div class="py-10 text-center font-mono text-xs text-[#38BDF8]"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Loading comments...</div>`;
         openModal("commentsModal");
-
-        const { data: rows } = await safeQuery(() => dbClient
-          .from("social_comments")
-          .select("*")
-          .eq("post_id", postId)
-          .order("created_at", { ascending: false })
-          .limit(60), []);
-
-        renderCommentsList(Array.isArray(rows) ? rows : []);
+        await refreshOpenCommentsList(postId);
       }
 
       function renderCommentsList(rows) {
@@ -4307,7 +4434,7 @@
             .eq("author_email", normStr(currentUser.email)), null);
           inp.value = "";
           cancelCommentEdit();
-          openCommentsModal(activeCommentsPostId);
+          refreshOpenCommentsList(activeCommentsPostId);
           showToast("Comment updated!");
           return;
         }
@@ -4345,11 +4472,11 @@
             el.textContent = formatCompactNum(post.comments_count);
           });
         }
-        openCommentsModal(activeCommentsPostId);
+        refreshOpenCommentsList(activeCommentsPostId);
       }
 
       // ============================================================================
-      // 10. SAVED VAULT, WATCH HISTORY & CREATOR STUDIO DASHBOARD
+      // 11. SAVED VAULT, WATCH HISTORY, VERIFIED DELETE & 1,000 PTS CREATOR STUDIO
       // ============================================================================
       async function openSavedVaultModal() {
         if (!requireAuthOrOpen()) return;
@@ -4410,46 +4537,13 @@
         }).join("");
       }
 
-      async function openCreatorDashboardModal() {
-        if (!requireAuthOrOpen()) return;
-        openModal("creatorDashboardModal");
-        switchCreatorStudioTab("reels");
-        document.getElementById("csMyReelsList").innerHTML = `<div class="py-10 text-center font-mono text-xs text-[#38BDF8]"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Syncing Creator Studio...</div>`;
-
-        const email = normStr(currentUser.email);
-        const [{ data: myRows }, { data: stats }] = await Promise.all([
-          safeQuery(() => dbClient.from("social_posts").select("*").eq("author_email", email).eq("post_type", "reel").order("created_at", { ascending: false }).limit(40), []),
-          safeQuery(() => dbClient.rpc("get_creator_studio_stats", { p_email: email }), null)
-        ]);
-
-        studioMyReels = Array.isArray(myRows) ? myRows : [];
-        const totalViews = safeNum(stats?.total_views, studioMyReels.reduce((s, r) => s + safeNum(r.views_count, 0), 0));
-        const verifiedViews = safeNum(stats?.verified_views, Math.floor(totalViews * 0.72));
-        const followers = safeNum(stats?.followers, 0);
-        const claimablePts = safeNum(stats?.claimable_pts, Math.floor(verifiedViews / 1000) * 25);
-
-        document.getElementById("csUploads").textContent = String(studioMyReels.length);
-        document.getElementById("csTotalViews").textContent = formatCompactNum(totalViews);
-        document.getElementById("csVerifiedViews").textContent = formatCompactNum(verifiedViews);
-        document.getElementById("csFollowers").textContent = formatCompactNum(followers);
-
-        const modViews = verifiedViews % 1000;
-        document.getElementById("csMilestoneText").textContent = `${modViews.toLocaleString("en-IN")} / 1,000`;
-        document.getElementById("csMilestoneBar").style.width = `${Math.min(100, (modViews / 1000) * 100)}%`;
-        document.getElementById("csClaimablePts").textContent = String(claimablePts);
-        document.getElementById("btnCsClaimPts").disabled = claimablePts < 25;
-
-        const partnerReady = followers >= 500 && verifiedViews >= 50000 && studioMyReels.length >= 10;
-        document.getElementById("csPartnerStatus").textContent = partnerReady ? "ELIGIBLE ✓" : "LOCKED";
-        document.getElementById("csPartnerChecklist").innerHTML = `
-          <div class="flex justify-between"><span class="text-[#94A3B8]">500+ Followers</span><strong class="${followers >= 500 ? "text-[#10B981]" : "text-white"}">${followers} / 500</strong></div>
-          <div class="flex justify-between"><span class="text-[#94A3B8]">50K+ Verified Views</span><strong class="${verifiedViews >= 50000 ? "text-[#10B981]" : "text-white"}">${formatCompactNum(verifiedViews)} / 50K</strong></div>
-          <div class="flex justify-between"><span class="text-[#94A3B8]">10+ Original Reels</span><strong class="${studioMyReels.length >= 10 ? "text-[#10B981]" : "text-white"}">${studioMyReels.length} / 10</strong></div>
-        `;
-
+      function renderStudioMyReelsList() {
         const listEl = document.getElementById("csMyReelsList");
+        if (!listEl) return;
+        document.getElementById("csUploads").textContent = String(studioMyReels.length);
+
         if (!studioMyReels.length) {
-          listEl.innerHTML = `<div class="py-10 text-center space-y-2"><div class="font-display text-sm font-bold text-white">No Uploaded Reels Yet</div><p class="font-body text-xs text-[#94A3B8]">Upload your first 9:16 clutch to start earning +25 TX PTS per 1K views!</p></div>`;
+          listEl.innerHTML = `<div class="py-10 text-center space-y-2"><div class="font-display text-sm font-bold text-white">No Uploaded Reels Yet</div><p class="font-body text-xs text-[#94A3B8]">${canUploadReels() ? "Upload your first 9:16 clutch to earn +1,000 TX PTS per 1,000 verified views!" : "Upgrade to Tournyx VIP or become a Verified Organizer to publish Clutch Reels."}</p></div>`;
           return;
         }
 
@@ -4472,6 +4566,105 @@
         }).join("");
       }
 
+      async function deleteOwnReel(postId, triggerBtn = null) {
+        if (!requireAuthOrOpen() || !postId || inFlight.has(`del:${postId}`)) return;
+        if (!window.confirm("Delete this reel permanently? This removes it everywhere in real time.")) return;
+
+        inFlight.add(`del:${postId}`);
+        if (triggerBtn) triggerBtn.disabled = true;
+
+        try {
+          const email = normStr(currentUser.email);
+          let deletedOk = false;
+          let errMsg = "";
+
+          // 1. Primary: SECURITY DEFINER RPC (works reliably under strict RLS on Web, Android & Windows)
+          const rpcRes = await safeQuery(() => dbClient.rpc("tx_delete_social_post", {
+            p_post_id: postId,
+            p_actor_email: email
+          }), null);
+
+          if (rpcRes.data?.ok === true) {
+            deletedOk = true;
+          } else {
+            errMsg = rpcRes.data?.error || rpcRes.error?.message || "";
+            // 2. Fallback: Direct delete WITH .select("id") verification (never pretends 0-row delete succeeded!)
+            const { data: delRows, error: delErr } = await dbClient
+              .from("social_posts")
+              .delete()
+              .eq("id", postId)
+              .ilike("author_email", email)
+              .select("id");
+
+            if (!delErr && Array.isArray(delRows) && delRows.length > 0) {
+              deletedOk = true;
+            } else if (delErr) {
+              errMsg = delErr.message || errMsg;
+            }
+          }
+
+          if (!deletedOk) {
+            showToast(errMsg || "Could not delete reel. Run the v13.1 Reels SQL in Supabase and retry.", true);
+            return;
+          }
+
+          removeReelEverywhereLocally(postId);
+          renderStudioMyReelsList();
+          showToast("Reel deleted permanently!");
+        } finally {
+          inFlight.delete(`del:${postId}`);
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+      }
+
+      async function openCreatorDashboardModal() {
+        if (!requireAuthOrOpen()) return;
+        syncUploadAccessUi();
+        openModal("creatorDashboardModal");
+        switchCreatorStudioTab("reels");
+        document.getElementById("csMyReelsList").innerHTML = `<div class="py-10 text-center font-mono text-xs text-[#38BDF8]"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Syncing Creator Studio...</div>`;
+
+        const email = normStr(currentUser.email);
+        const [{ data: myRows }, { data: stats }] = await Promise.all([
+          safeQuery(() => dbClient.from("social_posts").select("*").ilike("author_email", email).eq("post_type", "reel").order("created_at", { ascending: false }).limit(40), []),
+          safeQuery(() => dbClient.rpc("get_creator_studio_stats", { p_email: email }), null)
+        ]);
+
+        studioMyReels = Array.isArray(myRows) ? myRows : [];
+        const totalViews = safeNum(stats?.total_views, studioMyReels.reduce((s, r) => s + safeNum(r.views_count, 0), 0));
+        const verifiedViews = safeNum(stats?.verified_views, totalViews);
+        const claimedViews = safeNum(stats?.claimed_views, 0);
+        const unclaimedViews = Math.max(0, verifiedViews - claimedViews);
+        const followers = safeNum(stats?.followers, 0);
+        const claimablePts = safeNum(stats?.claimable_pts, Math.floor(unclaimedViews / 1000) * CONFIG.PTS_PER_1K_VIEWS);
+        const canMon = stats?.can_monetize !== undefined ? Boolean(stats.can_monetize) : canUploadReels();
+
+        document.getElementById("csUploads").textContent = String(studioMyReels.length);
+        document.getElementById("csTotalViews").textContent = formatCompactNum(totalViews);
+        document.getElementById("csVerifiedViews").textContent = formatCompactNum(verifiedViews);
+        document.getElementById("csFollowers").textContent = formatCompactNum(followers);
+
+        const modViews = unclaimedViews % 1000;
+        const barPct = claimablePts >= CONFIG.PTS_PER_1K_VIEWS ? 100 : Math.min(100, (modViews / 1000) * 100);
+        document.getElementById("csMilestoneText").textContent = claimablePts >= CONFIG.PTS_PER_1K_VIEWS
+          ? `READY (${unclaimedViews.toLocaleString("en-IN")} views)`
+          : `${modViews.toLocaleString("en-IN")} / 1,000`;
+        document.getElementById("csMilestoneBar").style.width = `${barPct}%`;
+        document.getElementById("csClaimablePts").textContent = claimablePts.toLocaleString("en-IN");
+        document.getElementById("btnCsClaimPts").disabled = !canMon || claimablePts < CONFIG.PTS_PER_1K_VIEWS;
+
+        const partnerReady = canMon && followers >= 500 && verifiedViews >= 50000 && studioMyReels.length >= 10;
+        document.getElementById("csPartnerStatus").textContent = partnerReady ? "ELIGIBLE ✓" : "LOCKED";
+        document.getElementById("csPartnerChecklist").innerHTML = `
+          <div class="flex justify-between"><span class="text-[#94A3B8]">Organizer or VIP Status</span><strong class="${canMon ? "text-[#10B981]" : "text-[#FBBF24]"}">${canMon ? "ACTIVE ✓" : "VIP REQUIRED"}</strong></div>
+          <div class="flex justify-between"><span class="text-[#94A3B8]">500+ Followers</span><strong class="${followers >= 500 ? "text-[#10B981]" : "text-white"}">${followers} / 500</strong></div>
+          <div class="flex justify-between"><span class="text-[#94A3B8]">50K+ Verified Views</span><strong class="${verifiedViews >= 50000 ? "text-[#10B981]" : "text-white"}">${formatCompactNum(verifiedViews)} / 50K</strong></div>
+          <div class="flex justify-between"><span class="text-[#94A3B8]">10+ Original Reels</span><strong class="${studioMyReels.length >= 10 ? "text-[#10B981]" : "text-white"}">${studioMyReels.length} / 10</strong></div>
+        `;
+
+        renderStudioMyReelsList();
+      }
+
       function switchCreatorStudioTab(tab) {
         const isReels = tab === "reels";
         document.getElementById("csReelsPane").classList.toggle("hidden", !isReels);
@@ -4481,21 +4674,41 @@
       }
 
       async function claimCreatorMilestoneFromStudio() {
+        if (!canUploadReels()) {
+          openModal("vipCreatorGateModal");
+          return;
+        }
         const btn = document.getElementById("btnCsClaimPts");
         if (!btn || btn.disabled) return;
         btn.disabled = true;
-        const { data: res, error } = await safeQuery(() => dbClient.rpc("claim_creator_milestone_pts", { p_email: normStr(currentUser.email) }), null);
+
+        const { data: res, error } = await safeQuery(() => dbClient.rpc("claim_creator_milestone_pts", {
+          p_email: normStr(currentUser.email)
+        }), null);
+
         if (error || !res?.ok) {
-          showToast(res?.error || "Milestone not ready to claim yet.", true);
+          showToast(res?.error || error?.message || "Reach 1,000 verified views to claim +1,000 TX PTS.", true);
           btn.disabled = false;
           return;
         }
-        showToast(`+${res.awarded_pts || 25} TX PTS credited to your wallet!`);
+
+        const awarded = safeNum(res.awarded_pts || res.points_awarded, CONFIG.PTS_PER_1K_VIEWS);
+        if (res.new_points !== undefined && currentUser) {
+          currentUser.points = safeNum(res.new_points, currentUser.points);
+          try { localStorage.setItem("tournyx_user", JSON.stringify(currentUser)); } catch (e) {}
+        }
+        showToast(`+${awarded.toLocaleString("en-IN")} TX PTS credited to your wallet!`);
+        window.TournyxNative?.notify?.(
+          "🏆 Creator Milestone Claimed!",
+          `+${awarded.toLocaleString("en-IN")} TX Points credited (1,000 Views = 1,000 PTS).`,
+          "reels.html",
+          `creator_${Date.now()}`
+        );
         openCreatorDashboardModal();
       }
 
       // ============================================================================
-      // 11. BUILT-IN VIDEO TRIM, COLOR FX, THUMBNAIL STUDIO & XHR UPLOADER
+      // 12. BUILT-IN VIDEO TRIM, COLOR FX, THUMBNAIL STUDIO & XHR UPLOADER
       // ============================================================================
       function cleanupEditorPreviewUrl() {
         const pv = document.getElementById("urPreviewVideo");
@@ -4505,6 +4718,12 @@
 
       async function openUploadReelModal(editPostId = "") {
         if (!requireAuthOrOpen()) return;
+        // New uploads are strictly restricted to Verified Organizers/Admins & VIP Players
+        if (!editPostId && !canUploadReels()) {
+          openModal("vipCreatorGateModal");
+          return;
+        }
+
         cleanupEditorPreviewUrl();
         editorSelectedFilter = "none";
         editorTrimStart = 0;
@@ -4528,7 +4747,7 @@
         selectReelFilter("none");
         switchReelUploadSrc("file");
 
-        const existing = editPostId ? (findReelById(editPostId) || studioMyReels.find((r) => r.id === editPostId)) : null;
+        const existing = editPostId ? findReelById(editPostId) : null;
         if (existing) {
           document.getElementById("urModalHeading").textContent = "Edit Your Clutch Reel";
           document.getElementById("urSourceWrap").classList.add("hidden");
@@ -4753,6 +4972,12 @@
       async function submitNewOrEditedReel() {
         if (!requireAuthOrOpen() || inFlight.has("publishReel")) return;
         const editId = document.getElementById("urEditPostId").value;
+        if (!editId && !canUploadReels()) {
+          closeModal("uploadReelModal");
+          openModal("vipCreatorGateModal");
+          return;
+        }
+
         const title = (document.getElementById("urTitle").value || "").trim();
         const game = document.getElementById("urGame").value || "Free Fire MAX";
         const tags = (document.getElementById("urTags").value || "").split(",").map((s) => s.trim().replace(/^#/, "")).filter(Boolean).slice(0, 8);
@@ -4777,13 +5002,32 @@
 
         try {
           if (editId) {
-            const { error } = await safeQuery(() => dbClient.from("social_posts").update({
-              title, game, tags, description, caption: description,
-              device_info: deviceInfo || null, controls_info: controlsInfo || null,
-              sensi_code: sensiCode || null, linked_match_id: linkedId, linked_match_title: linkedTitle
-            }).eq("id", editId).eq("author_email", normStr(currentUser.email)), null);
-            if (error) throw error;
-            showToast("Reel updated!");
+            const email = normStr(currentUser.email);
+            const rpcRes = await safeQuery(() => dbClient.rpc("tx_update_social_post", {
+              p_post_id: editId,
+              p_actor_email: email,
+              p_title: title,
+              p_game: game,
+              p_tags: tags,
+              p_description: description,
+              p_device_info: deviceInfo || null,
+              p_controls_info: controlsInfo || null,
+              p_sensi_code: sensiCode || null,
+              p_linked_match_id: linkedId,
+              p_linked_match_title: linkedTitle
+            }), null);
+
+            if (!rpcRes.data?.ok) {
+              const { error: fbErr } = await dbClient.from("social_posts").update({
+                title, game, tags, description, caption: description,
+                device_info: deviceInfo || null, controls_info: controlsInfo || null,
+                sensi_code: sensiCode || null, linked_match_id: linkedId, linked_match_title: linkedTitle
+              }).eq("id", editId).ilike("author_email", email);
+              if (fbErr) throw fbErr;
+            }
+
+            try { window.TournyxCache?.invalidate?.(); } catch (e) {}
+            showToast("Reel updated live!");
             closeModal("uploadReelModal");
             fetchReelsFeed(true);
             return;
@@ -4836,11 +5080,13 @@
             author_name: currentUser.ign || currentUser.username || "Creator",
             author_avatar: currentUser.avatar || "",
             author_role: currentUser.role || "player",
+            is_verified_author: isVipPlayer() || isVerifiedHost(),
             creator_uid: currentUser.uid || currentUser.id || normStr(currentUser.email)
           }).select("id").single(), null);
 
           if (insErr) throw insErr;
           focusReelId = inserted?.id || null;
+          try { window.TournyxCache?.invalidate?.(); } catch (e) {}
           closeModal("uploadReelModal");
           showToast("HD Clutch Reel published live!");
           fetchReelsFeed(true);
@@ -4853,7 +5099,7 @@
       }
 
       // ============================================================================
-      // 12. PUBLIC CREATOR PROFILE & DIRECT MESSAGES (DM) ENGINE
+      // 13. PUBLIC CREATOR PROFILE & DIRECT MESSAGES (DM) ENGINE
       // ============================================================================
       async function openCreatorProfileModal(postId) {
         const post = findReelById(postId);
@@ -4960,7 +5206,7 @@
         if (clean.length < 2) { box.classList.add("hidden"); return; }
         dmSearchTimer = setTimeout(async () => {
           const { data: users } = await safeQuery(() => dbClient
-            .from("users")
+            .from("Users")
             .select("email, username, ign, avatar")
             .or(`ign.ilike.%${clean}%,username.ilike.%${clean}%`)
             .limit(6), []);
@@ -5038,7 +5284,7 @@
       }
 
       // ============================================================================
-      // 13. DELEGATED EVENTS, KEYBOARD SHORTCUTS, SHELL HANDOFF & BOOT
+      // 14. DELEGATED EVENTS, KEYBOARD SHORTCUTS, SHELL HANDOFF & BOOT
       // ============================================================================
       function bindGlobalDelegation() {
         document.addEventListener("click", async (e) => {
@@ -5048,7 +5294,7 @@
           }
 
           const likeBtn = e.target.closest("[data-rlike-btn]");
-          if (likeBtn) { e.stopPropagation(); toggleReelLike(likeBtn.dataset.rlikeBtn, Number(likeBtn.dataset.slideIdx)); return; }
+          if (likeBtn) { e.stopPropagation(); toggleReelLike(likeBtn.dataset.rlikeBtn); return; }
 
           const cmtBtn = e.target.closest("[data-rcmt-open]");
           if (cmtBtn) { e.stopPropagation(); openCommentsModal(cmtBtn.dataset.rcmtOpen); return; }
@@ -5083,11 +5329,7 @@
           const delBtn = e.target.closest("[data-rdel-own]");
           if (delBtn) {
             e.stopPropagation();
-            if (!window.confirm("Delete this reel permanently?")) return;
-            await safeQuery(() => dbClient.from("social_posts").delete().eq("id", delBtn.dataset.rdelOwn).eq("author_email", normStr(currentUser.email)), null);
-            showToast("Reel deleted.");
-            openCreatorDashboardModal();
-            fetchReelsFeed(true);
+            deleteOwnReel(delBtn.dataset.rdelOwn, delBtn);
             return;
           }
 
@@ -5150,8 +5392,8 @@
 
           const cmDel = e.target.closest("[data-cm-del-id]");
           if (cmDel) {
-            await safeQuery(() => dbClient.from("social_comments").delete().eq("id", cmDel.dataset.cmDelId).eq("author_email", normStr(currentUser.email)), null);
-            openCommentsModal(activeCommentsPostId);
+            await safeQuery(() => dbClient.from("social_comments").delete().eq("id", cmDel.dataset.cmDelId).ilike("author_email", normStr(currentUser.email)), null);
+            refreshOpenCommentsList(activeCommentsPostId);
             return;
           }
 
@@ -5198,7 +5440,7 @@
           } else if (e.key.toLowerCase() === "m") toggleReelMuteGlobal();
           else if (e.key.toLowerCase() === "l") {
             const item = renderedSlides[activeSlideIdx];
-            if (item?.type === "reel") toggleReelLike(item.data.id, activeSlideIdx);
+            if (item?.type === "reel") toggleReelLike(item.data.id);
           } else if (e.key.toLowerCase() === "s") cycleGlobalReelSpeed();
           else if (e.key.toLowerCase() === "c") toggleCinemaMode();
           else if (e.key === "/") { e.preventDefault(); openSearchHubModal(); }
@@ -5220,7 +5462,6 @@
         fetchReelsFeed(true);
       }
 
-      // Listen for Shell Tab Activation & Instant Home -> Reel Handoff
       window.addEventListener("message", (e) => {
         const msg = e?.data;
         if (!msg || typeof msg !== "object") return;
@@ -5230,6 +5471,7 @@
           if (msg.frozen) pauseActiveReelForModal();
           else if (modalStack.length === 0) resumeActiveReelAfterModal();
         } else if (msg.type === "TX_TAB_ACTIVATED" && modalStack.length === 0) {
+          syncFreshUserEligibility();
           resumeActiveReelAfterModal();
         }
       });
@@ -5247,7 +5489,6 @@
         if (realtimeReelsChannel && dbClient) { try { dbClient.removeChannel(realtimeReelsChannel); } catch (e) {} }
       });
 
-      // Expose Global Handlers for Inline HTML Attributes
       Object.assign(window, {
         toggleDesktopSidebar, requireAuthOrOpen, openSearchHubModal, clearSearchHubInput,
         onSearchHubInput, applySearchHubToFeed, openUploadReelModal, openCreatorDashboardModal,
@@ -5284,13 +5525,16 @@
           syncActiveSearchPill();
         }
 
+        syncUploadAccessUi();
         applyPerfTier(detectHardwarePerfTier(), false);
         syncReelQualityUi();
         syncAutoplayNextUi();
         initDatabase();
         bindDraggableScrubberEngine();
         bindGlobalDelegation();
+        initReelsRealtime();
 
+        await syncFreshUserEligibility();
         await loadSponsorAdsPool();
         await fetchReelsFeed(true);
       });
