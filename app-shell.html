@@ -45,7 +45,6 @@
       }
     }
 
-    /* Zero permanent will-change on hidden iframes -> cuts mobile GPU VRAM by ~60MB */
     .tx-stage-frame {
       position: absolute;
       inset: 0;
@@ -58,7 +57,7 @@
       visibility: hidden;
       pointer-events: none;
       z-index: 1;
-      transition: opacity 0.12s ease;
+      transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .tx-stage-frame.is-visible {
@@ -68,23 +67,15 @@
       z-index: 5;
     }
 
-    /* Keep newly reloading iframe hidden until first paint (eliminates white flash!) */
+    /* New tab loads invisibly behind the light-blur veil until real content is ready */
     .tx-stage-frame.is-booting {
       opacity: 0 !important;
+      visibility: visible;
+      pointer-events: none !important;
+      z-index: 6;
     }
 
-    /* Full-Bleed Reels Stage on Mobile (Zero Bottom Black Gap Above Compact Dock!) */
-    @media (max-width: 1023px) {
-      #tx-frame-reels {
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-      }
-    }
-
-    /* =========================================================================
-       CENTERED NON-BLOCKING LOGO LOADER (MOBILE + DESKTOP — NEVER FREEZES TAPS!)
-       ========================================================================= */
+    /* Smooth Frosted-Blur Loader (Only active during tab boot — zero scroll FPS cost!) */
     #tx-tab-boot-skeleton {
       position: fixed;
       top: 0;
@@ -95,21 +86,27 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(5, 6, 12, 0.42);
+      background: rgba(5, 6, 14, 0.46);
+      backdrop-filter: blur(7px) saturate(135%);
+      -webkit-backdrop-filter: blur(7px) saturate(135%);
       opacity: 0;
       visibility: hidden;
       pointer-events: none !important;
-      transition: opacity 0.14s ease, visibility 0.14s ease;
+      transition: opacity 0.18s ease, visibility 0.18s ease;
     }
     @media (min-width: 1024px) {
       body:not(.tx-auth-locked) #tx-tab-boot-skeleton {
         left: var(--tx-shell-sb-w, 248px);
       }
     }
+    html[data-perf-tier="lite"] #tx-tab-boot-skeleton {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(5, 6, 14, 0.82);
+    }
     #tx-tab-boot-skeleton.is-active {
       opacity: 1;
       visibility: visible;
-      pointer-events: none !important;
     }
 
     .tx-center-loader-pod {
@@ -1040,6 +1037,7 @@
       const toastStackEl = document.getElementById("tx-toast-stack");
 
       let activeFrameKey = "index.html";
+      let pendingRevealKey = null;
       let currentPage = "index.html";
       let isAuthMode = false;
       let overlayHidesDock = false;
@@ -1263,8 +1261,10 @@
 
         clearTimeout(bootSkelTimer);
         bootSkeletonEl.classList.add("is-active");
-        // Hard 900ms cap — never hangs or feels stuck
-        bootSkelTimer = setTimeout(hideTabBootSkeleton, 900);
+        // Safety fail-safe: reveal even if a remote API times out offline
+        bootSkelTimer = setTimeout(() => {
+          revealPendingFrame(pendingRevealKey || activeFrameKey);
+        }, 2800);
       }
 
       function hideTabBootSkeleton() {
@@ -1273,18 +1273,40 @@
         hideMiniLoader();
       }
 
-      function showMiniLoader(label = "Syncing...") {
-        if (!miniLoaderEl) return;
-        const txt = document.getElementById("txMiniLoaderText");
-        if (txt) txt.textContent = label;
-        miniLoaderEl.classList.add("is-active");
-        clearTimeout(miniLoaderTimer);
-        miniLoaderTimer = setTimeout(hideMiniLoader, 1800);
-      }
+      function revealPendingFrame(targetKey) {
+        if (!targetKey) {
+          hideTabBootSkeleton();
+          return;
+        }
+        const targetFrame = POOL_FRAMES[targetKey];
+        if (!targetFrame) {
+          hideTabBootSkeleton();
+          return;
+        }
+        if (targetKey !== activeFrameKey) return;
 
-      function hideMiniLoader() {
-        clearTimeout(miniLoaderTimer);
-        miniLoaderEl?.classList.remove("is-active");
+        pendingRevealKey = null;
+        clearTimeout(frameWatchdogTimer);
+        clearTimeout(windowsBlankRecoveryTimer);
+
+        // Reveal new tab first, then hide previous tab + fade out light-blur loader on next frame
+        targetFrame.classList.remove("is-booting");
+        targetFrame.classList.add("is-visible");
+
+        requestAnimationFrame(() => {
+          ALL_FRAMES.forEach((f) => {
+            if (f !== targetFrame) {
+              f.classList.remove("is-visible", "is-booting");
+            }
+          });
+          syncKeepAliveTabFreeze(activeFrameKey);
+          syncSecureScreen();
+          updateDockAndPillVisibility();
+          hideTabBootSkeleton();
+          try {
+            targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: currentPage }, MSG_ORIGIN);
+          } catch (err) {}
+        });
       }
 
       function syncKeepAliveTabFreeze(activeKey) {
@@ -2449,7 +2471,14 @@
         scrollHidesDock = false;
         exitConfirmEl?.classList.remove("is-active");
 
-        ALL_FRAMES.forEach((f) => f.classList.toggle("is-visible", f === targetFrame));
+        const prevUrl = targetFrame.getAttribute("data-loaded-url") || "";
+        const hasQuery = resolved.includes("?");
+        const needsFreshLoad =
+          !loadedFrameKeys.has(targetKey) ||
+          options.force === true ||
+          targetKey === "__sub__" ||
+          (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
+
         activeFrameKey = targetKey;
         currentPage = resolved;
 
@@ -2459,45 +2488,35 @@
         enforceMemoryBudget(targetKey);
         pauseHiddenFrameVideos(targetKey);
 
-        const prevUrl = targetFrame.getAttribute("data-loaded-url") || "";
-        const hasQuery = resolved.includes("?");
-        const needsFreshLoad =
-          !loadedFrameKeys.has(targetKey) ||
-          options.force === true ||
-          targetKey === "__sub__" ||
-          (hasQuery && prevUrl !== resolved && !(targetKey === "clans.html" && voiceState.active));
-
         if (needsFreshLoad && (prevUrl !== resolved || options.force === true || !loadedFrameKeys.has(targetKey))) {
+          // Keep the previous tab visible behind the light-blur loader -> ZERO black screen!
+          pendingRevealKey = targetKey;
           if (!enteringAuth && !options.silent) showTabBootSkeleton(fileOnly);
           else if (options.useMiniLoader) showMiniLoader("Refreshing...");
 
-          // Hide iframe until first paint so evicted or fresh loads NEVER flash white!
           targetFrame.classList.add("is-booting");
           targetFrame.setAttribute("data-loaded-url", resolved);
           loadedFrameKeys.add(targetKey);
           targetFrame.src = resolved;
           armFrameSelfHealWatchdog(targetFrame, resolved);
         } else {
-          targetFrame.classList.remove("is-booting");
+          // Warm tab: instant 0ms switch
+          pendingRevealKey = null;
+          ALL_FRAMES.forEach((f) => {
+            f.classList.toggle("is-visible", f === targetFrame);
+            f.classList.remove("is-booting");
+          });
           hideTabBootSkeleton();
           attachUniversalFrameEnhancer(targetFrame, fileOnly);
           try {
             overlayHidesDock = detectFrameHasOpenOverlay(targetFrame.contentDocument);
             targetFrame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: resolved }, MSG_ORIGIN);
           } catch (e) {}
+          syncKeepAliveTabFreeze(targetKey);
         }
 
-        syncKeepAliveTabFreeze(targetKey);
         syncSecureScreen();
         updateDockAndPillVisibility();
-      }
-
-      function stepTab(delta) {
-        if (isAuthMode) return;
-        const curIdx = getCurrentTabIndex();
-        const nextIdx = curIdx + (delta > 0 ? 1 : -1);
-        if (nextIdx < 0 || nextIdx >= DOCK_ORDER.length) return;
-        navigate(DOCK_ORDER[nextIdx]);
       }
 
       ALL_FRAMES.forEach((frame) => {
@@ -2525,30 +2544,23 @@
             }
 
             attachUniversalFrameEnhancer(frame, p, () => {
-              frame.classList.remove("is-booting");
               if (frame !== getActiveFrame()) return;
-              clearTimeout(frameWatchdogTimer);
-              clearTimeout(windowsBlankRecoveryTimer);
-              overlayHidesDock = detectFrameHasOpenOverlay(frame.contentDocument);
-              scrollHidesDock = false;
               frame.setAttribute("data-loaded-url", loaded);
               currentPage = loaded;
-              if (p === "login.html") isAuthMode = true;
-              syncKeepAliveTabFreeze(activeFrameKey);
-              syncSecureScreen();
-              updateDockAndPillVisibility();
-              hideTabBootSkeleton();
-              try {
-                frame.contentWindow?.postMessage({ type: "TX_TAB_ACTIVATED", page: loaded }, MSG_ORIGIN);
-              } catch (err) {}
+              if (p === "login.html") {
+                isAuthMode = true;
+                revealPendingFrame(activeFrameKey);
+                return;
+              }
+              // If the page doesn't use native-bridge content signaling, reveal after short settle
+              if (!frame.contentWindow?.__txContentReadyHooked) {
+                setTimeout(() => {
+                  if (frame === getActiveFrame()) revealPendingFrame(activeFrameKey);
+                }, 220);
+              }
             });
           } catch (e) {
-            frame.classList.remove("is-booting");
-            if (frame === getActiveFrame()) {
-              clearTimeout(frameWatchdogTimer);
-              hideTabBootSkeleton();
-              updateDockAndPillVisibility();
-            }
+            if (frame === getActiveFrame()) revealPendingFrame(activeFrameKey);
           }
         });
       });
@@ -2707,11 +2719,13 @@
         const msg = e?.data;
         if (!msg || typeof msg !== "object") return;
 
-        if (msg.type === "TX_PAGE_READY") {
+        if (msg.type === "TX_CONTENT_READY" || msg.type === "TX_PAGE_READY") {
           const activeF = getActiveFrame();
           if (e.source === activeF?.contentWindow) {
-            activeF.classList.remove("is-booting");
-            hideTabBootSkeleton();
+            // Wait for TX_CONTENT_READY (or accept TX_PAGE_READY for login/static pages)
+            if (msg.type === "TX_CONTENT_READY" || normalizeHtmlFileName(currentPage) === "login.html") {
+              revealPendingFrame(activeFrameKey);
+            }
           }
           return;
         }
