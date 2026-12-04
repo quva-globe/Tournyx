@@ -54,6 +54,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let mut win_builder = WebviewWindowBuilder::new(
                 app,
@@ -77,8 +78,8 @@ fn main() {
                 }
             });
 
-            // Windows WebView2: Keep native DirectComposition enabled (fixes first-launch black screen!)
-            // Allow autoplay + keep voice/screen share alive when minimized or tabbed out
+            // Windows WebView2: Keep native DirectComposition enabled (fixes first-launch black screen
+            // and 0.0 Mbps screen share encoder stalls) + prevent background throttling during Voice
             #[cfg(target_os = "windows")]
             {
                 win_builder = win_builder.additional_browser_args(
@@ -111,7 +112,7 @@ fn main() {
 
             let _ = window.set_focus();
 
-            // Forward cold-start deep links (e.g. OAuth callback or tournament invite link)
+            // Forward cold-start deep links (OAuth callback or tournament invite link)
             if let Ok(Some(start_urls)) = app.deep_link().get_current() {
                 if let Some(first) = start_urls.first() {
                     dispatch_deep_link(app.handle(), first.as_str());
