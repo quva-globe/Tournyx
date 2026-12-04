@@ -1957,6 +1957,9 @@
 
       async function initCapacitorFcmPush() {
         if (!isCapacitor || !hasValidUser()) return;
+        if (platform === "android" && !window.TournyxAndroidBridge?.isFirebaseConfigured?.()) {
+          return;
+        }
         const Push = window.Capacitor?.Plugins?.PushNotifications;
         if (!Push) return;
 
@@ -2372,9 +2375,11 @@
             bubble.style.left = `${Math.min(vw - 372, Math.round(r.right + 18))}px`;
             bubble.style.top = `${Math.max(24, Math.min(vh - 240, Math.round(r.top - 14)))}px`;
           } else {
-            bubble.style.left = "50%";
+            bubble.style.left = "12px";
+            bubble.style.right = "12px";
+            bubble.style.margin = "0 auto";
             bubble.style.top = "auto";
-            bubble.style.transform = "translateX(-50%)";
+            bubble.style.transform = "none";
             bubble.style.bottom = `${Math.max(96, Math.round(vh - r.top + 16))}px`;
           }
         } else {
