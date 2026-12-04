@@ -45,6 +45,7 @@
       }
     }
 
+    /* Zero permanent will-change on hidden iframes -> low mobile GPU VRAM */
     .tx-stage-frame {
       position: absolute;
       inset: 0;
@@ -67,7 +68,7 @@
       z-index: 5;
     }
 
-    /* New tab loads invisibly behind the light-blur veil until real content is ready */
+    /* New tab loads invisibly behind the light-blur loader until real content paints */
     .tx-stage-frame.is-booting {
       opacity: 0 !important;
       visibility: visible;
@@ -75,7 +76,18 @@
       z-index: 6;
     }
 
-    /* Smooth Frosted-Blur Loader (Only active during tab boot — zero scroll FPS cost!) */
+    /* Full-Bleed Reels Stage on Mobile (Zero Bottom Black Gap Above Compact Dock) */
+    @media (max-width: 1023px) {
+      #tx-frame-reels {
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+      }
+    }
+
+    /* =========================================================================
+       SMOOTH FROSTED-BLUR LOGO LOADER (ZERO BLACK SCREEN + ZERO PART-BY-PART POP)
+       ========================================================================= */
     #tx-tab-boot-skeleton {
       position: fixed;
       top: 0;
@@ -578,7 +590,7 @@
       title="Tournyx View"></iframe>
   </div>
 
-  <!-- Centered Non-Blocking Transparent Logo Loader (Mobile + Desktop) -->
+  <!-- Centered Frosted-Blur Transparent Logo Loader (Mobile + Desktop) -->
   <div id="tx-tab-boot-skeleton" role="status" aria-live="polite" aria-label="Loading Tournyx Page">
     <div class="tx-center-loader-pod">
       <div class="tx-center-loader-ring-wrap">
@@ -1143,7 +1155,6 @@
           const doc = frame.contentDocument;
           if (!win || !doc || !doc.documentElement || !doc.body) { finishCss(); return; }
 
-          // 1. Pre-paint native flags + dedicated-app marker
           doc.documentElement.classList.add("is-native-app");
           doc.documentElement.dataset.txNative = "true";
           doc.documentElement.dataset.txDedicatedApp = "1";
@@ -1153,7 +1164,6 @@
           if (pageFile === "reels.html") doc.body.classList.add("tx-page-reels");
           if (pageFile === "login.html") doc.body.classList.add("tx-page-login");
 
-          // 2. Check for either vendor/native-app-shell.css OR styles/native-app-shell.css (zero duplicate loads)
           const existingNativeCss = doc.querySelector('link[href*="native-app-shell.css"]');
           if (!existingNativeCss) {
             const cssLink = doc.createElement("link");
@@ -1167,7 +1177,6 @@
             requestAnimationFrame(finishCss);
           }
 
-          // 3. Fallback injection ONLY when build bundle didn't already include these scripts
           if (!win.__txPageGuideLoaded && !doc.querySelector('script[src*="tournyx-guide.js"]')) {
             const gScript = doc.createElement("script");
             gScript.src = "js/tournyx-guide.js";
@@ -1187,7 +1196,6 @@
             (doc.head || doc.body).appendChild(fScript);
           }
 
-          // 4. Reels Page: Smooth autoplay kick without audio lockouts
           if (pageFile === "reels.html" && !win.__txShellReelsPatched) {
             win.__txShellReelsPatched = true;
             const kickPlay = () => {
@@ -1212,7 +1220,6 @@
             setTimeout(kickPlay, 380);
           }
 
-          // 5. LIGHTWEIGHT ANTI-FREEZE OVERLAY OBSERVER (body class only — zero subtree storm!)
           if (!win.__txShellOverlayObserverAttached) {
             win.__txShellOverlayObserverAttached = true;
             let pendingCheck = false;
@@ -1251,8 +1258,22 @@
       }
 
       // ========================================================================
-      // 3. NON-BLOCKING CENTERED LOGO LOADER + COMPACT MINI PILL
+      // 3. FROSTED-BLUR ATOMIC CONTENT LOADER + COMPACT MINI PILL
       // ========================================================================
+      function showMiniLoader(label = "Syncing...") {
+        if (!miniLoaderEl) return;
+        const txt = document.getElementById("txMiniLoaderText");
+        if (txt) txt.textContent = label;
+        miniLoaderEl.classList.add("is-active");
+        clearTimeout(miniLoaderTimer);
+        miniLoaderTimer = setTimeout(hideMiniLoader, 1800);
+      }
+
+      function hideMiniLoader() {
+        clearTimeout(miniLoaderTimer);
+        miniLoaderEl?.classList.remove("is-active");
+      }
+
       function showTabBootSkeleton(pageFile) {
         if (!bootSkeletonEl) return;
         const norm = normalizeHtmlFileName(pageFile);
@@ -1289,7 +1310,7 @@
         clearTimeout(frameWatchdogTimer);
         clearTimeout(windowsBlankRecoveryTimer);
 
-        // Reveal new tab first, then hide previous tab + fade out light-blur loader on next frame
+        // Reveal newly painted tab first, then hide previous tab + fade out light-blur veil
         targetFrame.classList.remove("is-booting");
         targetFrame.classList.add("is-visible");
 
@@ -1341,19 +1362,24 @@
         });
       }
 
+      // Strict 2-iframe mobile cap: active tab + 1 warm tab (always protects clans.html while Voice is live)
       function enforceMemoryBudget(currentKey) {
         const isDesk = window.innerWidth >= 1024 && (platform === "windows" || platform === "macos" || platform === "linux" || platform === "web");
         if (isDesk) return;
 
-        const tier = document.documentElement.getAttribute("data-perf-tier") || "balanced";
-        const maxAlive = tier === "lite" ? 3 : 4;
+        const maxAlive = 2;
         while (frameUsageOrder.length > maxAlive) {
-          const victim = frameUsageOrder.find(
-            (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active)
-          );
+          const victim =
+            frameUsageOrder.find(
+              (k) => k !== currentKey && k !== "index.html" && !(k === "clans.html" && voiceState.active)
+            ) ||
+            frameUsageOrder.find(
+              (k) => k !== currentKey && !(k === "clans.html" && voiceState.active)
+            );
           if (!victim) break;
           const f = POOL_FRAMES[victim];
           if (f) {
+            f.classList.remove("is-visible");
             f.classList.add("is-booting");
             f.removeAttribute("data-loaded-url");
             f.src = "about:blank";
@@ -1368,6 +1394,7 @@
         Object.entries(POOL_FRAMES).forEach(([k, frame]) => {
           if (!frame) return;
           try {
+            frame.classList.remove("is-visible");
             frame.classList.add("is-booting");
             frame.removeAttribute("data-loaded-url");
             frame.src = "about:blank";
@@ -2360,13 +2387,12 @@
       }
 
       // ========================================================================
-      // 12. 0ms INSTANT KEEP-ALIVE NAVIGATION + ZERO-WHITE-FLASH REVEAL
+      // 12. 0ms INSTANT KEEP-ALIVE NAVIGATION + ZERO-BLACK-SCREEN ATOMIC REVEAL
       // ========================================================================
       function armFrameSelfHealWatchdog(frame, resolvedUrl) {
         clearTimeout(frameWatchdogTimer);
         frameWatchdogTimer = setTimeout(() => {
           if (frame !== getActiveFrame()) return;
-          frame.classList.remove("is-booting");
           try {
             const ready = frame.contentDocument?.readyState;
             const emptyBody = frame.contentDocument?.body && frame.contentDocument.body.children.length === 0;
@@ -2374,7 +2400,7 @@
               frame.src = resolvedUrl;
             }
           } catch (e) {}
-          hideTabBootSkeleton();
+          revealPendingFrame(activeFrameKey);
         }, 3200);
       }
 
@@ -2384,19 +2410,19 @@
         windowsBlankRecoveryTimer = setTimeout(() => {
           const f = getActiveFrame();
           if (!f) return;
-          f.classList.remove("is-booting");
           try {
             const bodyLen = f.contentDocument?.body?.innerHTML?.trim()?.length || 0;
             if (bodyLen < 40 || f.src === "about:blank") {
               f.setAttribute("data-loaded-url", initialTarget);
               f.src = initialTarget;
             } else {
-              // Nudge WebView2 compositor layer to guarantee crisp first-frame paint
               f.style.transform = "translateZ(0)";
               requestAnimationFrame(() => { f.style.transform = ""; });
+              revealPendingFrame(activeFrameKey);
             }
-          } catch (e) {}
-          hideTabBootSkeleton();
+          } catch (e) {
+            revealPendingFrame(activeFrameKey);
+          }
         }, 1600);
       }
 
@@ -2519,6 +2545,14 @@
         updateDockAndPillVisibility();
       }
 
+      function stepTab(delta) {
+        if (isAuthMode) return;
+        const curIdx = getCurrentTabIndex();
+        const nextIdx = curIdx + (delta > 0 ? 1 : -1);
+        if (nextIdx < 0 || nextIdx >= DOCK_ORDER.length) return;
+        navigate(DOCK_ORDER[nextIdx]);
+      }
+
       ALL_FRAMES.forEach((frame) => {
         frame.addEventListener("load", () => {
           if (frame.src === "about:blank") return;
@@ -2552,7 +2586,6 @@
                 revealPendingFrame(activeFrameKey);
                 return;
               }
-              // If the page doesn't use native-bridge content signaling, reveal after short settle
               if (!frame.contentWindow?.__txContentReadyHooked) {
                 setTimeout(() => {
                   if (frame === getActiveFrame()) revealPendingFrame(activeFrameKey);
@@ -2722,7 +2755,6 @@
         if (msg.type === "TX_CONTENT_READY" || msg.type === "TX_PAGE_READY") {
           const activeF = getActiveFrame();
           if (e.source === activeF?.contentWindow) {
-            // Wait for TX_CONTENT_READY (or accept TX_PAGE_READY for login/static pages)
             if (msg.type === "TX_CONTENT_READY" || normalizeHtmlFileName(currentPage) === "login.html") {
               revealPendingFrame(activeFrameKey);
             }
