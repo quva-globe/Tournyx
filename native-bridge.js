@@ -901,8 +901,8 @@
   installSupabaseOAuthHook();
 
   // =========================================================================
-  // 6. ALL-PAGE VOICE + ADAPTIVE LOW-LATENCY SCREEN SHARE + ANDROID INTERNAL
-  //    GAME AUDIO (PCM16 -> LIVE WEBRTC AUDIO TRACK) + SIMULTANEOUS MIC AUDIO
+  // 6. ALL-PAGE VOICE + ZERO-FREEZE ANDROID & WINDOWS SCREEN SHARE +
+  //    ANDROID INTERNAL GAME AUDIO (PCM16 -> LIVE WEBRTC AUDIO TRACK)
   // =========================================================================
   const liveMicTracks = new Set();
   let voiceHangupCooldownUntil = 0;
@@ -911,6 +911,8 @@
   let screenSharePending = null;
   let screenCanvas = null;
   let screenCtx = null;
+  let screenImgLoader = null;
+  let screenBusyResetTimer = null;
   let screenStream = null;
   let screenDrawBusy = false;
   let isScreenSharingNow = false;
@@ -928,6 +930,22 @@
       if (t && t.readyState === "live") return true;
     }
     return false;
+  }
+
+  function removeHiddenScreenCanvas() {
+    clearTimeout(screenBusyResetTimer);
+    screenBusyResetTimer = null;
+    if (screenImgLoader) {
+      screenImgLoader.onload = null;
+      screenImgLoader.onerror = null;
+      screenImgLoader = null;
+    }
+    if (screenCanvas && screenCanvas.parentNode) {
+      try { screenCanvas.remove(); } catch (e) {}
+    }
+    screenCanvas = null;
+    screenCtx = null;
+    screenDrawBusy = false;
   }
 
   function createAndroidScreenAudioTrack() {
@@ -1035,11 +1053,16 @@
     const isWifi = conn.type === "wifi" || conn.type === "ethernet" || downlink >= 12;
     const low = isLowDataMode() || eff === "2g" || eff === "slow-2g" || eff === "3g" || downlink < 3.5;
 
-    const profile = low
-      ? { maxShortSide: 480, frameIntervalMs: 56, jpegQuality: 68, maxBitrateKbps: 900, maxFps: 20, label: "AUTO 480P" }
-      : (isWifi
-        ? { maxShortSide: 1080, frameIntervalMs: 33, jpegQuality: 82, maxBitrateKbps: 3200, maxFps: 30, label: "1080P HD" }
-        : { maxShortSide: 720, frameIntervalMs: 36, jpegQuality: 78, maxBitrateKbps: 2000, maxFps: 28, label: "720P HD" });
+    // Android WebView IPC uses Base64 JPEG bridge -> cap at 540p/15fps so evaluateJavascript never chokes
+    const profile = platform === "android"
+      ? (low
+        ? { maxShortSide: 420, frameIntervalMs: 85, jpegQuality: 55, maxBitrateKbps: 750, maxFps: 15, label: "AUTO 420P" }
+        : { maxShortSide: 540, frameIntervalMs: 66, jpegQuality: 62, maxBitrateKbps: 1300, maxFps: 20, label: "540P SMOOTH" })
+      : (low
+        ? { maxShortSide: 480, frameIntervalMs: 56, jpegQuality: 68, maxBitrateKbps: 900, maxFps: 20, label: "AUTO 480P" }
+        : (isWifi
+          ? { maxShortSide: 1080, frameIntervalMs: 33, jpegQuality: 82, maxBitrateKbps: 3200, maxFps: 30, label: "1080P HD" }
+          : { maxShortSide: 720, frameIntervalMs: 36, jpegQuality: 78, maxBitrateKbps: 2000, maxFps: 28, label: "720P HD" }));
 
     return {
       dscp: true,
@@ -1073,11 +1096,9 @@
         if (!Array.isArray(params.encodings) || !params.encodings.length) {
           params.encodings = [{}];
         }
-        params.encodings[0].maxBitrate = (qos.maxBitrateKbps || 2000) * 1000;
+        params.encodings[0].maxBitrate = (qos.maxBitrateKbps || 1800) * 1000;
         params.encodings[0].maxFramerate = qos.maxFps || 30;
         params.encodings[0].scaleResolutionDownBy = 1.0;
-        params.encodings[0].priority = "high";
-        params.encodings[0].networkPriority = "high";
         params.degradationPreference = "balanced";
         if (typeof sender.setParameters === "function") {
           await sender.setParameters(params).catch(() => {});
@@ -1089,23 +1110,17 @@
     }
   }
 
+  // Only hint motion — never call sender.setParameters() inside addTrack (fixes Windows WebView2 0.0 Mbps encoder stall!)
   function installWebRtcHighQualityHook() {
     if (typeof window.RTCPeerConnection !== "function" || window.RTCPeerConnection.__txHqWrapped) return;
     const OrigPC = window.RTCPeerConnection;
     const origAddTrack = OrigPC.prototype.addTrack;
     if (typeof origAddTrack === "function") {
       OrigPC.prototype.addTrack = function(track, ...streams) {
-        const sender = origAddTrack.call(this, track, ...streams);
         if (track && track.kind === "video") {
           try { track.contentHint = "motion"; } catch (e) {}
-          setTimeout(() => applyHighQualityScreenSender(this, track), 240);
-          this.addEventListener("iceconnectionstatechange", () => {
-            if (this.iceConnectionState === "connected" || this.iceConnectionState === "completed") {
-              applyHighQualityScreenSender(this, track);
-            }
-          });
         }
-        return sender;
+        return origAddTrack.call(this, track, ...streams);
       };
     }
     OrigPC.__txHqWrapped = true;
@@ -1253,9 +1268,7 @@
       try { screenStream.getTracks().forEach((t) => t.stop()); } catch (err) {}
       screenStream = null;
     }
-    screenCanvas = null;
-    screenCtx = null;
-    screenDrawBusy = false;
+    removeHiddenScreenCanvas();
     applyAutoPrivacyShield(false);
     try { androidBridge?.stopScreenShare?.(); } catch (err) {}
     try { androidBridge?.stopVoiceService?.(); } catch (err) {}
@@ -1300,7 +1313,7 @@
       };
     }
 
-    // 2. Desktop Screen Share + System/Device Audio Capture
+    // 2. Desktop (Windows/macOS) Screen Share + Clean Stop-Sharing Bar Sync
     if (isDesktopNative && typeof navigator.mediaDevices.getDisplayMedia === "function" && !navigator.mediaDevices.__txGdmWrapped) {
       const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.__txGdmWrapped = true;
@@ -1321,23 +1334,51 @@
             : false,
           systemAudio: wantDevAudio ? "include" : "exclude"
         });
+
         const stream = await origGdm(hdConstraints).catch(() => origGdm(constraints));
         screenStream = stream;
         stream.getAudioTracks().forEach((at) => { at.enabled = Boolean(wantDevAudio); });
         applyAutoPrivacyShield(true);
+
+        let desktopCleaned = false;
+        const cleanupDesktopShare = () => {
+          if (desktopCleaned) return;
+          desktopCleaned = true;
+          if (screenStream === stream) {
+            try { stream.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
+            screenStream = null;
+          }
+          applyAutoPrivacyShield(false);
+          window.dispatchEvent(new CustomEvent("tournyx:screen-share-ended"));
+          // If user clicked Windows WebView2's native "Stop sharing" bar, sync clans.html UI cleanly
+          const vrBtn = document.getElementById("vrScreenBtn");
+          if (vrBtn && /stop/i.test(vrBtn.textContent || "")) {
+            try { vrBtn.click(); } catch (e) {}
+          }
+          const stage = document.getElementById("voiceScreenStage");
+          if (stage && !stage.classList.contains("hidden")) {
+            const vid = document.getElementById("voiceScreenVideo");
+            if (vid && vid.srcObject === stream) {
+              try { vid.srcObject = null; } catch (e) {}
+              stage.classList.add("hidden");
+            }
+          }
+        };
+
         stream.getVideoTracks().forEach((vt) => {
           try { vt.contentHint = "motion"; } catch (e) {}
-          vt.addEventListener("ended", () => {
-            screenStream = null;
-            applyAutoPrivacyShield(false);
-            setTimeout(unlockFrozenVoiceUI, 150);
-          }, { once: true });
+          vt.addEventListener("ended", cleanupDesktopShare, { once: true });
+          const origStop = vt.stop.bind(vt);
+          vt.stop = function() {
+            origStop();
+            cleanupDesktopShare();
+          };
         });
         return stream;
       };
     }
 
-    // 3. Android Native Screen Share + Internal Game/Device Audio Capture
+    // 3. Android Native Screen Share (On-DOM Hidden Canvas + Reused Image Decoder + Internal Game Audio)
     if (platform === "android" && androidBridge?.requestScreenShare) {
       navigator.mediaDevices.getDisplayMedia = function(constraints) {
         return new Promise((resolve, reject) => {
@@ -1367,16 +1408,24 @@
         const { resolve, reject, qos } = screenSharePending;
         screenSharePending = null;
         try {
-          const w = Math.max(480, Number(e?.detail?.width) || qos.maxShortSide);
-          const h = Math.max(720, Number(e?.detail?.height) || Math.round(w * 1.77));
+          removeHiddenScreenCanvas();
+          const w = Math.max(360, Number(e?.detail?.width) || qos.maxShortSide || 540);
+          const h = Math.max(360, Number(e?.detail?.height) || Math.round(w * 1.77));
+
+          // MUST stay attached to the DOM so Android Chromium never throttles captureStream() to 0 FPS
           screenCanvas = document.createElement("canvas");
           screenCanvas.width = w;
           screenCanvas.height = h;
-          screenCtx = screenCanvas.getContext("2d", { alpha: false, desynchronized: true }) || screenCanvas.getContext("2d");
+          screenCanvas.style.cssText =
+            "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
+          (document.body || document.documentElement).appendChild(screenCanvas);
+
+          screenCtx = screenCanvas.getContext("2d", { alpha: false });
           screenCtx.fillStyle = "#050508";
           screenCtx.fillRect(0, 0, w, h);
 
-          screenStream = screenCanvas.captureStream(qos.maxFps || 28);
+          screenImgLoader = new Image();
+          screenStream = screenCanvas.captureStream(qos.maxFps || 20);
 
           const gameAudioTrack = createAndroidScreenAudioTrack();
           if (gameAudioTrack) {
@@ -1385,7 +1434,7 @@
 
           applyAutoPrivacyShield(true);
           emitShellToast(
-            `Screen Live (${qos.label})${gameAudioTrack && streamDeviceAudioEnabled ? " + Game Audio ON" : ""}`,
+            `Screen Live (${w}×${h})${gameAudioTrack && streamDeviceAudioEnabled ? " + Game Audio ON" : ""}`,
             { key: "share_live" }
           );
 
@@ -1397,12 +1446,14 @@
               teardownAndroidScreenAudioPipeline();
               applyAutoPrivacyShield(false);
               try { androidBridge.stopScreenShare(); } catch (err) {}
-              screenStream = null; screenCanvas = null; screenCtx = null; screenDrawBusy = false;
+              screenStream = null;
+              removeHiddenScreenCanvas();
             };
           });
           resolve(screenStream);
         } catch (err) {
           teardownAndroidScreenAudioPipeline();
+          removeHiddenScreenCanvas();
           reject(err);
         }
       });
@@ -1412,6 +1463,7 @@
         const { reject } = screenSharePending;
         screenSharePending = null;
         teardownAndroidScreenAudioPipeline();
+        removeHiddenScreenCanvas();
         applyAutoPrivacyShield(false);
         reject(new DOMException("Screen sharing permission denied", "NotAllowedError"));
       });
@@ -1421,28 +1473,31 @@
       });
 
       window.addEventListener("tournyx:screen-frame", (e) => {
-        if (screenDrawBusy || !screenCtx || !screenCanvas || !e?.detail?.jpg) return;
+        if (screenDrawBusy || !screenCtx || !screenCanvas || !screenImgLoader || !e?.detail?.jpg) return;
         screenDrawBusy = true;
-        const dataUrl = "data:image/jpeg;base64," + e.detail.jpg;
-        if (typeof window.createImageBitmap === "function") {
-          fetch(dataUrl)
-            .then((r) => r.blob())
-            .then((b) => createImageBitmap(b))
-            .then((bmp) => {
-              try { screenCtx.drawImage(bmp, 0, 0, screenCanvas.width, screenCanvas.height); } catch (err) {}
-              try { bmp.close(); } catch (err) {}
-              screenDrawBusy = false;
-            })
-            .catch(() => { screenDrawBusy = false; });
-        } else {
-          const img = new Image();
-          img.onload = () => {
-            try { screenCtx.drawImage(img, 0, 0, screenCanvas.width, screenCanvas.height); } catch (err) {}
-            screenDrawBusy = false;
-          };
-          img.onerror = () => { screenDrawBusy = false; };
-          img.src = dataUrl;
-        }
+        clearTimeout(screenBusyResetTimer);
+        screenBusyResetTimer = setTimeout(() => { screenDrawBusy = false; }, 350);
+
+        screenImgLoader.onload = () => {
+          clearTimeout(screenBusyResetTimer);
+          try {
+            if (screenCanvas && screenCtx) {
+              // Handle dynamic orientation changes (e.g. rotating into Free Fire MAX landscape) cleanly
+              if (screenImgLoader.naturalWidth > 0 && screenImgLoader.naturalHeight > 0 &&
+                  (screenCanvas.width !== screenImgLoader.naturalWidth || screenCanvas.height !== screenImgLoader.naturalHeight)) {
+                screenCanvas.width = screenImgLoader.naturalWidth;
+                screenCanvas.height = screenImgLoader.naturalHeight;
+              }
+              screenCtx.drawImage(screenImgLoader, 0, 0, screenCanvas.width, screenCanvas.height);
+            }
+          } catch (err) {}
+          screenDrawBusy = false;
+        };
+        screenImgLoader.onerror = () => {
+          clearTimeout(screenBusyResetTimer);
+          screenDrawBusy = false;
+        };
+        screenImgLoader.src = "data:image/jpeg;base64," + e.detail.jpg;
       });
     }
 
@@ -1497,6 +1552,8 @@
     });
   }
   installNativeMediaAndVoiceBridge();
+
+  
 // === END NATIVE-BRIDGE v12.2 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
  // =========================================================================
   // 6B. UNIVERSAL DRAGGABLE VOICE LAYOUT ENGINE (WORKS ON EVERY PAGE!)
