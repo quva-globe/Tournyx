@@ -1,16 +1,16 @@
 /* =========================================================================
    TOURNYX ESPORTS — NATIVE APP SHELL v12.2 (CAPACITOR 6 + TAURI 2)
-   - Single-Root Iframe Touch Scroll Engine (Fixes Home/Clans/Matches Freeze)
+   - Single-Root Iframe Touch Scroll Engine + Modal Scroll Lock
    - Pure #000000 Frameless 3x Logo Shine Splash + Animated Typography
-   - Non-Blocking Centered Logo Loader (Zero Touch Freeze)
+   - Frosted-Blur Non-Blocking Centered Logo Loader (Zero Black Screen)
    - Locked Desktop Shell Sidebar (Zero Double Sidebars on All Pages)
    - Anti-Truncation Mobile Header & Wallet Pill Lock
    - Reels Mobile Header Restore + Full-Bleed Zero Bottom Gap + Desktop Tag Wrap
    - Login Page Mobile Full-Scroll & Credits Visibility Fix
    - Dedicated-App-Only Festival Banner Clearance & Zero-Overflow Guard
-   - Hard Auth, Sub-Page & Overlay Bottom-Dock Locks (Zero Button Overlap)
+   - Hard Auth, Sub-Page, Footer & Overlay Bottom-Dock Locks
    - 100% Bright Spotlight Cutout Guide + Non-Overflowing Back/Next Footer
-   - In-App Floating Mini-Reel Player + Fluid 60/120 FPS Zero-Blur Engine
+   - High-Content Feed Virtualization + Android Zero-Overdraw Speed Lock
    ========================================================================= */
 
 :root {
@@ -57,6 +57,11 @@ html.is-native-app:not(.tx-shell-root) {
   -webkit-overflow-scrolling: touch !important;
   overscroll-behavior-y: auto !important;
   touch-action: pan-y;
+}
+
+/* Lock html scroll root cleanly whenever a modal or drawer opens */
+html.is-native-app:not(.tx-shell-root):has(body.modal-open) {
+  overflow: hidden !important;
 }
 
 html.is-native-app:not(.tx-shell-root) body:not(.tx-page-reels):not(.modal-open) {
@@ -159,6 +164,8 @@ html.is-native-app #txPageSwitchLine,
 html.is-native-app #txPageSwitchPill,
 html.is-native-app body:not(.tx-page-login) main > footer,
 html.is-native-app body:not(.tx-page-login) footer,
+html.is-native-app body:not(.tx-page-login) .page-footer,
+html.is-native-app body:not(.tx-page-login) [role="contentinfo"],
 html.is-native-app .meniscus-nav-wrap,
 html.is-native-app .mobile-bottom-nav,
 html.is-native-app .tx-aurora-web-nav,
@@ -167,6 +174,8 @@ body.is-native-app #txPageSwitchLine,
 body.is-native-app #txPageSwitchPill,
 body.is-native-app:not(.tx-page-login) main > footer,
 body.is-native-app:not(.tx-page-login) footer,
+body.is-native-app:not(.tx-page-login) .page-footer,
+body.is-native-app:not(.tx-page-login) [role="contentinfo"],
 body.is-native-app .meniscus-nav-wrap,
 body.is-native-app .mobile-bottom-nav,
 body.is-native-app .tx-aurora-web-nav {
@@ -804,7 +813,7 @@ body.is-native-app .tournament-card {
     inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
 }
 
-/* Android & Windows WebView: Disable expensive backdrop-filter blur to keep scrolling locked at 60/120 FPS */
+/* Android & Windows WebView: Disable scrolling backdrop-filter blur (keeps frosted loader crisp!) */
 html[data-tx-platform="android"] .glass-surface,
 html[data-tx-platform="android"] .glass-card,
 html[data-tx-platform="android"] .liquid-btn,
@@ -989,7 +998,40 @@ html[data-tx-platform="macos"] body {
   100% { opacity: 0.85; transform: scale(1); }
 }
 
+/* =========================================================================
+   5. FROSTED-BLUR CENTERED LOGO LOADER + COMPACT MINI LOADER PILL
+      Never hides the locked Desktop Sidebar & keeps light blur on Android!
+   ========================================================================= */
+#tx-tab-boot-skeleton {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4600;
+  background: rgba(5, 6, 14, 0.46);
+  backdrop-filter: blur(7px) saturate(135%);
+  -webkit-backdrop-filter: blur(7px) saturate(135%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none !important;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+}
 
+@media (min-width: 1024px) {
+  body:not(.tx-auth-locked) #tx-tab-boot-skeleton {
+    left: var(--tx-shell-sb-w);
+  }
+}
+
+#tx-tab-boot-skeleton.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none !important;
+}
 
 /* Compact Floating Mini Loader Pill */
 #tx-shell-mini-loader {
@@ -1438,14 +1480,37 @@ html[data-tx-platform="ios"] #tx-dock-lens { border-radius: 9999px; }
   body.is-native-app #voiceControlsBar button { min-height: 44px !important; }
 }
 
+/* Pull-to-Refresh Pill (Strict Fixed Lock — Never Drops Into Page Flow) */
 #tx-ptr-pill {
-  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translate3d(-50%, -68px, 0);
-  z-index: 99950; padding: 8px 16px; border-radius: 9999px; background: rgba(18, 20, 36, 0.94);
-  border: 1px solid rgba(139, 92, 246, 0.55); color: #F8FAFC; font-size: 12px; font-weight: 700;
-  display: flex; align-items: center; gap: 8px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.78);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease; opacity: 0; pointer-events: none;
+  position: fixed !important;
+  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  transform: translate3d(-50%, -92px, 0);
+  z-index: 99950 !important;
+  padding: 8px 16px !important;
+  border-radius: 9999px !important;
+  background: rgba(16, 19, 36, 0.96) !important;
+  border: 1px solid rgba(56, 189, 248, 0.52) !important;
+  color: #F8FAFC !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.80) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, visibility 0.16s ease;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none !important;
 }
-#tx-ptr-pill.is-visible { opacity: 1; }
+#tx-ptr-pill.is-visible {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 
 #tx-cmd-palette {
   position: fixed; inset: 0; z-index: 99960; background: rgba(3, 4, 9, 0.84);
@@ -1502,8 +1567,21 @@ body.tx-refresh-skeleton main #dailyCheckinCard::after {
 }
 
 /* =========================================================================
-   10. 3-TIER ADAPTIVE PERFORMANCE DEGRADATION (LITE / REDUCED MOTION)
+   10. 3-TIER ADAPTIVE PERFORMANCE, HIGH-CONTENT VIRTUALIZATION & OVERDRAW LOCK
    ========================================================================= */
+/* High-Content Feed Virtualization (Skips Offscreen Layout & Paint Work) */
+html.is-native-app #socialFeedContainer > article,
+html.is-native-app #tournamentContainer > article,
+html.is-native-app #tournamentContainer > div,
+html.is-native-app #hubClansGrid > div,
+html.is-native-app #globalClansList > div,
+html.is-native-app #activeMatchesContainer > article,
+html.is-native-app #hostedTournamentsList > div {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+  contain: layout style paint;
+}
+
 html[data-perf-tier="lite"] .glass-surface,
 html[data-perf-tier="lite"] .glass-card,
 html[data-perf-tier="lite"] #tx-native-dock,
@@ -1534,7 +1612,8 @@ html[data-perf-tier="lite"] body.tx-refresh-skeleton main .glass-surface::after 
     transition: none !important;
   }
 }
-/* Zero full-screen GPU overdraw & infinite ambient animation burn on Mobile WebViews */
+
+/* Zero full-screen GPU overdraw & infinite ambient animation burn on Android WebViews */
 html[data-tx-platform="android"] .ambient-backdrop,
 html[data-tx-platform="android"] .tactical-bg,
 html[data-tx-platform="android"] .tx-hero-cyber-grid,
@@ -1553,7 +1632,7 @@ html[data-tx-platform="android"] .tx-pf-pill-sun {
   animation: none !important;
 }
 
-/* Remove heavy drop-shadow & per-card transition overhead on Android scroll lists */
+/* Remove per-card transition overhead on Android scrolling lists */
 html[data-tx-platform="android"] .tx-fast-card,
 html[data-tx-platform="android"] .tx-fast-lobby,
 html[data-tx-platform="android"] .clan-fast-card,
