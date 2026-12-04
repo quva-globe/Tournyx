@@ -4,7 +4,7 @@
   const initialPathLower = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
   if (initialPathLower.endsWith("app-shell.html") || initialPathLower.endsWith("/app-shell")) return;
 
-  const APP_VERSION = "12.2.0";
+  const APP_VERSION = "13.0.0";
   const PUBLIC_ORIGIN = "https://tournyx.in";
   const OAUTH_CALLBACK_URI = "in.tournyx.app://auth/callback";
   const VERSION_CHECK_URL = "https://tournyx.in/app-version.json";
@@ -44,7 +44,8 @@
     "tournyx_stream_device_audio",
     "tx_onboard_v6_done",
     "tx_app_tour_v1_done",
-    "tx_perms_boot_v2"
+    "tx_perms_boot_v2",
+    "tx_fcm_token"
   ];
 
   const GAME_PACKAGES = {
@@ -814,7 +815,7 @@
   }
 
   // =========================================================================
-  // 5. 1-TAP NATIVE OAUTH
+  // 5. 1-TAP NATIVE OAUTH (CAPACITOR 8 + TAURI 2)
   // =========================================================================
   function installSupabaseOAuthHook() {
     if (!isNative) return;
@@ -1110,7 +1111,7 @@
     }
   }
 
-  // Only hint motion — never call sender.setParameters() inside addTrack (fixes Windows WebView2 0.0 Mbps encoder stall!)
+  // Only hint motion — never call sender.setParameters() inside addTrack (fixes Windows WebView2 0.0 Mbps stall)
   function installWebRtcHighQualityHook() {
     if (typeof window.RTCPeerConnection !== "function" || window.RTCPeerConnection.__txHqWrapped) return;
     const OrigPC = window.RTCPeerConnection;
@@ -1350,7 +1351,6 @@
           }
           applyAutoPrivacyShield(false);
           window.dispatchEvent(new CustomEvent("tournyx:screen-share-ended"));
-          // If user clicked Windows WebView2's native "Stop sharing" bar, sync clans.html UI cleanly
           const vrBtn = document.getElementById("vrScreenBtn");
           if (vrBtn && /stop/i.test(vrBtn.textContent || "")) {
             try { vrBtn.click(); } catch (e) {}
@@ -1412,7 +1412,7 @@
           const w = Math.max(360, Number(e?.detail?.width) || qos.maxShortSide || 540);
           const h = Math.max(360, Number(e?.detail?.height) || Math.round(w * 1.77));
 
-          // MUST stay attached to the DOM so Android Chromium never throttles captureStream() to 0 FPS
+          // Keep attached to DOM so Android Chromium never throttles captureStream() to 0 FPS
           screenCanvas = document.createElement("canvas");
           screenCanvas.width = w;
           screenCanvas.height = h;
@@ -1482,7 +1482,7 @@
           clearTimeout(screenBusyResetTimer);
           try {
             if (screenCanvas && screenCtx) {
-              // Handle dynamic orientation changes (e.g. rotating into Free Fire MAX landscape) cleanly
+              // Handle live portrait/landscape rotation (e.g., entering Free Fire MAX or BGMI)
               if (screenImgLoader.naturalWidth > 0 && screenImgLoader.naturalHeight > 0 &&
                   (screenCanvas.width !== screenImgLoader.naturalWidth || screenCanvas.height !== screenImgLoader.naturalHeight)) {
                 screenCanvas.width = screenImgLoader.naturalWidth;
@@ -1552,13 +1552,12 @@
     });
   }
   installNativeMediaAndVoiceBridge();
+// === END NATIVE-BRIDGE v13.0 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
 
-  
-// === END NATIVE-BRIDGE v12.2 PART 1 OF 2 / PASTE PART 2 DIRECTLY BELOW THIS LINE ===
- // =========================================================================
+    // =========================================================================
   // 6B. UNIVERSAL DRAGGABLE VOICE LAYOUT ENGINE (WORKS ON EVERY PAGE!)
   // =========================================================================
-  const VOICE_DOCK_POS_KEY = "tx_voice_dock_pos_v12";
+  const VOICE_DOCK_POS_KEY = "tx_voice_dock_pos_v13";
 
   function clampVoiceDockPosition(el, x, y) {
     const pad = 8;
@@ -1686,7 +1685,6 @@
 
   // =========================================================================
   // 6C. HIGH-CONTENT LAZY IMAGE & OFFSCREEN MEDIA ENGINE
-  //     Enforces lazy loading + async decode + pauses off-screen videos
   // =========================================================================
   let mediaLazyObserver = null;
 
@@ -1869,7 +1867,7 @@
   }
 
   function healVideoElement(v) {
-    if (!v || v.id === "txYtVideoEl" || v.__txVideoHealed) return;
+    if (!v || v.id === "txYtVideoEl" || v.id === "voiceScreenVideo" || v.__txVideoHealed) return;
     v.__txVideoHealed = true;
     v.__txHealRetries = 0;
 
@@ -2099,7 +2097,13 @@
     const title = `Welcome back, ${ign}! ⚡`;
     const body = `Your Tournyx Arena is synced (${pts} PTS). Daily check-in & live cups are ready!`;
 
-    try { androidBridge?.showWelcomeBackNotification?.(title, body); } catch (e) {}
+    try {
+      if (platform === "android" && androidBridge?.showWelcomeBackNotification) {
+        androidBridge.showWelcomeBackNotification(title, body);
+      } else {
+        window.TournyxNative?.notify?.(title, body, "index.html", `wb_${email}`);
+      }
+    } catch (e) {}
 
     emitShellToast(`Welcome back, ${ign}! Your arena & rewards are synced.`, {
       tag: "WELCOME BACK • TOURNYX ESPORTS",
@@ -2179,10 +2183,13 @@
       } catch (e) {}
 
       try {
-        androidBridge?.showWelcomeNotification?.(
-          `Welcome to Tournyx Esports, ${ign}! 🏆`,
-          `Your Athlete Dossier (${dossierId}) is live. Tap to join your first ₹0 Daily Scrim.`
-        );
+        const wTitle = `Welcome to Tournyx Esports, ${ign}! 🏆`;
+        const wBody = `Your Athlete Dossier (${dossierId}) is live. Tap to join your first ₹0 Daily Scrim.`;
+        if (platform === "android" && androidBridge?.showWelcomeNotification) {
+          androidBridge.showWelcomeNotification(wTitle, wBody);
+        } else {
+          window.TournyxNative?.notify?.(wTitle, wBody, "index.html", `welcome_${email}`);
+        }
       } catch (e) {}
 
       if (isInShell) {
@@ -2763,6 +2770,9 @@
     return false;
   }
 
+  // =========================================================================
+  // PUBLIC BRIDGE API (window.TournyxNative — WEB + ANDROID + iOS + DESKTOP)
+  // =========================================================================
   window.TournyxNative = {
     version: APP_VERSION,
     isNative,
@@ -2775,6 +2785,110 @@
     haptic: doNativeHaptic,
     signOut: triggerAtomicSignOut,
     ensureScrollUnlocked,
+    async notify(title, body = "", targetPage = "", tag = "") {
+      if (localStorage.getItem("tournyx_dnd") === "true") return false;
+      const cleanTitle = String(title || "Tournyx Esports").trim().slice(0, 96);
+      const cleanBody = String(body || "").trim().slice(0, 240);
+      const dest = targetPage || currentPageFile();
+      const cleanTag = String(tag || `${cleanTitle}:${cleanBody.slice(0, 28)}`);
+
+      if (isInShell) {
+        try {
+          window.parent.postMessage({
+            type: "TX_NATIVE_NOTIFY",
+            title: cleanTitle,
+            body: cleanBody,
+            targetPage: dest,
+            tag: cleanTag
+          }, MSG_ORIGIN);
+          return true;
+        } catch (e) {}
+      }
+
+      if (platform === "android" && androidBridge) {
+        try {
+          if (typeof androidBridge.showAppNotification === "function") {
+            androidBridge.showAppNotification(cleanTitle, cleanBody, dest, cleanTag);
+            return true;
+          }
+          androidBridge.showWelcomeBackNotification?.(cleanTitle, cleanBody);
+          return true;
+        } catch (e) {}
+      }
+
+      // Standalone Web Browser / PWA fallback
+      try {
+        if ("Notification" in window) {
+          if (Notification.permission === "default") {
+            await Notification.requestPermission().catch(() => {});
+          }
+          if (Notification.permission === "granted") {
+            if (navigator.serviceWorker?.ready) {
+              const reg = await navigator.serviceWorker.ready.catch(() => null);
+              if (reg?.showNotification) {
+                await reg.showNotification(cleanTitle, {
+                  body: cleanBody,
+                  icon: "favicon.png",
+                  badge: "favicon.png",
+                  tag: cleanTag,
+                  data: { url: dest }
+                });
+                return true;
+              }
+            }
+            const n = new Notification(cleanTitle, { body: cleanBody, icon: "favicon.png", tag: cleanTag });
+            n.onclick = () => {
+              try { window.focus(); } catch (e) {}
+              if (dest) window.location.href = dest;
+            };
+            return true;
+          }
+        }
+      } catch (e) {}
+      return false;
+    },
+    hasNotificationPermission() {
+      if (platform === "android" && androidBridge?.hasNotificationPermission) {
+        return Boolean(androidBridge.hasNotificationPermission());
+      }
+      if ("Notification" in window) return Notification.permission === "granted";
+      return true;
+    },
+    getNotificationPermissionState() {
+      if (platform === "android" && androidBridge?.getNotificationPermissionState) {
+        return String(androidBridge.getNotificationPermissionState() || "prompt");
+      }
+      if ("Notification" in window) {
+        if (Notification.permission === "granted") return "granted";
+        if (Notification.permission === "denied") return "denied_forever";
+        return "prompt";
+      }
+      return "granted";
+    },
+    openNotificationSettings() {
+      if (platform === "android" && androidBridge?.openNotificationSettings) {
+        androidBridge.openNotificationSettings();
+        return true;
+      }
+      return false;
+    },
+    async requestNotificationPermission(openSettingsIfBlocked = true) {
+      if (isInShell) {
+        window.parent.postMessage({ type: "TX_REQUEST_NOTIF_PERM", openSettingsIfBlocked: Boolean(openSettingsIfBlocked) }, MSG_ORIGIN);
+        return true;
+      }
+      if (platform === "android" && androidBridge?.requestNotificationPermission) {
+        androidBridge.requestNotificationPermission(Boolean(openSettingsIfBlocked));
+        return true;
+      }
+      try {
+        if ("Notification" in window) {
+          const res = await Notification.requestPermission();
+          return res === "granted";
+        }
+      } catch (e) {}
+      return false;
+    },
     notifyAuthSuccess(profile, targetUrl = "index.html") {
       if (isInShell) {
         window.parent.postMessage({ type: "TX_AUTH_SUCCESS", profile, targetUrl }, MSG_ORIGIN);
@@ -2924,7 +3038,7 @@
     });
   }
 
-  // Web Browser Boot
+  // Standalone Web Browser / PWA Boot (window.TournyxNative is already exposed above!)
   if (!isNative && !isInShell) {
     window.addEventListener("DOMContentLoaded", () => {
       initTabFreezeListener();
@@ -3055,7 +3169,6 @@
       document.body.scrollTop || 0
     );
 
-    // Allow vertical pull on Home Festival Banner & Hero Stage; block only inputs/modals/inner sheets
     const isBlockedStartTarget = (target) => {
       if (!target) return true;
       return Boolean(target.closest(
@@ -3167,7 +3280,6 @@
       tracking = true;
     }, { passive: true });
 
-    // Strictly PASSIVE touchmove: compositor scrolls immediately with zero JS stall
     window.addEventListener("touchmove", (e) => {
       if (!tracking || refreshing || e.touches.length !== 1) return;
       const dy = e.touches[0].clientY - startY;
@@ -3277,18 +3389,20 @@
     }
 
     let settledTimer = null;
-    const readyObs = new MutationObserver(() => {
-      if (signaled) { readyObs.disconnect(); return; }
+    const checkNow = () => {
+      if (signaled) return;
       if (hasRealRenderedContent()) {
         readyObs.disconnect();
         clearTimeout(settledTimer);
-        // 60ms settle lets concurrent DOM batches complete together in a single painted reveal
         settledTimer = setTimeout(fireReady, 60);
       }
-    });
+    };
+
+    const readyObs = new MutationObserver(checkNow);
     if (document.body) {
       readyObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     }
+    window.addEventListener("load", checkNow, { once: true });
 
     // Hard 2.2s fail-safe so empty states or slow offline connections never trap the loader
     setTimeout(() => {
@@ -3386,3 +3500,4 @@
     bootNativePage();
   }
 })();
+
