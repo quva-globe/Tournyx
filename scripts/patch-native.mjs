@@ -229,9 +229,22 @@ function patchAndroidSplashAndResources() {
 `
   );
 
+ // Remove Capacitor's default splash.png/jpg/webp so drawable/splash.xml never triggers Duplicate Resources
+  const legacySplashFiles = ["splash.png", "splash.jpg", "splash.jpeg", "splash.webp"];
+  if (fs.existsSync(ANDROID_RES)) {
+    for (const entry of fs.readdirSync(ANDROID_RES, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith("drawable")) continue;
+      const dir = path.join(ANDROID_RES, entry.name);
+      for (const fname of legacySplashFiles) {
+        const candidate = path.join(dir, fname);
+        if (fs.existsSync(candidate)) fs.rmSync(candidate, { force: true });
+      }
+    }
+  }
+  
   const hasSplashIcon = fs.existsSync(path.join(ANDROID_RES, "drawable", "splash_icon.png"));
   const splashDrawableRef = hasSplashIcon ? "@drawable/splash_icon" : "@mipmap/ic_launcher_foreground";
-
+  
   // Legacy splash drawable (Android 8–11)
   writeFile(
     path.join(ANDROID_RES, "drawable", "splash.xml"),
