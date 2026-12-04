@@ -61,12 +61,17 @@
     { id: "matches", label: "My Matches", href: "matches.html", icon: "fa-trophy" },
     { id: "reels", label: "Clutch Reels", href: "reels.html", icon: "fa-clapperboard" },
     { id: "clans", label: "Clans & Voice", href: "clans.html", icon: "fa-shield-halved" },
-    { id: "tournament", label: "Host Studio", href: "tournament.html", icon: "fa-satellite-dish" },
-    { id: "tickets", label: "Tickets & Wallet", href: "tickets.html", icon: "fa-ticket" },
-    { id: "withdraw", label: "UPI Winnings", href: "withdraw.html", icon: "fa-wallet" },
-    { id: "redeem", label: "Rewards Store", href: "redeem.html", icon: "fa-gift" },
     { id: "profile", label: "Player Profile", href: "profile.html", icon: "fa-user" },
-    { id: "settings", label: "App Engine", href: "settings.html", icon: "fa-sliders" }
+    { id: "tickets", label: "Tickets & Wallet", href: "tickets.html", icon: "fa-ticket" },
+    { id: "withdraw", label: "0% UPI Winnings", href: "withdraw.html", icon: "fa-wallet" },
+    { id: "redeem", label: "Rewards Store", href: "redeem.html", icon: "fa-gift" },
+    { id: "giveaway", label: "Giveaways", href: "giveaway.html", icon: "fa-box-open" },
+    { id: "offer", label: "Offers Wall", href: "offer.html", icon: "fa-bullhorn" },
+    { id: "refer", label: "Refer & Earn", href: "refer.html", icon: "fa-handshake-angle" },
+    { id: "premium", label: "VIP Plans", href: "premium.html", icon: "fa-crown" },
+    { id: "tournament", label: "Host Studio", href: "tournament.html", icon: "fa-satellite-dish" },
+    { id: "settings", label: "App Engine", href: "settings.html", icon: "fa-sliders" },
+    { id: "support", label: "Help & Support", href: "support.html", icon: "fa-headset" }
   ];
 
   const IGNORED_FIXED_IDS = new Set([
