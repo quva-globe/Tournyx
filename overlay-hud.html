@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tournyx Architect HUD</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .hud-wrap {
+      padding: 10px;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    .hud-pill {
+      width: 100%;
+      border-radius: 16px;
+      padding: 11px 14px;
+      background: linear-gradient(145deg, rgba(8, 12, 26, 0.86), rgba(4, 6, 14, 0.92));
+      border: 1.5px solid rgba(0, 240, 255, 0.62);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      color: #F8FAFC;
+    }
+    .hud-pill.is-urgent {
+      border-color: rgba(244, 63, 94, 0.88);
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.45);
+    }
+    .hud-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: "Consolas", "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #00F0FF;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .hud-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #10B981;
+      margin-right: 5px;
+      box-shadow: 0 0 8px #10B981;
+    }
+    .hud-directive {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #FFFFFF;
+      margin-bottom: 5px;
+    }
+    .hud-quest {
+      font-family: "Consolas", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #FBBF24;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hud-pill.is-urgent .hud-quest { color: #FB7185; }
+  </style>
+</head>
+<body>
+  <div class="hud-wrap">
+    <div id="hudPill" class="hud-pill">
+      <div class="hud-head">
+        <span><span class="hud-dot"></span><span id="hudHeader">ARCHITECT 3.0 • RUSHER</span></span>
+        <span id="hudTimer">LIVE</span>
+      </div>
+      <div id="hudDirective" class="hud-directive">System Active — Hold crosshair at head height &amp; rotate early into Zone 3.</div>
+      <div id="hudQuest" class="hud-quest">QUEST: Secure 10 SMG Entry Frags (+140 XP)</div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      function applyPayload(p) {
+        if (!p || typeof p !== "object") return;
+        const pill = document.getElementById("hudPill");
+        if (p.header) document.getElementById("hudHeader").textContent = p.header;
+        if (p.directive) document.getElementById("hudDirective").textContent = p.directive;
+        if (p.quest) document.getElementById("hudQuest").textContent = p.quest;
+        if (pill) pill.classList.toggle("is-urgent", Boolean(p.urgent));
+      }
+
+      // Listen for live updates emitted from Rust / main Tournyx window
+      if (window.__TAURI__?.event?.listen) {
+        window.__TAURI__.event.listen("tx-overlay-update", (ev) => applyPayload(ev?.payload));
+      }
+
+      // Also sync initial state from localStorage if opened directly
+      try {
+        const saved = JSON.parse(localStorage.getItem("tx_overlay_last_payload") || "null");
+        if (saved) applyPayload(saved);
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>
