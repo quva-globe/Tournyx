@@ -1,11 +1,9 @@
 /**
- * Tournyx Esports — Per-Page Interactive Spotlight Feature Guide (v12.2)
- * - Runs automatically on first visit to core pages on Mobile & Desktop apps.
+ * Tournyx Esports — Per-Page Interactive Spotlight Feature Guide (v13.1.0)
+ * - Runs once per core page on Mobile & Desktop apps after the Shell Tour finishes.
  * - Zero idle scroll/resize/keydown overhead when closed (listeners bind only while active).
- * - Topmost isolated stacking layer (never paints under headers, banners, or cards).
- * - Clamped bright outer-shadow spotlight cutout with tall-section & safe-area protection.
- * - Header-aware scrolling + 2-row zero-overflow CSS Grid footer.
- * - Automatically hides mobile bottom dock while open and restores scroll cleanly on close.
+ * - Scroll-settled spotlight measurement + header/skip-pill anti-collision + tall-element clamping.
+ * - Role/VIP-aware tips (1,000 Views = 1,000 TX PTS for Organizers & VIP; voice-only Clans).
  */
 (() => {
   "use strict";
@@ -34,15 +32,26 @@
     return file.replace(/\.html$/i, "");
   }
 
-  function hasLoggedInUser() {
+  function getLoggedInUser() {
     try {
       const raw = localStorage.getItem("tournyx_user");
-      if (!raw || raw === "undefined" || raw === "null") return false;
+      if (!raw || raw === "undefined" || raw === "null") return null;
       const u = JSON.parse(raw);
-      return Boolean(u?.email && String(u.email).toLowerCase() !== "guest@tournyx.com");
-    } catch (e) {
-      return false;
-    }
+      if (u?.email && String(u.email).toLowerCase() !== "guest@tournyx.com") return u;
+    } catch (e) {}
+    return null;
+  }
+
+  function hasLoggedInUser() {
+    return Boolean(getLoggedInUser());
+  }
+
+  function canUploadReelsNow() {
+    const u = getLoggedInUser();
+    if (!u) return false;
+    const role = String(u.role || "").trim().toLowerCase();
+    if (role === "organizer" || role === "admin" || role === "superadmin") return true;
+    return String(u.is_premium).toLowerCase() === "true" || u.is_vip === true;
   }
 
   function persistKey(key, val) {
@@ -56,82 +65,84 @@
   const PAGE_GUIDES = {
     index: [
       {
-        selectors: ["#tx-festival-spotlight", "#tx-gaming-hero-stage", "main section"],
+        selectors: ["#hdrWalletPill", "#headerWalletPill", 'header a[href*="tickets"]'],
+        emoji: "🎟️💰",
+        title: "Points & Arena Pass Vault",
+        body: "Track your live TX Points and Arena Passes anytime here. Tap to buy passes or view your transaction ledger."
+      },
+      {
+        selectors: ["#tx-festival-spotlight", "#tx-gaming-hero-stage"],
         emoji: "🔥⚡",
-        title: "Live Festival & Featured Drop",
-        body: "Swipe through seasonal championships, daily ₹0 practice scrims, and live featured events right at the top of Home."
+        title: "Live Festival & Featured Drops",
+        body: "Swipe seasonal championships, daily ₹0 practice scrims, and limited-time Arena Pass offers right at the top."
       },
       {
         selectors: ["#dailyCheckinCard", "#btnClaimStreak"],
         emoji: "🪙🎯",
         title: "7-Day Streak & Daily Check-In",
-        body: "Tap Claim every day to earn free TX Points—hit Day 7 for a +100 PTS bonus toward tournament entries."
+        body: "Tap Claim every day to earn free TX Points—reach Day 7 for a +100 PTS bonus toward tournament entries."
       },
       {
-        selectors: ["#hdrWalletPill"],
-        emoji: "🎟️💰",
-        title: "Instant Points & Ticket Vault",
-        body: "Track your live TX Points and Arena Passes anytime here. Tap to buy passes or inspect your transaction ledger."
-      },
-      {
-        selectors: ["#openScrimsStripTrack", "#homeReelsTrack"],
+        selectors: ["#openScrimsStripTrack", "#homeReelsTrack", "#socialFeedContainer"],
         emoji: "🏆🎬",
-        title: "Open Lobbies & Clutch Previews",
-        body: "Jump straight into open Free Fire MAX, BGMI & CODM lobbies or tap any portrait clip to open Clutch Reels."
+        title: "Open Lobbies & Clutch Clips",
+        body: "Jump straight into open Free Fire MAX, BGMI & CODM lobbies or tap any portrait highlight to open Clutch Reels."
       }
     ],
     explore: [
       {
         selectors: ["#tabBtnArena", ".exp-main-tab"],
         emoji: "🗺️⚔️",
-        title: "Arena, Brackets & Discord Servers",
-        body: "Switch seamlessly between live tournaments, connected knockout bracket trees, and real-time Discord-style community servers."
+        title: "Arena, Brackets & Community",
+        body: "Switch cleanly between live tournaments, connected knockout bracket trees, and community lobbies."
       },
       {
         selectors: ["#searchInput", "#gameFilterPills"],
         emoji: "🔍🎮",
         title: "Fast Game & Prize Filters",
-        body: "Filter Free Fire MAX, BGMI, CODM, and Valorant lobbies by Open Slots, Free Entry, or ₹5K+ Mega Pools."
+        body: "Filter Free Fire MAX, BGMI, CODM, and Valorant cups by Open Slots, ₹0 Scrims, or Mega Prize Pools."
       },
       {
-        selectors: [".tourney-card", "#tournamentContainer", "main section"],
+        selectors: [".tourney-card", "#tournamentContainer > div:first-child"],
         emoji: "🚀🎟️",
         title: "Tap Any Card to Inspect & Join",
-        body: "View full prizes, rulebooks, and live squads. Pressing Back closes the card and keeps you right here on Explore."
+        body: "Open full prize breakdowns, rulebooks, and rosters. Pressing Back closes the sheet and keeps you on Explore."
       }
     ],
     matches: [
       {
         selectors: ['[role="tablist"]', "#matchTabs", ".match-tab", ".filter-tab"],
         emoji: "📋🔑",
-        title: "Track Active & Past Matches",
-        body: "Switch between Upcoming Slots, Live Rooms, and Completed Match Results here."
+        title: "Upcoming, Live & Past Matches",
+        body: "Switch between your booked slots, live custom rooms, and verified match results here."
       },
       {
-        selectors: ["#matchesList", "#registeredMatches", ".match-card", "main section"],
+        selectors: [".match-vault-card", ".match-card", "#activeMatchesContainer > div:first-child", "#matchesList"],
         emoji: "🛡️🎮",
-        title: "Private Room ID & 60s Password Vault",
-        body: "When the host publishes Room ID & Password, tap Launch Game to auto-copy the ID and pin the Password for 60 seconds."
+        title: "Private Room ID & 60s Password Pin",
+        body: "When the host publishes Room ID & Password, tap Launch Game to copy the ID and pin the Password for 60 seconds."
       }
     ],
     reels: [
       {
-        selectors: ["#reelsSnapContainer", ".reels-viewport-frame"],
+        selectors: [],
+        centerOnly: true,
         emoji: "🎬✨",
-        title: "9:16 Clutch Reels",
-        body: "Swipe up/down to browse clutches. Double-tap to like, hold the right edge for 2× speed, or drag the bottom scrubber."
+        title: "9:16 Clutch Reels & Timeline Seek",
+        body: "Swipe up/down to browse clutches. Double-tap to like, hold the right edge for 2× speed, or tap/drag the bottom progress bar to skip. Watching full sponsor videos earns +15 TX PTS!"
       },
       {
-        selectors: ['[onclick*="openUploadReelModal"]', 'button[aria-label*="Upload" i]', ".fa-wand-magic-sparkles"],
+        selectors: ['[data-tx-reel-upload="1"]', '[onclick*="openUploadReelModal"]'],
+        condition: () => canUploadReelsNow(),
         emoji: "📤🎥",
-        title: "Built-In Trim, FX & Cover Studio",
-        body: "Upload gameplay clips, trim highlights, apply 8 esports color LUTs, capture cover frames, and earn +25 TX PTS per 1K views."
+        title: "VIP & Organizer Creator Studio",
+        body: "Upload HD clips, trim highlights, apply 8 esports color LUTs, capture cover frames, and earn 1,000 TX PTS per 1,000 verified views."
       },
       {
         selectors: [".reel-action-btn", "[data-rlike-btn]", "[data-rmore-open]"],
         emoji: "❤️💬",
         title: "Engage, Share & Mini-Player",
-        body: "Drop sticker comments, tune your For You feed, or pop out a floating Mini-Player while switching tabs."
+        body: "Drop sticker comments, tune your For You feed, or pop out a floating Mini-Player while browsing other tabs."
       }
     ],
     clans: [
@@ -142,10 +153,10 @@
         body: "Manage your squad roster, scout recruiting clans, climb State & District leaderboards, and accept 4v4 scrim challenges."
       },
       {
-        selectors: ['button[onclick*="showCreateForm"]', "#hubClansGrid", "#mainContent"],
-        emoji: "🎙️📺",
-        title: "Background Opus Voice & HD Share",
-        body: "Open any clan hub to start a background-safe Squad Voice room with smooth gameplay screen sharing & game audio."
+        selectors: ['button[onclick*="showCreateForm"]', "#hubClansGrid > div:first-child", "#noClanState"],
+        emoji: "🎙️⚡",
+        title: "HD Background Opus Squad Voice",
+        body: "Open any clan hub to launch low-latency Opus Squad Voice rooms with Push-to-Talk, live polls, drop-maps, and instant squad alerts."
       }
     ],
     profile: [
@@ -153,7 +164,7 @@
         selectors: ["#profileHeroCard", "#btnHeroEdit"],
         emoji: "👑🪪",
         title: "Your Competitive Scouting Dossier",
-        body: "Update your IGN, device specs, verified mobile OTP, and export your official A4 Esports Resume & Certificate PDF."
+        body: "Update your IGN, device specs, verified mobile OTP, and export your official A4 Esports Resume PDF."
       },
       {
         selectors: ["#headerWalletLink", "#btnHeroWithdraw"],
@@ -162,10 +173,24 @@
         body: "Withdraw verified tournament winnings directly to UPI at 0% platform fee—kept strictly separate from Arena Passes."
       },
       {
-        selectors: ["#settingsContainer", 'button[onclick*="openAccountSwitcherModal"]'],
+        selectors: ['button[onclick*="openAccountSwitcherModal"]', "#settingsContainer"],
         emoji: "⚙️🔐",
-        title: "Direct Account Switch & Privacy",
-        body: "Switch saved Tournyx IDs in 1 tap, enable Streamer Privacy Shield, or customize themes across all pages."
+        title: "1-Tap Account Switch & Privacy",
+        body: "Switch accounts cleanly on the first try, toggle Streamer Privacy Shield, or customize graphics & themes."
+      }
+    ],
+    redeem: [
+      {
+        selectors: ["#btnClaimDailyStreak", ".redeem-streak-card", "main section"],
+        emoji: "🎁🔥",
+        title: "7-Day Check-In & Mystery Crate",
+        body: "Claim daily free TX Points and open Mystery Supply Crates for Universal Arena Passes and bonus points."
+      },
+      {
+        selectors: ["#rewardsGrid > div:first-child", "#rewardSearchInput"],
+        emoji: "💎💳",
+        title: "Live Rewards Store & Calculator",
+        body: "Filter UPI Cash, Free Fire Diamonds, BGMI UC, or Gift Cards and track verified order codes below."
       }
     ],
     withdraw: [
@@ -173,7 +198,7 @@
         selectors: ["#withdrawTerminalCard", "#withdrawAmount"],
         emoji: "💸⚡",
         title: "0% Platform Fee UPI & IMPS Payouts",
-        body: "Withdraw verified tournament winnings straight to UPI or Bank IMPS with real-time 5-stage finance tracking."
+        body: "Withdraw verified tournament winnings straight to UPI or Bank IMPS with real-time 5-stage tracking."
       },
       {
         selectors: ["#hdrVaultStatusBtn", "#savedVaultCountBadge"],
@@ -195,7 +220,7 @@
         selectors: ["#prefPerfTier", "#secDisplay"],
         emoji: "⚡🔋",
         title: "Adaptive Graphics & Smooth Engine",
-        body: "Choose Ultra, Balanced, or Lite Power Saver mode. Your refresh rate and visual quality adjust immediately."
+        body: "Choose Ultra, Balanced, or Lite Power Saver mode. Refresh rate and visual quality adjust immediately."
       },
       {
         selectors: ["#prefLanguageSelect", "#secStorageDanger"],
@@ -212,6 +237,7 @@
   let activeListenersBound = false;
   let autoStartTimer = null;
   let settleTimer = null;
+  let scrollWatchRaf = null;
   let repositionRaf = null;
   let currentTargetEl = null;
 
@@ -222,6 +248,15 @@
     return { vw, vh };
   }
 
+  function getSafeAreaPx(side) {
+    try {
+      const rootStyle = window.getComputedStyle(document.documentElement);
+      const v = parseFloat(rootStyle.getPropertyValue(side === "top" ? "--tx-native-safe-top" : "--tx-native-safe-bottom"));
+      if (Number.isFinite(v) && v >= 0) return Math.round(v);
+    } catch (e) {}
+    return 0;
+  }
+
   function getStickyHeaderHeight() {
     try {
       const hdr = document.querySelector("header");
@@ -230,7 +265,7 @@
       if (st.display === "none" || st.visibility === "hidden") return 0;
       if (st.position === "fixed" || st.position === "sticky") {
         const r = hdr.getBoundingClientRect();
-        if (r.top <= 12 && r.height > 24 && r.height < 120) return Math.ceil(r.height);
+        if (r.top <= 24 && r.height > 24 && r.height < 120) return Math.ceil(r.bottom);
       }
     } catch (e) {}
     return 0;
@@ -238,14 +273,15 @@
 
   function isElementVisibleOnScreen(el) {
     if (!el || !el.isConnected) return false;
-    if (el.offsetWidth < 20 || el.offsetHeight < 20) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 18 || r.height < 18) return false;
     const st = window.getComputedStyle(el);
     if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.1) return false;
     return true;
   }
 
   function findFirstVisibleTarget(selectors) {
-    if (!Array.isArray(selectors)) return null;
+    if (!Array.isArray(selectors) || selectors.length === 0) return null;
     for (const sel of selectors) {
       try {
         const list = document.querySelectorAll(sel);
@@ -259,12 +295,14 @@
   }
 
   function isParentShellOverlayBusy() {
+    if (window.__txShellTourActive === true) return true;
     try {
       if (window.parent && window.parent !== window) {
         const pDoc = window.parent.document;
         if (pDoc.getElementById("tx-tour-overlay")?.classList.contains("is-active")) return true;
         if (pDoc.getElementById("tx-welcome-modal")?.classList.contains("is-active")) return true;
         if (pDoc.getElementById("tx-tab-boot-skeleton")?.classList.contains("is-active")) return true;
+        if (pDoc.getElementById("tx-app-update-modal")?.classList.contains("is-active")) return true;
         const sp = pDoc.getElementById("tx-animated-splash");
         if (sp && !sp.classList.contains("is-hiding")) return true;
       }
@@ -274,6 +312,10 @@
 
   function hasBlockingModalOpen() {
     if (isParentShellOverlayBusy()) return true;
+    // On Home, wait until the first-time Shell Bottom-Dock Tour is completed so they never stack
+    if (currentPageKey() === "index" && window.parent && window.parent !== window) {
+      if (localStorage.getItem("tx_app_tour_v1_done") !== "1") return true;
+    }
     const active = document.querySelector(
       ".sheet-overlay.active, .cmd-modal-overlay.active, .tourney-detail-overlay.active, .modal.active, .modal.show, #tx-yt-player-overlay.is-active, #commandDrawer.active"
     );
@@ -310,21 +352,27 @@
         position: fixed !important;
         inset: 0 !important;
         z-index: 2147483001 !important;
-        background: rgba(3, 4, 10, 0.74) !important;
+        background: rgba(3, 4, 10, 0.76) !important;
         display: none;
         pointer-events: none;
       }
 
       #tx-pg-skip-wrap {
         position: fixed !important;
-        top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+        top: calc(max(var(--tx-native-safe-top, 0px), env(safe-area-inset-top, 0px)) + 12px) !important;
         right: 12px !important;
+        bottom: auto !important;
         z-index: 2147483005 !important;
         display: flex !important;
         align-items: center;
         gap: 6px;
         max-width: calc(100vw - 24px) !important;
       }
+      #tx-pg-skip-wrap.is-bottom-docked {
+        top: auto !important;
+        bottom: calc(max(var(--tx-native-safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 14px) !important;
+      }
+
       .tx-pg-top-btn {
         min-height: 34px;
         padding: 0 12px;
@@ -350,12 +398,12 @@
         background: transparent !important;
         border: 2.5px solid #38BDF8;
         box-shadow:
-          0 0 0 9999px rgba(3, 4, 10, 0.74),
+          0 0 0 9999px rgba(3, 4, 10, 0.76),
           0 0 24px rgba(56, 189, 248, 0.88),
           inset 0 0 12px rgba(56, 189, 248, 0.20);
         pointer-events: none !important;
         box-sizing: border-box !important;
-        transition: left 0.20s cubic-bezier(0.22, 1, 0.36, 1), top 0.20s cubic-bezier(0.22, 1, 0.36, 1), width 0.20s ease, height 0.20s ease;
+        transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), top 0.18s cubic-bezier(0.22, 1, 0.36, 1), width 0.18s ease, height 0.18s ease;
       }
 
       #tx-pg-card {
@@ -363,7 +411,7 @@
         z-index: 2147483003 !important;
         width: min(calc(100vw - 24px), 348px) !important;
         max-width: calc(100vw - 24px) !important;
-        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 88px) !important;
+        max-height: calc(100dvh - max(var(--tx-native-safe-top, 0px), env(safe-area-inset-top, 0px)) - max(var(--tx-native-safe-bottom, 0px), env(safe-area-inset-bottom, 0px)) - 96px) !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
         overscroll-behavior: contain;
@@ -377,7 +425,7 @@
         touch-action: pan-y !important;
         word-wrap: break-word;
         overflow-wrap: break-word;
-        transition: top 0.20s cubic-bezier(0.22, 1, 0.36, 1), left 0.20s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: top 0.18s cubic-bezier(0.22, 1, 0.36, 1), left 0.18s cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       .tx-pg-dots-row {
@@ -461,7 +509,7 @@
       <div id="tx-pg-spotlight" aria-hidden="true"></div>
       <div id="tx-pg-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <span id="txPgBadge" style="font-family:JetBrains Mono,monospace;font-size:10px;font-weight:900;letter-spacing:0.10em;color:#38BDF8;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">TIP 1 / 3</span>
+          <span id="txPgBadge" style="font-family:JetBrains Mono,monospace;font-size:10px;font-weight:900;letter-spacing:0.10em;color:#38BDF8;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">GUIDE</span>
           <span id="txPgEmoji" style="font-size:18px;flex-shrink:0;">⚡</span>
         </div>
         <div id="txPgTitle" style="font-size:15px;font-weight:900;color:#FFFFFF;margin-bottom:5px;line-height:1.28;"></div>
@@ -508,7 +556,7 @@
     } catch (e) {}
   }
 
-  function positionSpotlightAndCard(targetEl) {
+  function positionSpotlightAndCard(targetEl, forceCenter = false) {
     const spot = document.getElementById("tx-pg-spotlight");
     const dimFallback = document.getElementById("tx-pg-dim-fallback");
     const card = document.getElementById("tx-pg-card");
@@ -516,16 +564,24 @@
     if (!spot || !card) return;
 
     const { vw, vh } = getViewportMetrics();
-    const skipBottom = skipWrap ? Math.ceil(skipWrap.getBoundingClientRect().bottom) : 50;
-    const safeTop = Math.max(56, skipBottom + 10);
-    const safeBottom = 14;
+    const safeTopInset = getSafeAreaPx("top");
+    const safeBotInset = getSafeAreaPx("bottom");
     const sidePad = 12;
+
+    const isHeaderTarget = Boolean(targetEl && targetEl.closest("header"));
+    if (skipWrap) {
+      // Never cover header targets like Wallet Pill with the top-right Skip buttons
+      skipWrap.classList.toggle("is-bottom-docked", isHeaderTarget);
+    }
+
+    const safeTop = isHeaderTarget ? (safeTopInset + 10) : Math.max(58, safeTopInset + 54);
+    const safeBottom = isHeaderTarget ? (safeBotInset + 60) : (safeBotInset + 16);
 
     const cardRect = card.getBoundingClientRect();
     const cardW = Math.min(vw - sidePad * 2, Math.round(cardRect.width || 344));
-    const cardH = Math.min(vh - safeTop - safeBottom, Math.max(172, Math.ceil(cardRect.height || card.offsetHeight || 196)));
+    const cardH = Math.min(vh - safeTop - safeBottom, Math.max(176, Math.ceil(cardRect.height || card.offsetHeight || 204)));
 
-    if (!targetEl || !isElementVisibleOnScreen(targetEl)) {
+    if (forceCenter || !targetEl || !isElementVisibleOnScreen(targetEl)) {
       spot.style.display = "none";
       if (dimFallback) dimFallback.style.display = "block";
       const cx = Math.max(sidePad, Math.round((vw - cardW) / 2));
@@ -536,23 +592,33 @@
     }
 
     const r = targetEl.getBoundingClientRect();
-    const pad = 6;
     const headerH = getStickyHeaderHeight();
-    const isHeaderTarget = Boolean(targetEl.closest("header"));
-    const minSpotTop = isHeaderTarget ? 6 : Math.max(6, headerH + 4);
+    const minSpotTop = isHeaderTarget ? (safeTopInset + 4) : Math.max(safeTopInset + 6, headerH + 4);
+    const maxSpotHeight = Math.max(120, vh - minSpotTop - safeBottom - cardH - 28);
 
+    // If element fills almost the entire viewport (e.g., full feed), clamp spotlight height so card NEVER overlaps it
+    const pad = 6;
     const rawLeft = r.left - pad;
     const rawRight = r.right + pad;
     const rawTop = r.top - pad;
-    const rawBottom = r.bottom + pad;
+    const rawBottom = Math.min(r.bottom + pad, rawTop + Math.min(r.height + pad * 2, maxSpotHeight));
 
     const sx = Math.max(6, Math.min(vw - 46, Math.round(rawLeft)));
     const sx2 = Math.min(vw - 6, Math.max(sx + 40, Math.round(rawRight)));
-    const sy = Math.max(minSpotTop, Math.min(vh - 46, Math.round(rawTop)));
-    const sy2 = Math.min(vh - 6, Math.max(sy + 36, Math.round(rawBottom)));
+    const sy = Math.max(minSpotTop, Math.min(vh - 52, Math.round(rawTop)));
+    const sy2 = Math.min(vh - safeBottom - 6, Math.max(sy + 36, Math.round(rawBottom)));
 
     const sw = Math.max(40, sx2 - sx);
     const sh = Math.max(36, sy2 - sy);
+
+    // If element is still off-screen vertically, fall back cleanly to centered dim card
+    if (r.bottom < minSpotTop || r.top > vh - safeBottom) {
+      spot.style.display = "none";
+      if (dimFallback) dimFallback.style.display = "block";
+      card.style.left = `${Math.max(sidePad, Math.round((vw - cardW) / 2))}px`;
+      card.style.top = `${Math.max(safeTop, Math.round((vh - cardH) / 2))}px`;
+      return;
+    }
 
     if (dimFallback) dimFallback.style.display = "none";
     spot.style.display = "block";
@@ -570,13 +636,10 @@
       cy = sy + sh + gap;
     } else if (spaceAbove >= cardH + gap) {
       cy = sy - cardH - gap;
+    } else if (spaceBelow >= spaceAbove) {
+      cy = vh - cardH - safeBottom;
     } else {
-      const targetMidY = sy + sh / 2;
-      if (targetMidY > vh * 0.58 && vh - safeTop >= cardH + safeBottom) {
-        cy = safeTop;
-      } else {
-        cy = Math.max(safeTop, vh - cardH - safeBottom);
-      }
+      cy = safeTop;
     }
 
     cy = Math.max(safeTop, Math.min(vh - cardH - safeBottom, Math.round(cy)));
@@ -592,20 +655,47 @@
     const { vh } = getViewportMetrics();
     const headerH = getStickyHeaderHeight();
     const r = target.getBoundingClientRect();
-    const topClear = Math.max(64, headerH + 16);
-    const bottomClear = vh - 120;
+    const topClear = Math.max(66, headerH + 14);
+    const bottomClear = vh - 235; // Reserve clear space below for the guide card
 
-    if (r.top >= topClear && r.bottom <= bottomClear) return false;
+    if (r.top >= topClear && r.bottom <= Math.max(topClear + 80, bottomClear)) return false;
 
     try {
       const targetDocTop = (window.scrollY || document.documentElement.scrollTop || 0) + r.top;
-      const desiredTop = Math.max(0, Math.round(targetDocTop - topClear - 8));
+      const desiredTop = Math.max(0, Math.round(targetDocTop - topClear - 6));
       window.scrollTo({ top: desiredTop, behavior: "smooth" });
       return true;
     } catch (e) {
-      try { target.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (err) {}
+      try { target.scrollIntoView({ behavior: "auto", block: "start" }); } catch (err) {}
       return true;
     }
+  }
+
+  function watchScrollSettleAndPosition(target, forceCenter) {
+    if (scrollWatchRaf) { cancelAnimationFrame(scrollWatchRaf); scrollWatchRaf = null; }
+    clearTimeout(settleTimer);
+
+    let lastY = window.scrollY || 0;
+    let stableFrames = 0;
+    let elapsedFrames = 0;
+
+    const tick = () => {
+      if (!isGuideOpen) { scrollWatchRaf = null; return; }
+      positionSpotlightAndCard(target, forceCenter);
+      const curY = window.scrollY || 0;
+      if (Math.abs(curY - lastY) < 1) stableFrames++;
+      else stableFrames = 0;
+      lastY = curY;
+      elapsedFrames++;
+
+      if (stableFrames >= 4 || elapsedFrames >= 38) {
+        scrollWatchRaf = null;
+        positionSpotlightAndCard(target, forceCenter);
+        return;
+      }
+      scrollWatchRaf = requestAnimationFrame(tick);
+    };
+    scrollWatchRaf = requestAnimationFrame(tick);
   }
 
   function scheduleReposition() {
@@ -614,11 +704,12 @@
     repositionRaf = requestAnimationFrame(() => {
       repositionRaf = null;
       if (!isGuideOpen || !activeSteps[stepIdx]) return;
-      const target = currentTargetEl && currentTargetEl.isConnected
-        ? currentTargetEl
-        : findFirstVisibleTarget(activeSteps[stepIdx].selectors);
+      const step = activeSteps[stepIdx];
+      const target = step.centerOnly
+        ? null
+        : (currentTargetEl && currentTargetEl.isConnected ? currentTargetEl : findFirstVisibleTarget(step.selectors));
       currentTargetEl = target;
-      positionSpotlightAndCard(target);
+      positionSpotlightAndCard(target, Boolean(step.centerOnly));
     });
   }
 
@@ -680,18 +771,16 @@
       `).join("");
     }
 
-    const target = findFirstVisibleTarget(step.selectors);
+    const forceCenter = Boolean(step.centerOnly);
+    const target = forceCenter ? null : findFirstVisibleTarget(step.selectors);
     currentTargetEl = target;
 
-    const didScroll = scrollTargetIntoSafeView(target);
-    clearTimeout(settleTimer);
-
-    requestAnimationFrame(() => {
-      positionSpotlightAndCard(target);
-      settleTimer = setTimeout(() => {
-        if (isGuideOpen) positionSpotlightAndCard(target);
-      }, didScroll ? 340 : 120);
-    });
+    const didScroll = target ? scrollTargetIntoSafeView(target) : false;
+    if (didScroll) {
+      watchScrollSettleAndPosition(target, forceCenter);
+    } else {
+      requestAnimationFrame(() => positionSpotlightAndCard(target, forceCenter));
+    }
   }
 
   function startGuide(force = false) {
@@ -710,8 +799,15 @@
       }
     }
 
-    const matched = rawSteps.filter((s) => Boolean(findFirstVisibleTarget(s.selectors)));
-    activeSteps = matched.length > 0 ? matched : rawSteps.slice(0, 2);
+    // Only include steps whose role condition passes AND whose target actually exists on screen (or centerOnly)
+    const eligible = rawSteps.filter((s) => {
+      if (typeof s.condition === "function" && !s.condition()) return false;
+      if (s.centerOnly) return true;
+      return Boolean(findFirstVisibleTarget(s.selectors));
+    });
+
+    if (!eligible.length) return false;
+    activeSteps = eligible;
 
     const ov = ensureGuideDom();
     isGuideOpen = true;
@@ -724,6 +820,7 @@
 
   function closeGuide(markSeen = true, muteAll = false) {
     clearTimeout(settleTimer);
+    if (scrollWatchRaf) { cancelAnimationFrame(scrollWatchRaf); scrollWatchRaf = null; }
     if (repositionRaf) { cancelAnimationFrame(repositionRaf); repositionRaf = null; }
     isGuideOpen = false;
     currentTargetEl = null;
@@ -757,8 +854,14 @@
 
   window.addEventListener("message", (e) => {
     const t = e?.data?.type;
-    if (t === "TX_TAB_ACTIVATED" || t === "TX_SHELL_TOUR_DONE") {
-      scheduleAutoStart(700);
+    if (t === "TX_SHELL_TOUR_ACTIVE") {
+      window.__txShellTourActive = Boolean(e.data.active);
+      if (e.data.active && isGuideOpen) closeGuide(false, false);
+    } else if (t === "TX_SHELL_TOUR_DONE") {
+      window.__txShellTourActive = false;
+      scheduleAutoStart(750);
+    } else if (t === "TX_TAB_ACTIVATED") {
+      scheduleAutoStart(750);
     } else if (t === "TX_REPLAY_PAGE_GUIDE") {
       startGuide(true);
     } else if (t === "TX_TAB_STATE" && e?.data?.frozen && isGuideOpen) {
@@ -769,6 +872,7 @@
   window.addEventListener("pagehide", () => {
     clearTimeout(autoStartTimer);
     clearTimeout(settleTimer);
+    if (scrollWatchRaf) cancelAnimationFrame(scrollWatchRaf);
     if (repositionRaf) cancelAnimationFrame(repositionRaf);
     unbindActiveListeners();
   });
@@ -785,8 +889,8 @@
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => scheduleAutoStart(1050), { once: true });
+    document.addEventListener("DOMContentLoaded", () => scheduleAutoStart(1100), { once: true });
   } else {
-    scheduleAutoStart(1050);
+    scheduleAutoStart(1100);
   }
 })();
