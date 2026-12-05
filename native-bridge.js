@@ -328,7 +328,26 @@
         transition: none !important;
         box-shadow: 0 22px 48px rgba(0, 0, 0, 0.90), 0 0 0 1.5px rgba(56, 189, 248, 0.65) !important;
       }
-
+      @keyframes txIndiaFlagFlow {
+        0%   { background-position: 0% 50%; }
+        50%  { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+      }
+      .tx-in-tricolor {
+        display: inline-block !important;
+        margin-left: 1px !important;
+        font-family: "Orbitron", "Plus Jakarta Sans", sans-serif !important;
+        font-weight: 900 !important;
+        letter-spacing: 0.04em !important;
+        background: linear-gradient(110deg, #FF9933 0%, #FFB347 22%, #FFFFFF 50%, #34D399 76%, #138808 100%) !important;
+        background-size: 240% 240% !important;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+        animation: txIndiaFlagFlow 3.2s ease-in-out infinite !important;
+      }
+      html[data-perf-tier="lite"] .tx-in-tricolor { animation: none !important; }
       .sheet-scroll-body, .sheet-body, .cmd-modal-body {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-y: contain;
@@ -677,7 +696,28 @@
 
     return card;
   }
-
+ function applyTournyxIndiaBranding() {
+    const brandNodes = document.querySelectorAll(
+      "header .font-orbitron, aside .font-orbitron, #commandDrawer .font-orbitron, .tx-sb-brand-name, .tx-sb-brand-title"
+    );
+    brandNodes.forEach((el) => {
+      if (el.dataset.txInBranded === "1" || el.querySelector(".tx-in-tricolor")) return;
+      const clean = (el.textContent || "").replace(/\s+/g, "").toUpperCase();
+      if (clean === "TOURNYX." || clean === "TOURNYX") {
+        el.dataset.txInBranded = "1";
+        if (clean === "TOURNYX") {
+          const dot = document.createElement("span");
+          dot.style.color = "#38BDF8";
+          dot.textContent = ".";
+          el.appendChild(dot);
+        }
+        const badge = document.createElement("span");
+        badge.className = "tx-in-tricolor";
+        badge.textContent = "IN";
+        el.appendChild(badge);
+      }
+    });
+  }
   function injectSidebarVersionAndGraphics() {
     const page = currentPageFile();
     if (page === "login.html") return;
@@ -2796,6 +2836,7 @@
       initUniversalDraggableVoiceDocks();
       mountDesktopPersistentSidebar();
       injectSidebarVersionAndGraphics();
+      applyTournyxIndiaBranding();
       runStartupFpsWatchdog();
       window.addEventListener("storage", (ev) => {
         if (ev.key === "tournyx_user") enforceReelUploadVisibility();
@@ -2958,7 +2999,7 @@
       return null;
     }
 
-    async function executeSmartPageRefresh() {
+   async function executeSmartPageRefresh() {
       if (iconEl) {
         iconEl.style.transform = "";
         iconEl.className = "fa-solid fa-rotate-right fa-spin";
@@ -2967,11 +3008,15 @@
       pill.style.transform = "translate3d(-50%, 10px, 0)";
       pill.classList.add("is-visible");
 
+      // 1. Force bypass SWR cache so every Supabase query pulls 100% fresh network data
+      window.__txForceNetworkUntil = Date.now() + 12000;
+      try { window.TournyxCache?.clear?.(false); } catch (e) {}
+
       let ranHandler = false;
       try {
         const directSyncFns = [
           window.__txPullRefresh,
-          window.loadSuperAppHome ? () => window.loadSuperAppHome() : null,
+          window.loadSuperAppHome ? () => window.loadSuperAppHome(true) : null,
           window.syncRegisteredMatches ? () => window.syncRegisteredMatches(true) : null,
           window.syncAllClanData ? () => window.syncAllClanData(true) : null,
           window.syncClansData ? () => window.syncClansData(true) : null,
@@ -2988,29 +3033,42 @@
           ranHandler = true;
           await Promise.race([
             Promise.resolve().then(() => directSyncFns[0]()),
-            new Promise((r) => setTimeout(r, 2200))
+            new Promise((r) => setTimeout(r, 3200))
           ]);
         } else {
           const hdrSyncBtn = findHeaderRefreshButton();
           if (hdrSyncBtn) {
             ranHandler = true;
             hdrSyncBtn.click();
-            await new Promise((r) => setTimeout(r, 750));
-          } else if (typeof window.TournyxCache?.softRefresh === "function") {
-            ranHandler = true;
-            await Promise.race([
-              Promise.resolve().then(() => window.TournyxCache.softRefresh()),
-              new Promise((r) => setTimeout(r, 2200))
-            ]);
-          } else {
-            window.dispatchEvent(new CustomEvent("tournyx:pull-refresh", { cancelable: true }));
-            window.dispatchEvent(new Event("online"));
-            await new Promise((r) => setTimeout(r, 650));
+            await new Promise((r) => setTimeout(r, 900));
           }
         }
       } catch (e) {}
 
-      if (textEl) textEl.textContent = ranHandler ? "Updated ✓" : "Synced ✓";
+      // 2. If the page has no exposed JS refresh hook (e.g. IIFE page), perform a true clean reload!
+      if (!ranHandler) {
+        if (textEl) textEl.textContent = "Reloading...";
+        if (isInShell) {
+          try {
+            window.parent.postMessage({
+              type: "TX_HARD_RELOAD_TAB",
+              page: `${currentPageFile()}${window.location.search || ""}`
+            }, MSG_ORIGIN);
+          } catch (e) {
+            window.location.reload();
+          }
+        } else {
+          window.location.reload();
+        }
+        setTimeout(() => {
+          pill.classList.remove("is-visible");
+          pill.style.transform = "translate3d(-50%, -92px, 0)";
+          refreshing = false;
+        }, 1200);
+        return;
+      }
+
+      if (textEl) textEl.textContent = "Updated ✓";
       if (iconEl) iconEl.className = "fa-solid fa-check";
       setTimeout(() => {
         pill.classList.remove("is-visible");
@@ -3018,7 +3076,7 @@
         if (iconEl) iconEl.className = "fa-solid fa-arrow-down";
         if (textEl) textEl.textContent = "Pull to refresh";
         refreshing = false;
-      }, 420);
+      }, 450);
     }
 
     window.addEventListener("touchstart", (e) => {
@@ -3220,6 +3278,7 @@
     hideWebAppPromoCards();
     mountDesktopPersistentSidebar();
     injectSidebarVersionAndGraphics();
+    applyTournyxIndiaBranding();
     initSecurePaymentEnvironment();
     initNativeRouteInterceptors();
     initOverlayAndDockSync();
