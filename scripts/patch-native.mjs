@@ -1622,7 +1622,74 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {}
             return false;
         }
+        @JavascriptInterface
+        public boolean hasOverlayPermission() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+            return android.provider.Settings.canDrawOverlays(MainActivity.this);
+        }
 
+        @JavascriptInterface
+        public void requestOverlayPermission() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(MainActivity.this)) {
+                runOnUiThread(() -> {
+                    try {
+                        Intent intent = new Intent(
+                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())
+                        );
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                    } catch (Exception ignored) {}
+                });
+            }
+        }
+
+        @JavascriptInterface
+        public boolean isSystemOverlayActive() {
+            return TournyxOverlayService.isRunning;
+        }
+
+        @JavascriptInterface
+        public boolean startSystemOverlay(String header, String directive, String quest, boolean urgent) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(MainActivity.this)) {
+                requestOverlayPermission();
+                return false;
+            }
+            try {
+                Intent i = new Intent(MainActivity.this, TournyxOverlayService.class);
+                i.setAction(TournyxOverlayService.isRunning ? TournyxOverlayService.ACTION_UPDATE : TournyxOverlayService.ACTION_START);
+                i.putExtra("header", header);
+                i.putExtra("directive", directive);
+                i.putExtra("quest", quest);
+                i.putExtra("urgent", urgent);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i);
+                else startService(i);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void speakOverlayCoach(String text, String lang) {
+            if (!TournyxOverlayService.isRunning || text == null || text.isEmpty()) return;
+            try {
+                Intent i = new Intent(MainActivity.this, TournyxOverlayService.class);
+                i.setAction(TournyxOverlayService.ACTION_SPEAK);
+                i.putExtra("speak_text", text);
+                i.putExtra("lang", lang != null ? lang : "en");
+                startService(i);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void stopSystemOverlay() {
+            try {
+                Intent i = new Intent(MainActivity.this, TournyxOverlayService.class);
+                i.setAction(TournyxOverlayService.ACTION_STOP);
+                startService(i);
+            } catch (Exception ignored) {}
+        }
         @JavascriptInterface
         public boolean isFullscreenVideoActive() {
             return customVideoView != null;
@@ -1702,7 +1769,304 @@ function patchAndroidNative() {
   writeTournyxVoiceServiceJava();
   writeMainActivityJava();
 }
+function writeAndroidOverlayService() {
+  const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
+  if (!fs.existsSync(javaDir)) {
+    console.warn("[patch-native] Android Java package dir not found yet — skipping TournyxOverlayService.java");
+    return;
+  }
 
+  const serviceCode = `package in.tournyx.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.IBinder;
+import android.speech.tts.TextToSpeech;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.core.app.NotificationCompat;
+import java.util.Locale;
+
+public class TournyxOverlayService extends Service {
+    public static final String ACTION_START  = "in.tournyx.app.OVERLAY_START";
+    public static final String ACTION_UPDATE = "in.tournyx.app.OVERLAY_UPDATE";
+    public static final String ACTION_SPEAK  = "in.tournyx.app.OVERLAY_SPEAK";
+    public static final String ACTION_STOP   = "in.tournyx.app.OVERLAY_STOP";
+    private static final String CHANNEL_ID   = "tournyx_architect_hud_v3";
+    private static final int NOTIF_ID        = 3099;
+
+    public static boolean isRunning = false;
+
+    private WindowManager wm;
+    private LinearLayout hudPillView;
+    private TextView orbView;
+    private TextView tvHeader;
+    private TextView tvDirective;
+    private TextView tvQuest;
+    private WindowManager.LayoutParams orbParams;
+    private WindowManager.LayoutParams pillParams;
+    private boolean pillVisible = true;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+
+    private int dp(int v) {
+        return Math.round(TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()
+        ));
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        createChannel();
+        startForeground(NOTIF_ID, buildNotification("Architect HUD Active"));
+        initTts();
+        mountOverlayViews();
+        isRunning = true;
+    }
+
+    private void initTts() {
+        try {
+            tts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+                    tts.setLanguage(new Locale("en", "IN"));
+                    tts.setSpeechRate(1.06f);
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                CHANNEL_ID,
+                "Tournyx Architect Game HUD",
+                NotificationManager.IMPORTANCE_LOW
+            );
+            ch.setDescription("Holographic click-through esports coaching overlay");
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+
+    private Notification buildNotification(String statusText) {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        PendingIntent openPi = PendingIntent.getActivity(
+            this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+        );
+        Intent stopIntent = new Intent(this, TournyxOverlayService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(
+            this, 1, stopIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+        );
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Tournyx Architect 3.0")
+            .setContentText(statusText)
+            .setSmallIcon(getApplicationInfo().icon)
+            .setOngoing(true)
+            .setContentIntent(openPi)
+            .addAction(0, "Close HUD", stopPi)
+            .build();
+    }
+
+    private void mountOverlayViews() {
+        int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+
+        // 1. CLICK-THROUGH COMBAT STEALTH HUD PILL (Touches pass 100% straight to game!)
+        hudPillView = new LinearLayout(this);
+        hudPillView.setOrientation(LinearLayout.VERTICAL);
+        hudPillView.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+        GradientDrawable pillBg = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[] { Color.parseColor("#D9090D1C"), Color.parseColor("#E605060D") }
+        );
+        pillBg.setCornerRadius(dp(14));
+        pillBg.setStroke(dp(1), Color.parseColor("#9900F0FF"));
+        hudPillView.setBackground(pillBg);
+
+        tvHeader = new TextView(this);
+        tvHeader.setText("● ARCHITECT • C-RANK • RUSHER");
+        tvHeader.setTextColor(Color.parseColor("#00F0FF"));
+        tvHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        tvHeader.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+
+        tvDirective = new TextView(this);
+        tvDirective.setText("System Active — Focus: Sub-400ms Gloo & Headshot Drag");
+        tvDirective.setTextColor(Color.parseColor("#F8FAFC"));
+        tvDirective.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tvDirective.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tvDirective.setMaxLines(2);
+
+        tvQuest = new TextView(this);
+        tvQuest.setText("QUEST: Secure 10 SMG Entry Frags (+140 XP)");
+        tvQuest.setTextColor(Color.parseColor("#FBBF24"));
+        tvQuest.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        tvQuest.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
+        tvQuest.setMaxLines(1);
+
+        hudPillView.addView(tvHeader);
+        hudPillView.addView(tvDirective);
+        hudPillView.addView(tvQuest);
+
+        pillParams = new WindowManager.LayoutParams(
+            dp(262),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        );
+        pillParams.gravity = Gravity.TOP | Gravity.START;
+        pillParams.x = dp(12);
+        pillParams.y = dp(34);
+
+        // 2. DRAGGABLE 42dp FLOATING SYSTEM ORB (Tap = Hide/Show HUD | Long-Press = Exit HUD)
+        orbView = new TextView(this);
+        orbView.setText("TX");
+        orbView.setGravity(Gravity.CENTER);
+        orbView.setTextColor(Color.parseColor("#00F0FF"));
+        orbView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        orbView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+
+        GradientDrawable orbBg = new GradientDrawable();
+        orbBg.setShape(GradientDrawable.OVAL);
+        orbBg.setColor(Color.parseColor("#E60A0E1E"));
+        orbBg.setStroke(dp(2), Color.parseColor("#00F0FF"));
+        orbView.setBackground(orbBg);
+
+        orbParams = new WindowManager.LayoutParams(
+            dp(42),
+            dp(42),
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        );
+        orbParams.gravity = Gravity.TOP | Gravity.END;
+        orbParams.x = dp(12);
+        orbParams.y = dp(120);
+
+        orbView.setOnTouchListener(new View.OnTouchListener() {
+            private int startX, startY;
+            private float touchX, touchY;
+            private long downAt;
+            private boolean moved;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                switch (ev.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = orbParams.x;
+                        startY = orbParams.y;
+                        touchX = ev.getRawX();
+                        touchY = ev.getRawY();
+                        downAt = System.currentTimeMillis();
+                        moved = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = Math.round(touchX - ev.getRawX());
+                        int dy = Math.round(ev.getRawY() - touchY);
+                        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+                        orbParams.x = Math.max(0, startX + dx);
+                        orbParams.y = Math.max(dp(24), startY + dy);
+                        try { wm.updateViewLayout(orbView, orbParams); } catch (Exception ignored) {}
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        long held = System.currentTimeMillis() - downAt;
+                        if (!moved && held >= 650) {
+                            stopSelf();
+                        } else if (!moved) {
+                            pillVisible = !pillVisible;
+                            hudPillView.setVisibility(pillVisible ? View.VISIBLE : View.GONE);
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
+
+        try {
+            wm.addView(hudPillView, pillParams);
+            wm.addView(orbView, orbParams);
+        } catch (Exception ignored) {
+            stopSelf();
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) return START_STICKY;
+        String action = intent.getAction();
+        if (ACTION_STOP.equals(action)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_START.equals(action) || ACTION_UPDATE.equals(action)) {
+            String header = intent.getStringExtra("header");
+            String directive = intent.getStringExtra("directive");
+            String quest = intent.getStringExtra("quest");
+            boolean urgent = intent.getBooleanExtra("urgent", false);
+            if (header != null && tvHeader != null) tvHeader.setText(header);
+            if (directive != null && tvDirective != null) tvDirective.setText(directive);
+            if (quest != null && tvQuest != null) {
+                tvQuest.setText(quest);
+                tvQuest.setTextColor(Color.parseColor(urgent ? "#FB7185" : "#FBBF24"));
+            }
+        }
+        if (ACTION_SPEAK.equals(action) || intent.hasExtra("speak_text")) {
+            String speakText = intent.getStringExtra("speak_text");
+            String lang = intent.getStringExtra("lang");
+            if (speakText != null && !speakText.isEmpty() && ttsReady && tts != null) {
+                try {
+                    if ("hi".equals(lang)) tts.setLanguage(new Locale("hi", "IN"));
+                    else if ("ta".equals(lang)) tts.setLanguage(new Locale("ta", "IN"));
+                    else tts.setLanguage(new Locale("en", "IN"));
+                    tts.speak(speakText, TextToSpeech.QUEUE_FLUSH, null, "tx_coach_" + System.currentTimeMillis());
+                } catch (Exception ignored) {}
+            }
+        }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        isRunning = false;
+        try { if (hudPillView != null && wm != null) wm.removeView(hudPillView); } catch (Exception ignored) {}
+        try { if (orbView != null && wm != null) wm.removeView(orbView); } catch (Exception ignored) {}
+        try { if (tts != null) { tts.stop(); tts.shutdown(); } } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
+`;
+
+  fs.writeFileSync(path.join(javaDir, "TournyxOverlayService.java"), serviceCode, "utf8");
+  console.log("[patch-native] Generated TournyxOverlayService.java (Zero-Injection Click-Through HUD)");
+}
 function main() {
   const target = String(process.argv[2] || "all").trim().toLowerCase();
   if (target === "android" || target === "all") {
