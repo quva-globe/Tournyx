@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" style="color-scheme: dark; background-color: #090A0F;">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#090A0F">
+  <title>Tournyx Architect 3.0 — Esports Player System</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@600;700;800&family=Orbitron:wght@700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Inter"', "sans-serif"],
+            orbitron: ['"Orbitron"', "sans-serif"],
+            mono: ['"JetBrains Mono"', "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --sys-bg: #090A0F;
+      --sys-cyan: #00F0FF;
+      --sys-blue: #38BDF8;
+      --sys-violet: #8B5CF6;
+      --sys-emerald: #10B981;
+      --sys-gold: #F59E0B;
+      --sys-crimson: #F43F5E;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--sys-bg);
+      color: #F8FAFC;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle Holographic Cyber Grid Backdrop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 82% 84%, rgba(139, 92, 246, 0.14) 0%, transparent 46%),
+        linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+    }
+
+    /* System Holographic Glass Cards */
+    .sys-panel {
+      position: relative;
+      background: linear-gradient(155deg, rgba(16, 20, 38, 0.84) 0%, rgba(9, 10, 18, 0.94) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        0 0 24px -10px rgba(0, 240, 255, 0.22);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .sys-panel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(0, 240, 255, 0.05) 0%, transparent 24%);
+    }
+
+    .sys-inset {
+      background: rgba(5, 7, 14, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .sys-frame-monarch {
+      border-color: rgba(139, 92, 246, 0.72) !important;
+      box-shadow: 0 0 28px -4px rgba(139, 92, 246, 0.52), inset 0 0 18px rgba(0, 240, 255, 0.12) !important;
+    }
+
+    /* Animated Indian Flag Tricolor Brand Badge */
+    @keyframes txIndiaFlagWave {
+      0%   { background-position: 50% 0%; }
+      100% { background-position: 50% 200%; }
+    }
+    .tx-in-tricolor {
+      display: inline-block;
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      background-image: linear-gradient(180deg, #FF9933 0%, #FF9933 18%, #FFFFFF 34%, #FFFFFF 48%, #138808 66%, #22C55E 82%, #FF9933 100%);
+      background-size: 100% 200%;
+      background-repeat: repeat-y;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      animation: txIndiaFlagWave 2.4s linear infinite;
+    }
+
+    /* Neon Green Stat Upgrade Flash (Triggered by Realtime WebSocket) */
+    @keyframes statFlashGreen {
+      0%   { color: #FFFFFF; background: rgba(16, 185, 129, 0.42); border-color: #10B981; transform: scale(1.05); box-shadow: 0 0 22px rgba(16, 185, 129, 0.7); }
+      65%  { color: #34D399; background: rgba(16, 185, 129, 0.22); border-color: #10B981; transform: scale(1.01); }
+      100% { color: #F8FAFC; background: rgba(5, 7, 14, 0.78); border-color: rgba(255, 255, 255, 0.08); transform: scale(1); box-shadow: none; }
+    }
+    .stat-flash-up {
+      animation: statFlashGreen 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Hidden Quest Aggressive Golden Loot Crate Flash */
+    @keyframes goldenCratePulse {
+      0%, 100% {
+        border-color: rgba(245, 158, 11, 0.95);
+        box-shadow: 0 0 18px rgba(245, 158, 11, 0.45), inset 0 0 14px rgba(245, 158, 11, 0.18);
+        transform: scale(1);
+      }
+      50% {
+        border-color: #FDE68A;
+        box-shadow: 0 0 36px rgba(251, 191, 36, 0.92), inset 0 0 26px rgba(245, 158, 11, 0.36);
+        transform: scale(1.02);
+      }
+    }
+    .golden-crate-flash {
+      animation: goldenCratePulse 1.15s ease-in-out infinite !important;
+      background: linear-gradient(145deg, rgba(66, 38, 6, 0.85), rgba(14, 12, 22, 0.95)) !important;
+    }
+
+    /* Role Pills & Primary CTA */
+    .role-btn {
+      transition: all 0.18s ease;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .role-btn.is-active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.32), rgba(0, 240, 255, 0.22));
+      border-color: #00F0FF;
+      box-shadow: 0 0 18px -4px rgba(0, 240, 255, 0.45);
+      color: #FFFFFF;
+    }
+
+    .btn-sys-cyan {
+      background: linear-gradient(135deg, #00F0FF 0%, #38BDF8 50%, #8B5CF6 100%);
+      color: #050508;
+      font-weight: 900;
+      box-shadow: 0 10px 26px -6px rgba(0, 240, 255, 0.55);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .btn-sys-cyan:hover { filter: brightness(1.08); }
+    .btn-sys-cyan:active { transform: scale(0.97); }
+
+    .btn-sys-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #E2E8F0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .btn-sys-ghost:hover { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.10); }
+
+    /* Awakening Modal */
+    #awakeningModal {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(4, 6, 14, 0.84);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      transition: opacity 0.36s ease, visibility 0.36s ease;
+    }
+    #awakeningModal.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .sys-input {
+      width: 100%;
+      background: rgba(5, 7, 15, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #FFFFFF;
+      font-size: 13px;
+      outline: none;
+    }
+    .sys-input:focus { border-color: #00F0FF; box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.18); }
+
+    .tx-num { font-variant-numeric: tabular-nums; }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.30); border-radius: 9999px; }
+  </style>
+</head>
+<body class="relative min-h-dvh pb-24 lg:pb-10">
+
+  <!-- =========================================================================
+       OFFLINE RECONNECTING BANNER (SLIDE 20)
+       ========================================================================= -->
+  <div id="offlineSystemBanner" class="hidden fixed top-0 inset-x-0 z-[8000] bg-amber-500/20 border-b border-amber-400/50 backdrop-blur-md px-4 py-2 text-center font-mono text-xs font-bold text-amber-200">
+    <i class="fa-solid fa-satellite-dish fa-fade mr-1.5"></i> Reconnecting to System... Showing cached HUD telemetry
+  </div>
+
+  <!-- =========================================================================
+       THE "AWAKENING" INITIALIZATION MODAL (SLIDE 09)
+       ========================================================================= -->
+  <div id="awakeningModal" role="dialog" aria-modal="true" aria-label="Tournyx System Awakening">
+    <div class="sys-panel w-full max-w-md rounded-3xl p-6 sm:p-8 text-center space-y-5 border-[#00F0FF]/55">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00F0FF]/12 border border-[#00F0FF]/45 font-mono text-[10.5px] font-bold tracking-widest text-[#00F0FF] uppercase">
+        <span class="w-2 h-2 rounded-full bg-[#00F0FF] animate-ping"></span>
+        SYSTEM NOTIFICATION
+      </div>
+
+      <div class="space-y-2">
+        <h1 class="font-orbitron text-2xl sm:text-3xl font-black tracking-wider text-white">
+          TOURNYX <span class="text-[#00F0FF]">ARCHITECT</span>
+        </h1>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          You have acquired the qualifications to train as a <strong class="text-white">Pro Esports Athlete</strong>. Will you awaken your Player System?
+        </p>
+      </div>
+
+      <!-- Optional Quick Hunter ID Input (Auto-Filled if Signed into Tournyx) -->
+      <div id="awakenIdentityBox" class="sys-inset rounded-2xl p-3.5 text-left space-y-2.5">
+        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+          <span>HUNTER DOSSIER</span>
+          <span id="awakenAuthBadge" class="text-[#10B981]">SYNCED</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="awakenNameInp" type="text" placeholder="Your IGN (e.g. WH King)" class="sys-input font-semibold" />
+          <select id="awakenRoleInp" class="sys-input font-semibold">
+            <option value="Rusher">Role: Rusher</option>
+            <option value="Sniper">Role: Sniper</option>
+            <option value="Support">Role: Support</option>
+            <option value="IGL">Role: IGL</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Neon Cyan Progress Sequence (0% -> 100%) -->
+      <div id="awakenProgressWrap" class="hidden space-y-2">
+        <div class="flex items-center justify-between font-mono text-xs">
+          <span id="awakenStatusText" class="text-[#00F0FF] font-bold tracking-wider">SYSTEM INITIALIZING...</span>
+          <span id="awakenPctText" class="tx-num text-white font-black">0%</span>
+        </div>
+        <div class="h-3 w-full rounded-full bg-slate-900 border border-[#00F0FF]/35 overflow-hidden p-0.5">
+          <div id="awakenProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#00F0FF] via-[#38BDF8] to-[#8B5CF6] shadow-[0_0_16px_#00F0FF] transition-all duration-75"></div>
+        </div>
+      </div>
+
+      <button id="btnOpenSystem" type="button" onclick="triggerAwakeningSequence()"
+        class="btn-sys-cyan w-full min-h-[50px] rounded-2xl font-orbitron text-sm tracking-widest uppercase">
+        [ OPEN SYSTEM ]
+      </button>
+
+      <p class="font-mono text-[10px] text-slate-400">
+        REALTIME POSTGRES • &lt;15MS EDGE SCORING • ANTI-CHEAT LOCKED
+      </p>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TOP COMMAND HEADER
+       ========================================================================= -->
+  <header class="sticky top-0 z-40 bg-[#090A0F]/88 backdrop-blur-xl border-b border-[#38BDF8]/20">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-15 min-h-[58px] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="goBackToArena()" title="Return to Tournyx Arena"
+          class="btn-sys-ghost w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0">
+          <i class="fa-solid fa-arrow-left text-xs"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="font-orbitron text-xs sm:text-sm font-black tracking-wider text-white">TOURNYX<span class="text-[#38BDF8]">.</span><span class="tx-in-tricolor">IN</span></span>
+            <span class="px-1.5 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/40 font-mono text-[9px] font-black text-[#00F0FF] uppercase">ENGINE 3.0</span>
+          </div>
+          <div class="flex items-center gap-1.5 font-mono text-[10px] text-slate-400">
+            <span id="wsStatusDot" class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <span id="wsStatusLabel" class="truncate">SYSTEM ACTIVE • REALTIME</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button type="button" onclick="openTelemetryModal()"
+          class="btn-sys-cyan h-9 px-3 sm:px-4 rounded-xl font-orbitron text-[10.5px] sm:text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-satellite-dish"></i>
+          <span>Log Match</span>
+        </button>
+        <button type="button" onclick="replayAwakening()" title="Replay Awakening"
+          class="btn-sys-ghost w-9 h-9 rounded-xl flex items-center justify-center">
+          <i class="fa-solid fa-power-off text-xs text-[#00F0FF]"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       MAIN 8-MODULE SOLO LEVELING HUD GRID (SLIDE 10)
+       ========================================================================= -->
+  <main class="relative z-10 max-w-7xl mx-auto px-3 sm:px-5 pt-4 sm:pt-6 space-y-4">
+
+    <!-- HERO HUNTER STATUS STRIP -->
+    <section id="hunterHeroCard" class="sys-panel rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div id="hunterRankCrest"
+          class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#00F0FF]/25 via-[#8B5CF6]/25 to-[#090A0F] border-2 border-[#00F0FF] flex flex-col items-center justify-center flex-shrink-0 shadow-[0_0_24px_rgba(0,240,255,0.35)]">
+          <span class="font-mono text-[9px] text-[#00F0FF] font-bold">RANK</span>
+          <span id="hunter-rank-badge" class="font-orbitron text-lg font-black text-white leading-none">C</span>
+        </div>
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="hunter-name-display" class="font-orbitron text-lg sm:text-xl font-black text-white truncate">HUNTER</h2>
+            <span id="hunter-job-badge" class="px-2 py-0.5 rounded-md bg-[#8B5CF6]/25 border border-[#8B5CF6]/55 font-mono text-[10px] font-bold text-[#C4B5FD] uppercase">Shadow Initiate</span>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap font-mono text-[11px] text-slate-300">
+            <span>LVL <strong id="hunter-level-display" class="tx-num text-[#00F0FF]">1</strong></span>
+            <span>•</span>
+            <span>ROLE <strong id="hunter-role-display" class="text-[#FBBF24]">Rusher</strong></span>
+            <span>•</span>
+            <span>STREAK <strong id="hunter-streak-display" class="tx-num text-[#10B981]">0W</strong></span>
+          </div>
+          <div class="w-full max-w-xs h-2 rounded-full bg-slate-900 border border-white/10 overflow-hidden">
+            <div id="hunter-xp-bar" class="h-full w-[20%] bg-gradient-to-r from-[#8B5CF6] to-[#00F0FF] transition-all duration-500"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 lg:min-w-[380px]">
+        <div class="sys-inset rounded-2xl p-3 text-center">
+          <span class="font-mono text-[9.5px] text-slate-400 uppercase block">Power Level</span>
+          <span id="power-level-display" class="tx-num font-orbitron text-xl sm:text-2xl font-black text-[#00F0FF]">3,120</span>
+        </div>
+        <div class="sys-inset rounded-2xl p-3 text-center">
+          <span class="font-mono text-[9.5px] text-slate-400 uppercase block">System XP</span>
+          <span id="system-xp-display" class="tx-num font-orbitron text-xl sm:text-2xl font-black text-[#C4B5FD]">0</span>
+        </div>
+        <div class="col-span-2 sm:col-span-1 sys-inset rounded-2xl p-3 text-center">
+          <span class="font-mono text-[9.5px] text-slate-400 uppercase block">Tournyx PTS</span>
+          <span id="wallet-pts-display" class="tx-num font-orbitron text-xl sm:text-2xl font-black text-[#FBBF24]">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8-MODULE RESPONSIVE GRID -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- MODULE 1: PLAYER ANALYSIS & LIVE RADAR GRAPH (COLS 1–5) -->
+      <section id="mod-analysis" class="lg:col-span-5 sys-panel rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold text-[#00F0FF] uppercase tracking-widest">MODULE 01</span>
+            <h3 class="font-orbitron text-sm sm:text-base font-extrabold text-white">Player Analysis Radar</h3>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-[#8B5CF6]/18 border border-[#8B5CF6]/40 font-mono text-[10px] text-[#C4B5FD]">LIVE WS</span>
+        </div>
+
+        <div class="relative w-full h-[250px] sm:h-[270px] flex items-center justify-center">
+          <canvas id="playerRadarChart"></canvas>
+        </div>
+
+        <!-- 5 Weighted Attributes (Flash Neon Green on WebSocket Upgrade) -->
+        <div class="grid grid-cols-5 gap-1.5 text-center">
+          <div id="stat-card-lethality" class="sys-inset rounded-xl p-2 transition-all">
+            <span class="font-mono text-[9px] text-slate-400 block">LETH</span>
+            <strong id="stat-val-lethality" class="tx-num text-sm font-black text-white">42</strong>
+            <span id="stat-delta-lethality" class="font-mono text-[9px] text-[#10B981] block h-3"></span>
+          </div>
+          <div id="stat-card-perception" class="sys-inset rounded-xl p-2 transition-all">
+            <span class="font-mono text-[9px] text-slate-400 block">PERC</span>
+            <strong id="stat-val-perception" class="tx-num text-sm font-black text-white">40</strong>
+            <span id="stat-delta-perception" class="font-mono text-[9px] text-[#10B981] block h-3"></span>
+          </div>
+          <div id="stat-card-endurance" class="sys-inset rounded-xl p-2 transition-all">
+            <span class="font-mono text-[9px] text-slate-400 block">ENDU</span>
+            <strong id="stat-val-endurance" class="tx-num text-sm font-black text-white">45</strong>
+            <span id="stat-delta-endurance" class="font-mono text-[9px] text-[#10B981] block h-3"></span>
+          </div>
+          <div id="stat-card-agility" class="sys-inset rounded-xl p-2 transition-all">
+            <span class="font-mono text-[9px] text-slate-400 block">AGIL</span>
+            <strong id="stat-val-agility" class="tx-num text-sm font-black text-white">41</strong>
+            <span id="stat-delta-agility" class="font-mono text-[9px] text-[#10B981] block h-3"></span>
+          </div>
+          <div id="stat-card-tactics" class="sys-inset rounded-xl p-2 transition-all">
+            <span class="font-mono text-[9px] text-slate-400 block">TACT</span>
+            <strong id="stat-val-tactics" class="tx-num text-sm font-black text-white">44</strong>
+            <span id="stat-delta-tactics" class="font-mono text-[9px] text-[#10B981] block h-3"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE 2: TODAY'S ADAPTIVE TASKS (COLS 6–12) -->
+      <section id="mod-tasks" class="lg:col-span-7 sys-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="font-mono text-[10px] font-bold text-[#00F0FF] uppercase tracking-widest">MODULE 02</span>
+              <h3 class="font-orbitron text-sm sm:text-base font-extrabold text-white">Today's System Directives</h3>
+            </div>
+            <span id="tasksCountPill" class="tx-num px-2.5 py-1 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/35 font-mono text-[10.5px] font-bold text-[#00F0FF]">0 ACTIVE</span>
+          </div>
+
+          <div id="tasksListContainer" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+            <div class="sys-inset rounded-2xl p-6 text-center font-mono text-xs text-slate-400">
+              Awaken your System to load adaptive drills...
+            </div>
+          </div>
+        </div>
+
+        <!-- MODULE 4 EMBEDDED QUICK-SWITCH: ROLE MASTERY PATHWAYS (SLIDE 17 & 27) -->
+        <div id="mod-role" class="pt-3 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase tracking-widest">MODULE 04 • ROLE MASTERY PATHWAY</span>
+            <span class="font-mono text-[10px] text-slate-400">Instant Quest Recalibration</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-role="Rusher" onclick="switchPlayerRole('Rusher')" class="role-btn is-active rounded-xl p-2.5 text-left">
+              <div class="font-orbitron text-xs font-extrabold text-white"><i class="fa-solid fa-bolt text-[#FBBF24] mr-1"></i>Rusher</div>
+              <div class="font-mono text-[9.5px] text-slate-400 mt-0.5">SMG • Entry Frags</div>
+            </button>
+            <button type="button" data-role="Sniper" onclick="switchPlayerRole('Sniper')" class="role-btn rounded-xl p-2.5 text-left">
+              <div class="font-orbitron text-xs font-extrabold text-white"><i class="fa-solid fa-crosshairs text-[#00F0FF] mr-1"></i>Sniper</div>
+              <div class="font-mono text-[9.5px] text-slate-400 mt-0.5">Long Range • 1st Shot</div>
+            </button>
+            <button type="button" data-role="Support" onclick="switchPlayerRole('Support')" class="role-btn rounded-xl p-2.5 text-left">
+              <div class="font-orbitron text-xs font-extrabold text-white"><i class="fa-solid fa-shield-heart text-[#10B981] mr-1"></i>Support</div>
+              <div class="font-mono text-[9.5px] text-slate-400 mt-0.5">Utility • Fast Revives</div>
+            </button>
+            <button type="button" data-role="IGL" onclick="switchPlayerRole('IGL')" class="role-btn rounded-xl p-2.5 text-left">
+              <div class="font-orbitron text-xs font-extrabold text-white"><i class="fa-solid fa-chess-king text-[#C4B5FD] mr-1"></i>IGL</div>
+              <div class="font-mono text-[9.5px] text-slate-400 mt-0.5">Zones • Placement</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE 3: AI ARCHITECT RECS (COLS 1–6) -->
+      <section id="mod-ai" class="lg:col-span-6 sys-panel rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold text-[#00F0FF] uppercase tracking-widest">MODULE 03</span>
+            <h3 class="font-orbitron text-sm sm:text-base font-extrabold text-white">AI Architect Coaching</h3>
+          </div>
+          <span id="weakestStatPill" class="px-2.5 py-1 rounded-lg bg-[#F43F5E]/15 border border-[#F43F5E]/40 font-mono text-[10px] font-bold text-[#FDA4AF] uppercase">WEAKEST: ANALYZING</span>
+        </div>
+
+        <div class="sys-inset rounded-2xl p-4 border-l-4 border-[#00F0FF] space-y-2">
+          <div class="flex items-center gap-2 font-mono text-[10.5px] font-bold text-[#00F0FF]">
+            <i class="fa-solid fa-microchip"></i>
+            <span>LIVE TACTICAL DIRECTIVE</span>
+          </div>
+          <p id="aiRecommendationText" class="text-sm text-slate-200 leading-relaxed">
+            Log your latest scrim telemetry to unlock personalized AI coaching targeting your absolute lowest combat stat.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="openTelemetryModal()" class="btn-sys-ghost min-h-[42px] rounded-xl font-mono text-xs font-bold text-[#00F0FF]">
+            <i class="fa-solid fa-chart-line mr-1.5"></i>Submit Match Stats
+          </button>
+          <button type="button" onclick="enableSystemAlerts()" class="btn-sys-ghost min-h-[42px] rounded-xl font-mono text-xs font-bold text-[#FBBF24]">
+            <i class="fa-solid fa-bell mr-1.5"></i>Enable Urgent Alerts
+          </button>
+        </div>
+      </section>
+
+      <!-- MODULE 6 & 7: WALLET, MYSTERY CRATE RNG & HIDDEN QUESTS (COLS 7–12) -->
+      <section id="mod-wallet" class="lg:col-span-6 sys-panel rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold text-[#FBBF24] uppercase tracking-widest">MODULES 06 &amp; 07</span>
+            <h3 class="font-orbitron text-sm sm:text-base font-extrabold text-white">Hidden Quests &amp; Mystery Vault</h3>
+          </div>
+          <span id="cratesCountBadge" class="tx-num px-2.5 py-1 rounded-lg bg-[#F59E0B]/18 border border-[#F59E0B]/45 font-mono text-[10.5px] font-black text-[#FBBF24]">1 CRATE</span>
+        </div>
+
+        <!-- Hidden Quest Flashing Golden Loot Box Trigger (Slide 19 & 30) -->
+        <div id="hiddenQuestCard" class="sys-inset rounded-2xl p-4 flex items-center justify-between gap-3 transition-all">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-[#F59E0B]/16 border border-[#F59E0B]/45 flex items-center justify-center text-xl text-[#FBBF24] flex-shrink-0">
+              <i class="fa-solid fa-box-open"></i>
+            </div>
+            <div class="min-w-0">
+              <div id="hiddenQuestTitle" class="font-orbitron text-xs sm:text-sm font-extrabold text-white truncate">Hidden Monarch Trial</div>
+              <p id="hiddenQuestDesc" class="font-mono text-[10.5px] text-slate-400 mt-0.5">Hit a 5-Match Win Streak to trigger a secret Golden Crate quest.</p>
+            </div>
+          </div>
+          <button id="btnOpenCrate" type="button" onclick="openMysteryCrate()"
+            class="btn-sys-cyan min-h-[42px] px-3.5 rounded-xl font-orbitron text-[11px] uppercase flex-shrink-0">
+            Open Crate
+          </button>
+        </div>
+
+        <div id="crateDropResult" class="hidden rounded-xl p-3 bg-[#10B981]/15 border border-[#10B981]/45 font-mono text-xs text-[#34D399]"></div>
+
+        <div class="grid grid-cols-3 gap-2 text-center font-mono text-[10px]">
+          <div class="sys-inset rounded-xl p-2"><span class="text-slate-400 block">RARE</span><strong class="text-[#38BDF8]">80% XP</strong></div>
+          <div class="sys-inset rounded-xl p-2"><span class="text-slate-400 block">EPIC</span><strong class="text-[#C4B5FD]">15% FRAME</strong></div>
+          <div class="sys-inset rounded-xl p-2"><span class="text-slate-400 block">MYTHIC</span><strong class="text-[#FBBF24]">5% PASS</strong></div>
+        </div>
+      </section>
+
+      <!-- MODULE 5: PLAYER EVOLUTION & BENCHMARK LEADERBOARD (COLS 1–6) -->
+      <section id="mod-evolution" class="lg:col-span-6 sys-panel rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold text-[#C4B5FD] uppercase tracking-widest">MODULE 05</span>
+            <h3 class="font-orbitron text-sm sm:text-base font-extrabold text-white">Hunter Evolution &amp; Ranks</h3>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400">E → MONARCH</span>
+        </div>
+
+        <div id="evolutionRankTrack" class="grid grid-cols-7 gap-1 text-center font-mono text-[9.5px]"></div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between font-mono text-[10px] text-slate-400 uppercase">
+            <span>Live Hunter Leaderboard</span>
+            <span class="text-[#00F0FF]">Power Level</span>
+          </div>
+          <div id="leaderboardContainer" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- MODULE 8: SYSTEM LOG TERMINAL (COLS 7–12) -->
+      <section id="mod-log" class="lg:col-span-6 sys-panel rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold text-[#10B981] uppercase tracking-widest">MODULE 08</span>
+            <h3 class="font-orbitron text-sm sm:text-base font-extrabold text-white">System Event Terminal</h3>
+          </div>
+          <span id="engineModePill" class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9.5px] text-slate-300">DIRECT RPC</span>
+        </div>
+        <div id="systemLogFeed" class="sys-inset rounded-2xl p-3.5 h-[265px] overflow-y-auto font-mono text-[11px] space-y-2 leading-relaxed">
+          <div class="text-[#00F0FF]">[SYSTEM] Awaiting Awakening initialization...</div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       MATCH TELEMETRY SUBMISSION & ANTI-CHEAT TESTER MODAL
+       ========================================================================= -->
+  <div id="telemetryModal" class="hidden fixed inset-0 z-[8500] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="sys-panel w-full max-w-lg rounded-3xl p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="font-mono text-[10px] text-[#00F0FF] font-bold uppercase">EDGE SCORING ENGINE</span>
+          <h3 class="font-orbitron text-base font-black text-white">Submit Match Telemetry</h3>
+        </div>
+        <button type="button" onclick="closeTelemetryModal()" class="btn-sys-ghost w-9 h-9 rounded-xl">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="telemetryForm" onsubmit="submitMatchTelemetry(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Game</label>
+            <select id="tmGame" class="sys-input">
+              <option value="Free Fire MAX">Free Fire MAX</option>
+              <option value="BGMI">BGMI</option>
+              <option value="COD Mobile">COD Mobile</option>
+              <option value="Valorant">Valorant</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Result</label>
+            <select id="tmWon" class="sys-input">
+              <option value="true">Booyah / Victory</option>
+              <option value="false">Defeat / Eliminated</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Kills</label>
+            <input id="tmKills" type="number" value="9" min="0" max="99" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Headshots</label>
+            <input id="tmHeadshots" type="number" value="5" min="0" max="99" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Damage</label>
+            <input id="tmDamage" type="number" value="2850" min="0" max="25000" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Accuracy (%)</label>
+            <input id="tmAccuracy" type="number" value="44" min="0" max="100" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Survival (Seconds)</label>
+            <input id="tmSurvival" type="number" value="780" min="10" max="2400" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Gloo Wall Speed (ms)</label>
+            <input id="tmGloo" type="number" value="340" min="100" max="1500" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Assists</label>
+            <input id="tmAssists" type="number" value="3" min="0" max="30" class="sys-input tx-num" />
+          </div>
+          <div>
+            <label class="font-mono text-[10px] text-slate-400 uppercase block mb-1">Revives</label>
+            <input id="tmRevives" type="number" value="2" min="0" max="20" class="sys-input tx-num" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 sys-inset rounded-xl px-3 py-2.5 cursor-pointer">
+          <input id="tmDemoBypass" type="checkbox" checked class="accent-[#00F0FF] w-4 h-4" />
+          <span class="font-mono text-[11px] text-slate-300">Testing Mode (Bypass 5-min anti-spam cooldown)</span>
+        </label>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="fillPresetAimDrop()" class="btn-sys-ghost min-h-[38px] rounded-xl font-mono text-[10.5px] text-[#FDA4AF]">
+            Test Urgent Quest
+          </button>
+          <button type="button" onclick="fillPresetCheatSpike()" class="btn-sys-ghost min-h-[38px] rounded-xl font-mono text-[10.5px] text-[#FBBF24]">
+            Test Anti-Cheat Block
+          </button>
+        </div>
+
+        <button id="btnSubmitTelemetry" type="submit" class="btn-sys-cyan w-full min-h-[46px] rounded-2xl font-orbitron text-xs tracking-wider uppercase">
+          Process Telemetry &amp; Update Radar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLOATING SYSTEM TOAST -->
+  <div id="sysToast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[9500] max-w-[92vw] px-4 py-3 rounded-2xl bg-[#0D1124]/95 border border-[#00F0FF]/55 shadow-2xl font-mono text-xs text-white flex items-center gap-2.5"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================================
+      // CONFIGURATION (OPTIONAL: PASTE YOUR CLOUDFLARE WORKER URL BELOW)
+      // Leave blank "" to run seamlessly via direct Supabase RPCs right away!
+      // =========================================================================
+      const ENGINE_WORKER_URL = ""; // e.g. "https://tournyx-web-scoring.yourname.workers.dev"
+      const SUPABASE_URL = "https://zuatrwfrejnwfnldqqgy.supabase.co";
+      const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1YXRyd2ZyZWpud2ZubGRxcWd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNDE5NjEsImV4cCI6MjA5OTYxNzk2MX0.zcJO4Es-DnuUKR-L_Eu44xIwmz4PxsFVCgs-t492t1g";
+      const CACHE_KEY = "tx_architect_hud_cache_v3";
+
+      const RANK_LADDER = [
+        { code: "E", label: "E-RANK", min: 0 },
+        { code: "D", label: "D-RANK", min: 1500 },
+        { code: "C", label: "C-RANK", min: 3000 },
+        { code: "B", label: "B-RANK", min: 5000 },
+        { code: "A", label: "A-RANK", min: 7000 },
+        { code: "S", label: "S-RANK", min: 9000 },
+        { code: "M", label: "MONARCH", min: 12000 }
+      ];
+
+      let sb = null;
+      let radarChart = null;
+      let realtimeChannel = null;
+      let playerKey = "";
+      let activeProfile = null;
+      let activeStats = { lethality: 42, perception: 40, endurance: 45, agility: 41, tactics: 44 };
+      let activeTasks = [];
+      let activeLogs = [];
+      let toastTimer = null;
+
+      function escapeHtml(s) {
+        return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function showToast(msg, isError = false) {
+        const el = document.getElementById("sysToast");
+        if (!el) return;
+        el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-[9500] max-w-[92vw] px-4 py-3 rounded-2xl bg-[#0D1124]/95 border ${isError ? "border-[#F43F5E]/70 text-[#FDA4AF]" : "border-[#00F0FF]/55 text-white"} shadow-2xl font-mono text-xs flex items-center gap-2.5`;
+        el.innerHTML = `<i class="fa-solid ${isError ? "fa-triangle-exclamation text-[#F43F5E]" : "fa-bolt text-[#00F0FF]"}"></i><span>${escapeHtml(msg)}</span>`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add("hidden"), 3800);
+      }
+
+      function getTournyxUser() {
+        try {
+          const raw = localStorage.getItem("tournyx_user");
+          if (raw && raw !== "null" && raw !== "undefined") return JSON.parse(raw);
+        } catch (e) {}
+        return null;
+      }
+
+      function initSupabaseClient() {
+        if (sb) return sb;
+        if (!window.supabase) return null;
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: { persistSession: false }
+        });
+        return sb;
+      }
+
+      // Unified Transport: Uses Cloudflare Edge Worker if configured, else Direct Supabase RPC
+      async function callEngineApi(endpoint, rpcName, rpcParams, workerBody) {
+        const modePill = document.getElementById("engineModePill");
+        if (ENGINE_WORKER_URL && ENGINE_WORKER_URL.startsWith("http")) {
+          if (modePill) modePill.textContent = "EDGE WORKER <15MS";
+          const resp = await fetch(`${ENGINE_WORKER_URL.replace(/\/+$/, "")}${endpoint}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(workerBody)
+          });
+          return await resp.json();
+        }
+        if (modePill) modePill.textContent = "SUPABASE RPC LIVE";
+        const client = initSupabaseClient();
+        if (!client) return { ok: false, error: "Supabase SDK still loading..." };
+        const { data, error } = await client.rpc(rpcName, rpcParams);
+        if (error) return { ok: false, error: error.message };
+        return data;
+      }
+
+      // =========================================================================
+      // CHART.JS NEON RADAR GRAPH (TRANSPARENT BG, PURPLE WEB, CYAN POLYGON)
+      // =========================================================================
+      function renderRadarChart(statsObj) {
+        const canvas = document.getElementById("playerRadarChart");
+        if (!canvas || typeof window.Chart === "undefined") return;
+        const vals = [
+          Number(statsObj.lethality) || 40,
+          Number(statsObj.perception) || 40,
+          Number(statsObj.endurance) || 40,
+          Number(statsObj.agility) || 40,
+          Number(statsObj.tactics) || 40
+        ];
+
+        if (radarChart) {
+          radarChart.data.datasets[0].data = vals;
+          radarChart.update("active");
+          return;
+        }
+
+        radarChart = new window.Chart(canvas.getContext("2d"), {
+          type: "radar",
+          data: {
+            labels: ["Lethality", "Perception", "Endurance", "Agility", "Tactics"],
+            datasets: [{
+              label: "Hunter Stats",
+              data: vals,
+              fill: true,
+              backgroundColor: "rgba(0, 240, 255, 0.24)",
+              borderColor: "#00F0FF",
+              borderWidth: 2.2,
+              pointBackgroundColor: "#FFFFFF",
+              pointBorderColor: "#00F0FF",
+              pointRadius: 4,
+              pointHoverRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 650, easing: "easeOutQuart" },
+            plugins: { legend: { display: false } },
+            scales: {
+              r: {
+                min: 0,
+                max: 100,
+                ticks: { display: false, stepSize: 20 },
+                grid: { color: "rgba(139, 92, 246, 0.34)" },
+                angleLines: { color: "rgba(139, 92, 246, 0.42)" },
+                pointLabels: {
+                  color: "#E2E8F0",
+                  font: { family: "JetBrains Mono", size: 11, weight: "700" }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // =========================================================================
+      // RENDER ALL 8 MODULES + FLASH GREEN ON REALTIME STAT UPGRADES
+      // =========================================================================
+      function renderAllModules(prevStats = null) {
+        if (!activeProfile) return;
+
+        // Hero & Header Metrics
+        const rankStr = String(activeProfile.hunter_rank || "C-RANK");
+        const rankLetter = rankStr.startsWith("MONARCH") ? "M" : rankStr.charAt(0);
+        document.getElementById("hunter-rank-badge").textContent = rankLetter;
+        document.getElementById("hunter-name-display").textContent = String(activeProfile.username || "Hunter").toUpperCase();
+        document.getElementById("hunter-job-badge").textContent = activeProfile.job_class || "Shadow Initiate";
+        document.getElementById("hunter-level-display").textContent = String(activeProfile.level || 1);
+        document.getElementById("hunter-role-display").textContent = activeProfile.active_role || "Rusher";
+        document.getElementById("hunter-streak-display").textContent = `${activeProfile.win_streak || 0}W`;
+        document.getElementById("power-level-display").textContent = Number(activeProfile.power_level || 1000).toLocaleString("en-IN");
+        document.getElementById("system-xp-display").textContent = Number(activeProfile.xp || 0).toLocaleString("en-IN");
+
+        const xpPct = Math.min(100, ((Number(activeProfile.xp) || 0) % 500) / 5);
+        document.getElementById("hunter-xp-bar").style.width = `${Math.max(8, xpPct)}%`;
+
+        const u = getTournyxUser();
+        document.getElementById("wallet-pts-display").textContent = Number(u?.points || 0).toLocaleString("en-IN");
+
+        // Monarch Frame Glow
+        document.getElementById("hunterHeroCard")?.classList.toggle(
+          "sys-frame-monarch",
+          activeProfile.equipped_frame === "monarch_violet_aura"
+        );
+
+        // Module 1: Radar + 5 Stat Tiles (Flash Neon Green if increased!)
+        renderRadarChart(activeStats);
+        ["lethality", "perception", "endurance", "agility", "tactics"].forEach((key) => {
+          const valEl = document.getElementById(`stat-val-${key}`);
+          const deltaEl = document.getElementById(`stat-delta-${key}`);
+          const cardEl = document.getElementById(`stat-card-${key}`);
+          const newVal = Number(activeStats[key]) || 40;
+          const oldVal = prevStats ? Number(prevStats[key]) : newVal;
+
+          if (valEl) valEl.textContent = Math.round(newVal);
+          const diff = Number((newVal - oldVal).toFixed(1));
+          if (prevStats && diff > 0 && cardEl) {
+            cardEl.classList.remove("stat-flash-up");
+            void cardEl.offsetWidth;
+            cardEl.classList.add("stat-flash-up");
+            if (deltaEl) deltaEl.textContent = `+${diff}`;
+          } else if (deltaEl && activeStats.last_delta && Number(activeStats.last_delta[key]) > 0) {
+            deltaEl.textContent = `+${Number(activeStats.last_delta[key]).toFixed(1)}`;
+          }
+        });
+
+        // Module 3: Auto-Compute Weakest Stat for AI Coaching
+        const entries = ["lethality", "perception", "endurance", "agility", "tactics"].map((k) => [k, Number(activeStats[k]) || 40]);
+        entries.sort((a, b) => a[1] - b[1]);
+        const [weakKey, weakVal] = entries[0];
+        document.getElementById("weakestStatPill").textContent = `WEAKEST: ${weakKey.toUpperCase()} (${Math.round(weakVal)})`;
+
+        const aiTips = {
+          agility: `Agility (${weakVal.toFixed(1)}) is your lowest stat. Run 10 mins of instant Gloo Wall / cover snap drills immediately after every peek.`,
+          perception: `Perception (${weakVal.toFixed(1)}) is your bottleneck. Hold crosshair at head height before peeking corners to raise first-shot accuracy.`,
+          lethality: `Lethality (${weakVal.toFixed(1)}) needs a surge. Switch to close-range SMG/Shotgun headshot drag practice for 2 Clash Squad warmups.`,
+          endurance: `Endurance (${weakVal.toFixed(1)}) is lowest. Prioritize early Zone 3 center rotations instead of taking edge-zone third-party fights.`,
+          tactics: `Tactics (${weakVal.toFixed(1)}) can scale fastest. Trade knockdowns with your entry fragger and carry 2 extra utility/revive tools.`
+        };
+        document.getElementById("aiRecommendationText").textContent = aiTips[weakKey];
+
+        // Module 4: Active Role Pill Highlight
+        document.querySelectorAll(".role-btn").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.role === activeProfile.active_role);
+        });
+
+        // Module 2: Today's Adaptive Tasks
+        renderTasksList();
+
+        // Module 6 & 7: Crates & Hidden Quest Golden Flash
+        const crates = Number(activeProfile.crates_available) || 0;
+        document.getElementById("cratesCountBadge").textContent = `${crates} CRATE${crates === 1 ? "" : "S"}`;
+        const hCard = document.getElementById("hiddenQuestCard");
+        const isHiddenLive = Boolean(activeProfile.hidden_quest_unlocked);
+        if (hCard) hCard.classList.toggle("golden-crate-flash", isHiddenLive);
+        document.getElementById("hiddenQuestTitle").textContent = isHiddenLive
+          ? "★ HIDDEN MONARCH QUEST ACTIVE!"
+          : `Hidden Monarch Trial (${activeProfile.win_streak || 0}/5 Streak)`;
+        document.getElementById("hiddenQuestDesc").textContent = isHiddenLive
+          ? "Golden Loot Crate unlocked! Open your crate now or complete the Hidden Quest above."
+          : "Reach a 5-Match Win Streak to unlock a Golden Loot Crate & +500 System XP.";
+
+        // Module 5: Evolution Ladder
+        const curPl = Number(activeProfile.power_level) || 0;
+        document.getElementById("evolutionRankTrack").innerHTML = RANK_LADDER.map((r) => {
+          const unlocked = curPl >= r.min;
+          const isCur = rankStr.startsWith(r.code);
+          return `
+            <div class="rounded-xl py-2 px-1 border ${isCur ? "bg-[#00F0FF]/20 border-[#00F0FF] text-white" : unlocked ? "bg-[#8B5CF6]/15 border-[#8B5CF6]/40 text-[#C4B5FD]" : "bg-white/[0.03] border-white/10 text-slate-500"}">
+              <div class="font-orbitron font-black text-xs">${r.code}</div>
+              <div class="text-[8px] mt-0.5">${r.min >= 1000 ? (r.min / 1000) + "K" : "0"}</div>
+            </div>
+          `;
+        }).join("");
+
+        // Module 8: System Logs
+        renderLogsList();
+
+        // Save Offline Cache Snapshot (Slide 20)
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({
+            profile: activeProfile, stats: activeStats, tasks: activeTasks, logs: activeLogs, savedAt: Date.now()
+          }));
+        } catch (e) {}
+      }
+
+      function renderTasksList() {
+        const box = document.getElementById("tasksListContainer");
+        document.getElementById("tasksCountPill").textContent = `${activeTasks.length} ACTIVE`;
+        if (!activeTasks.length) {
+          box.innerHTML = `<div class="sys-inset rounded-2xl p-6 text-center font-mono text-xs text-[#10B981]">All directives cleared! Switch Role or log a new match to calibrate fresh quests.</div>`;
+          return;
+        }
+        box.innerHTML = activeTasks.map((t) => {
+          const badgeCls =
+            t.task_type === "URGENT" ? "bg-[#F43F5E]/20 border-[#F43F5E]/60 text-[#FDA4AF]" :
+            t.task_type === "HIDDEN" ? "bg-[#F59E0B]/20 border-[#F59E0B]/60 text-[#FBBF24]" :
+            "bg-[#00F0FF]/12 border-[#00F0FF]/40 text-[#00F0FF]";
+          return `
+            <div class="sys-inset rounded-2xl p-3.5 flex items-center justify-between gap-3 ${t.task_type === "URGENT" ? "border-[#F43F5E]/55" : t.task_type === "HIDDEN" ? "border-[#F59E0B]/65" : ""}">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded border font-mono text-[9.5px] font-black uppercase ${badgeCls}">${escapeHtml(t.task_type)}</span>
+                  <span class="font-mono text-[10px] text-slate-400 uppercase">+${t.xp_reward} XP • +${t.pts_reward} PTS</span>
+                </div>
+                <div class="font-semibold text-sm text-white truncate">${escapeHtml(t.title)}</div>
+                <div class="text-xs text-slate-400 leading-snug">${escapeHtml(t.description)}</div>
+              </div>
+              <button type="button" onclick="claimTask('${escapeHtml(t.id)}')"
+                class="btn-sys-cyan min-h-[38px] px-3.5 rounded-xl font-orbitron text-[10.5px] uppercase flex-shrink-0">
+                Claim
+              </button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderLogsList() {
+        const box = document.getElementById("systemLogFeed");
+        if (!activeLogs.length) return;
+        box.innerHTML = activeLogs.map((l) => {
+          const col =
+            l.severity === "URGENT" ? "text-[#FB7185]" :
+            l.severity === "HIDDEN" ? "text-[#FBBF24]" :
+            l.severity === "REWARD" ? "text-[#34D399]" :
+            l.severity === "UPGRADE" ? "text-[#00F0FF]" : "text-slate-300";
+          const ts = l.created_at ? new Date(l.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+          return `<div class="${col}"><span class="text-slate-500 mr-1.5">${ts}</span>${escapeHtml(l.message)}</div>`;
+        }).join("");
+      }
+
+      async function loadHunterLeaderboard() {
+        const client = initSupabaseClient();
+        const box = document.getElementById("leaderboardContainer");
+        if (!client || !box) return;
+        try {
+          const { data } = await client
+            .from("tx_arch_profiles")
+            .select("player_key, username, clan_tag, active_role, hunter_rank, power_level")
+            .order("power_level", { ascending: false })
+            .limit(6);
+
+          if (!Array.isArray(data) || !data.length) return;
+          box.innerHTML = data.map((row, idx) => {
+            const isMe = row.player_key === playerKey;
+            return `
+              <div class="sys-inset rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 ${isMe ? "border-[#00F0FF]/60 bg-[#00F0FF]/10" : ""}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="tx-num font-orbitron text-xs font-black ${idx === 0 ? "text-[#FBBF24]" : "text-slate-400"} w-5">#${idx + 1}</span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-white truncate">
+                      ${escapeHtml(row.username)} ${row.clan_tag ? `<span class="text-[#38BDF8] font-mono text-[10px]">#${escapeHtml(row.clan_tag)}</span>` : ""}
+                      ${isMe ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-[#00F0FF]/20 text-[#00F0FF] font-mono text-[9px]">YOU</span>` : ""}
+                    </div>
+                    <div class="font-mono text-[10px] text-slate-400">${escapeHtml(row.hunter_rank)} • ${escapeHtml(row.active_role)}</div>
+                  </div>
+                </div>
+                <span class="tx-num font-orbitron text-xs font-black text-[#00F0FF]">${Number(row.power_level || 0).toLocaleString("en-IN")}</span>
+              </div>
+            `;
+          }).join("");
+        } catch (e) {}
+      }
+
+      // =========================================================================
+      // SUPABASE REALTIME WEBSOCKETS (LIVE STAT FLASH & URGENT QUEST PUSH)
+      // =========================================================================
+      function subscribeRealtimeSystem() {
+        const client = initSupabaseClient();
+        if (!client || !playerKey) return;
+        if (realtimeChannel) {
+          try { client.removeChannel(realtimeChannel); } catch (e) {}
+        }
+
+        realtimeChannel = client
+          .channel(`tx-architect-${playerKey.replace(/[^a-z0-9]/g, "")}`)
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tx_arch_stats", filter: `player_key=eq.${playerKey}` }, (payload) => {
+            if (!payload?.new) return;
+            const oldCopy = { ...activeStats };
+            activeStats = payload.new;
+            renderAllModules(oldCopy);
+          })
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tx_arch_profiles", filter: `player_key=eq.${playerKey}` }, (payload) => {
+            if (!payload?.new) return;
+            activeProfile = payload.new;
+            renderAllModules();
+            loadHunterLeaderboard();
+          })
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "tx_arch_tasks", filter: `player_key=eq.${playerKey}` }, (payload) => {
+            if (!payload?.new) return;
+            if (!activeTasks.some((t) => t.id === payload.new.id)) {
+              activeTasks.unshift(payload.new);
+              renderTasksList();
+              if (payload.new.task_type === "URGENT") {
+                fireUrgentNotification(payload.new.title, payload.new.description);
+              }
+            }
+          })
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "tx_arch_logs", filter: `player_key=eq.${playerKey}` }, (payload) => {
+            if (!payload?.new) return;
+            activeLogs.unshift(payload.new);
+            activeLogs = activeLogs.slice(0, 18);
+            renderLogsList();
+          })
+          .subscribe((status) => {
+            const dot = document.getElementById("wsStatusDot");
+            const lbl = document.getElementById("wsStatusLabel");
+            if (status === "SUBSCRIBED") {
+              if (dot) dot.className = "w-2 h-2 rounded-full bg-[#10B981]";
+              if (lbl) lbl.textContent = "SYSTEM ACTIVE • REALTIME WS";
+            } else if (status === "CHANNEL_ERROR" || status === "CLOSED") {
+              if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
+              if (lbl) lbl.textContent = "RECONNECTING WEBSOCKET...";
+            }
+          });
+      }
+
+      function fireUrgentNotification(title, body) {
+        showToast(`⚠️ ${title}: ${body}`, true);
+        try {
+          if (window.TournyxNative?.notify) {
+            window.TournyxNative.notify(`⚠️ ${title}`, body, "engine.html", "urgent_quest");
+          } else if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(`⚠️ ${title}`, { body, icon: "favicon.png" });
+          }
+        } catch (e) {}
+      }
+
+      async function enableSystemAlerts() {
+        try {
+          if (window.TournyxNative?.requestNotificationPermission) {
+            window.TournyxNative.requestNotificationPermission(true);
+            showToast("System Urgent Quest alerts enabled!");
+            return;
+          }
+          if ("Notification" in window) {
+            const res = await Notification.requestPermission();
+            showToast(res === "granted" ? "Urgent Quest Web Push enabled!" : "Notification permission blocked by browser.", res !== "granted");
+          }
+        } catch (e) {}
+      }
+
+      // =========================================================================
+      // USER ACTIONS (AWAKEN, ROLE SWITCH, CLAIM TASK, TELEMETRY, MYSTERY CRATE)
+      // =========================================================================
+      async function bootstrapPlayerSystem(ign, role) {
+        const u = getTournyxUser();
+        const key = String(u?.email || `${ign.toLowerCase().replace(/[^a-z0-9]/g, "")}@hunter.tournyx.in`).trim().toLowerCase();
+        playerKey = key;
+
+        const res = await callEngineApi(
+          "/bootstrap",
+          "tx_engine_bootstrap",
+          { p_player_key: key, p_username: ign || "Hunter", p_game: "Free Fire MAX", p_role: role || "Rusher", p_tenant_id: "tournyx_flagship" },
+          { player_key: key, username: ign || "Hunter", game: "Free Fire MAX", role: role || "Rusher", tenant_id: "tournyx_flagship" }
+        );
+
+        if (!res?.ok) {
+          showToast(res?.error || "Could not reach Tournyx System.", true);
+          return false;
+        }
+
+        activeProfile = res.profile;
+        activeStats = res.stats || activeStats;
+        activeTasks = Array.isArray(res.tasks) ? res.tasks : [];
+        activeLogs = Array.isArray(res.logs) ? res.logs : [];
+
+        renderAllModules();
+        loadHunterLeaderboard();
+        subscribeRealtimeSystem();
+        return true;
+      }
+
+      async function triggerAwakeningSequence() {
+        const ign = (document.getElementById("awakenNameInp")?.value || "").trim() || "Shadow Hunter";
+        const role = document.getElementById("awakenRoleInp")?.value || "Rusher";
+        const btn = document.getElementById("btnOpenSystem");
+        const progWrap = document.getElementById("awakenProgressWrap");
+        const bar = document.getElementById("awakenProgressBar");
+        const pctEl = document.getElementById("awakenPctText");
+        const stEl = document.getElementById("awakenStatusText");
+
+        if (btn) btn.disabled = true;
+        progWrap?.classList.remove("hidden");
+
+        let pct = 0;
+        const bootPromise = bootstrapPlayerSystem(ign, role);
+        const timer = setInterval(() => {
+          pct = Math.min(96, pct + 8);
+          if (bar) bar.style.width = `${pct}%`;
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (pct > 55 && stEl) stEl.textContent = "CALIBRATING 5-STAT RADAR...";
+        }, 45);
+
+        const ok = await bootPromise;
+        clearInterval(timer);
+        if (bar) bar.style.width = "100%";
+        if (pctEl) pctEl.textContent = "100%";
+        if (stEl) stEl.textContent = ok ? "SYSTEM ACTIVE" : "OFFLINE CACHE LOADED";
+
+        setTimeout(() => {
+          document.getElementById("awakeningModal")?.classList.add("is-hidden");
+          if (btn) btn.disabled = false;
+          try { sessionStorage.setItem("tx_engine_awakened", "1"); } catch (e) {}
+          if (window.TournyxNative?.markContentReady) window.TournyxNative.markContentReady();
+        }, 380);
+      }
+
+      function replayAwakening() {
+        document.getElementById("awakenProgressWrap")?.classList.add("hidden");
+        document.getElementById("awakenProgressBar").style.width = "0%";
+        document.getElementById("awakeningModal")?.classList.remove("is-hidden");
+      }
+
+      async function switchPlayerRole(newRole) {
+        if (!playerKey || activeProfile?.active_role === newRole) return;
+        showToast(`Recalibrating directives for ${newRole}...`);
+        const res = await callEngineApi(
+          "/role",
+          "tx_engine_switch_role",
+          { p_player_key: playerKey, p_new_role: newRole },
+          { player_key: playerKey, role: newRole }
+        );
+        if (!res?.ok) { showToast(res?.error || "Role switch failed.", true); return; }
+        activeProfile.active_role = res.active_role || newRole;
+        activeTasks = Array.isArray(res.tasks) ? res.tasks : [];
+        renderAllModules();
+        showToast(`Role shifted to ${newRole}! Today's Tasks updated.`);
+      }
+
+      async function claimTask(taskId) {
+        if (!playerKey || !taskId) return;
+        const prevStats = { ...activeStats };
+        const res = await callEngineApi(
+          "/claim",
+          "tx_engine_claim_task",
+          { p_player_key: playerKey, p_task_id: taskId },
+          { player_key: playerKey, task_id: taskId }
+        );
+        if (!res?.ok) { showToast(res?.error || "Could not claim task.", true); return; }
+        activeTasks = activeTasks.filter((t) => t.id !== taskId);
+        if (res.profile) activeProfile = res.profile;
+        // Refresh local TX Points preview
+        const u = getTournyxUser();
+        if (u && res.pts_reward) {
+          u.points = (Number(u.points) || 0) + Number(res.pts_reward);
+          try { localStorage.setItem("tournyx_user", JSON.stringify(u)); } catch (e) {}
+        }
+        renderAllModules(prevStats);
+        showToast(`Quest Cleared! +${res.xp_reward} XP & +${res.pts_reward} TX PTS!`);
+      }
+
+      async function openMysteryCrate() {
+        if (!playerKey) return;
+        const btn = document.getElementById("btnOpenCrate");
+        if (btn) btn.disabled = true;
+        try {
+          const res = await callEngineApi(
+            "/crate",
+            "tx_engine_open_crate",
+            { p_player_key: playerKey },
+            { player_key: playerKey }
+          );
+          if (!res?.ok) { showToast(res?.error || "No crates available.", true); return; }
+          if (res.profile) activeProfile = res.profile;
+          const dropBox = document.getElementById("crateDropResult");
+          if (dropBox) {
+            dropBox.classList.remove("hidden");
+            dropBox.innerHTML = `<i class="fa-solid fa-sparkles mr-1.5"></i><strong>${escapeHtml(res.rarity)}:</strong> ${escapeHtml(res.reward_label)}`;
+          }
+          renderAllModules();
+          showToast(`Unlocked: ${res.reward_label}`);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      function openTelemetryModal() { document.getElementById("telemetryModal")?.classList.remove("hidden"); }
+      function closeTelemetryModal() { document.getElementById("telemetryModal")?.classList.add("hidden"); }
+
+      function fillPresetAimDrop() {
+        document.getElementById("tmWon").value = "false";
+        document.getElementById("tmKills").value = "1";
+        document.getElementById("tmHeadshots").value = "0";
+        document.getElementById("tmDamage").value = "280";
+        document.getElementById("tmAccuracy").value = "11";
+        document.getElementById("tmSurvival").value = "190";
+        showToast("Preset loaded: Submit to trigger an Urgent Aim Quest!");
+      }
+
+      function fillPresetCheatSpike() {
+        document.getElementById("tmKills").value = "52";
+        document.getElementById("tmHeadshots").value = "50";
+        document.getElementById("tmSurvival").value = "60";
+        showToast("Preset loaded: Submit to test Anti-Cheat Spike Firewall!");
+      }
+
+      async function submitMatchTelemetry(e) {
+        e.preventDefault();
+        if (!playerKey) return;
+        const btn = document.getElementById("btnSubmitTelemetry");
+        btn.disabled = true;
+        btn.textContent = "ANALYZING TELEMETRY...";
+
+        const prevStats = { ...activeStats };
+        const payload = {
+          player_key: playerKey,
+          game: document.getElementById("tmGame").value,
+          won: document.getElementById("tmWon").value === "true",
+          placement: document.getElementById("tmWon").value === "true" ? 1 : 6,
+          kills: Number(document.getElementById("tmKills").value) || 0,
+          headshots: Number(document.getElementById("tmHeadshots").value) || 0,
+          damage: Number(document.getElementById("tmDamage").value) || 0,
+          accuracy: Number(document.getElementById("tmAccuracy").value) || 25,
+          first_shot_pct: Number(document.getElementById("tmAccuracy").value) || 25,
+          survival_sec: Number(document.getElementById("tmSurvival").value) || 300,
+          gloo_avg_ms: Number(document.getElementById("tmGloo").value) || 450,
+          assists: Number(document.getElementById("tmAssists").value) || 0,
+          revives: Number(document.getElementById("tmRevives").value) || 0,
+          demo_mode: Boolean(document.getElementById("tmDemoBypass")?.checked)
+        };
+
+        try {
+          const res = await callEngineApi(
+            "/score",
+            "tx_engine_process_telemetry",
+            {
+              p_player_key: payload.player_key,
+              p_game: payload.game,
+              p_won: payload.won,
+              p_placement: payload.placement,
+              p_kills: payload.kills,
+              p_headshots: payload.headshots,
+              p_damage: payload.damage,
+              p_accuracy: payload.accuracy,
+              p_first_shot_pct: payload.first_shot_pct,
+              p_survival_sec: payload.survival_sec,
+              p_gloo_avg_ms: payload.gloo_avg_ms,
+              p_assists: payload.assists,
+              p_revives: payload.revives,
+              p_source_ip: "web_terminal",
+              p_bypass_cooldown: payload.demo_mode
+            },
+            payload
+          );
+
+          if (!res?.ok) {
+            showToast(res?.error || "Telemetry rejected.", true);
+            return;
+          }
+
+          closeTelemetryModal();
+          // Fetch fresh snapshot so Radar flashes immediately even if WS is muted
+          const client = initSupabaseClient();
+          if (client) {
+            const { data: stRow } = await client.from("tx_arch_stats").select("*").eq("player_key", playerKey).maybeSingle();
+            if (stRow) activeStats = stRow;
+          }
+          if (res.profile) activeProfile = res.profile;
+          renderAllModules(prevStats);
+          loadHunterLeaderboard();
+
+          if (res.ai_recommendation) {
+            document.getElementById("aiRecommendationText").textContent = res.ai_recommendation;
+          }
+          showToast(`+${res.xp_awarded} XP • Power Level ${Number(res.power_level).toLocaleString("en-IN")} (${res.hunter_rank})`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Process Telemetry & Update Radar";
+        }
+      }
+
+      function goBackToArena() {
+        if (window.TournyxNative?.navigate) window.TournyxNative.navigate("index.html");
+        else window.location.href = "index.html";
+      }
+
+      // Offline & Online State Listeners (Slide 20)
+      function syncOfflineBanner() {
+        document.getElementById("offlineSystemBanner")?.classList.toggle("hidden", navigator.onLine);
+      }
+      window.addEventListener("online", () => { syncOfflineBanner(); if (playerKey) bootstrapPlayerSystem(activeProfile?.username || "Hunter", activeProfile?.active_role || "Rusher"); });
+      window.addEventListener("offline", syncOfflineBanner);
+
+      window.addEventListener("pagehide", () => {
+        if (realtimeChannel && sb) { try { sb.removeChannel(realtimeChannel); } catch (e) {} }
+      });
+
+      // Export Handlers Globally
+      Object.assign(window, {
+        triggerAwakeningSequence, replayAwakening, switchPlayerRole, claimTask,
+        openMysteryCrate, openTelemetryModal, closeTelemetryModal,
+        fillPresetAimDrop, fillPresetCheatSpike, submitMatchTelemetry,
+        enableSystemAlerts, goBackToArena
+      });
+
+      window.addEventListener("DOMContentLoaded", () => {
+        syncOfflineBanner();
+        const u = getTournyxUser();
+        const nameInp = document.getElementById("awakenNameInp");
+        const badge = document.getElementById("awakenAuthBadge");
+        if (u?.email) {
+          if (nameInp) nameInp.value = u.ign || u.username || u.email.split("@")[0];
+          if (badge) badge.textContent = `TOURNYX ID • ${u.email.split("@")[0].toUpperCase()}`;
+        } else {
+          if (nameInp) nameInp.value = "WH Shadow";
+          if (badge) { badge.textContent = "GUEST HUNTER"; badge.className = "text-[#FBBF24]"; }
+        }
+
+        // Hydrate cached offline snapshot instantly behind the Awakening modal
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+          if (cached?.profile) {
+            activeProfile = cached.profile;
+            activeStats = cached.stats || activeStats;
+            activeTasks = cached.tasks || [];
+            activeLogs = cached.logs || [];
+            renderAllModules();
+          }
+        } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>
