@@ -3307,14 +3307,54 @@
         `;
       }
 
+      async function claimWatchedAdRewardPts(adObj, slideIdx) {
+        if (!isLoggedIn() || !isDbReady || !dbClient) {
+          showToast("Sign in to collect +15 TX PTS for watching sponsor ads!");
+          return;
+        }
+        const badgeEl = document.getElementById(`ad-reward-pill-${slideIdx}`);
+        try {
+          const { data: res, error } = await safeQuery(() => dbClient.rpc("tx_claim_reel_ad_reward", {
+            p_email: normStr(currentUser.email),
+            p_ad_id: String(adObj.id || "sponsor_ad"),
+            p_watched_full: true
+          }), null);
+
+          if (!error && res?.ok) {
+            const pts = safeNum(res.points_awarded, 15);
+            if (res.new_points !== undefined && currentUser) {
+              currentUser.points = safeNum(res.new_points, currentUser.points);
+              try { localStorage.setItem("tournyx_user", JSON.stringify(currentUser)); } catch (e) {}
+            }
+            if (badgeEl) {
+              badgeEl.className = "px-2.5 py-1 rounded-full bg-[#10B981]/22 border border-[#10B981]/55 font-mono text-[10px] font-black text-[#10B981] inline-flex items-center gap-1.5";
+              badgeEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> +${pts} TX PTS CREDITED!`;
+            }
+            doHaptic("heavy");
+            showToast(`🎉 Thanks for supporting Tournyx! +${pts} TX Points added!`);
+            window.TournyxNative?.notify?.(
+              `🎁 +${pts} TX Points Earned!`,
+              `Thanks for watching the full sponsor ad. Balance: ${safeNum(res.new_points, currentUser.points).toLocaleString("en-IN")} PTS.`,
+              "reels.html",
+              `ad_pts_${adObj.id}`
+            );
+          } else if (badgeEl && res?.cap_reached) {
+            badgeEl.textContent = "Daily 20/20 Ad Rewards Claimed";
+          }
+        } catch (e) {}
+      }
+
       function buildCadenceAdSlideHtml(adObj, slideIdx, isNonSkippable) {
+        const mode = String(adObj.ad_mode || "AUTO").toUpperCase();
+        const nonSkipFinal = mode === "NON_SKIPPABLE" ? true : mode === "SKIPPABLE" ? false : Boolean(isNonSkippable);
         const isVideo = /\.(mp4|webm|m3u8)(\?|$)/i.test(String(adObj.media_url || ""));
-        const durGuess = Math.max(5, safeNum(adObj.duration_sec, isNonSkippable ? 8 : 15));
+        const durGuess = Math.max(5, safeNum(adObj.duration_sec, nonSkipFinal ? 10 : 15));
         const skipSec = Math.max(3, safeNum(adObj.skip_after_sec, 5));
+        const rewardPts = Math.max(5, safeNum(adObj.reward_pts, 15));
 
         return `
           <section class="reel-slide" data-slide-idx="${slideIdx}" data-slide-type="ad"
-            data-ad-id="${escapeHtml(adObj.id)}" data-ad-nonskip="${isNonSkippable ? "1" : "0"}">
+            data-ad-id="${escapeHtml(adObj.id)}" data-ad-nonskip="${nonSkipFinal ? "1" : "0"}">
             <div class="absolute inset-0 bg-black">
               ${isVideo
                 ? `<video id="reel-vid-${slideIdx}" class="reel-media-video" poster="${escapeHtml(adObj.poster_url || "og-banner.png")}" playsinline webkit-playsinline preload="metadata"></video>`
@@ -3324,17 +3364,30 @@
             <div class="reel-gradient-top"></div>
             <div class="reel-gradient-bottom"></div>
 
-            <div class="absolute top-16 lg:top-5 left-4 right-4 z-30 flex items-center justify-between gap-2">
+            <div class="absolute top-16 lg:top-5 left-4 right-4 z-30 flex flex-wrap items-center justify-between gap-2">
               <div class="px-3 py-1.5 rounded-xl bg-black/82 border border-[#F59E0B]/60 font-mono text-[10.5px] font-bold text-white flex items-center gap-2">
                 <span class="px-1.5 py-0.5 rounded bg-[#F59E0B] text-[#050508] font-black text-[9.5px]">AD</span>
-                <span id="ad-timer-txt-${slideIdx}">${isNonSkippable ? "Non-Skippable" : "Sponsor Ad"} • 0:00 / ${formatTimeSec(durGuess)} • Ends in ${durGuess}s</span>
+                <span id="ad-timer-txt-${slideIdx}">${nonSkipFinal ? "Sponsor Video" : "Skippable Ad"} • 0:00 / ${formatTimeSec(durGuess)}</span>
               </div>
+              <span id="ad-reward-pill-${slideIdx}" class="px-2.5 py-1 rounded-full bg-[#8B5CF6]/28 border border-[#38BDF8]/55 font-mono text-[10px] font-black text-[#FBBF24] inline-flex items-center gap-1">
+                <i class="fa-solid fa-coins"></i> WATCH FULL = +${rewardPts} PTS
+              </span>
             </div>
 
-            <div class="absolute left-4 right-4 bottom-10 pb-safe z-30 space-y-3.5">
+            <div class="absolute left-4 right-4 bottom-24 lg:bottom-10 pb-safe z-30 space-y-3">
+              <div class="p-3 rounded-2xl bg-black/75 border border-[#8B5CF6]/45 flex items-center gap-2.5">
+                <i class="fa-solid fa-heart text-[#FB7185] text-sm flex-shrink-0"></i>
+                <p class="font-body text-[11.5px] text-[#E2E8F0] leading-snug">
+                  ${nonSkipFinal
+                    ? `<strong>Supporting Tournyx Esports!</strong> Finish this short sponsor video to receive <strong class="text-[#FBBF24]">+${rewardPts} TX Points</strong> automatically.`
+                    : `<strong>Support us by watching the full ad!</strong> Complete the full video instead of skipping to earn <strong class="text-[#FBBF24]">+${rewardPts} TX Points</strong>.`
+                  }
+                </p>
+              </div>
+
               <div class="space-y-1">
                 <span class="font-mono text-[10.5px] font-bold text-[#38BDF8] uppercase">${escapeHtml(adObj.sponsor)}</span>
-                <h2 class="font-display text-xl font-extrabold text-white leading-tight drop-shadow">${escapeHtml(adObj.headline)}</h2>
+                <h2 class="font-display text-lg sm:text-xl font-extrabold text-white leading-tight drop-shadow">${escapeHtml(adObj.headline)}</h2>
               </div>
 
               <div class="flex items-center gap-2.5">
@@ -3346,13 +3399,13 @@
                 </a>
                 <button id="ad-skip-btn-${slideIdx}" data-ad-skip-idx="${slideIdx}" type="button" disabled
                   class="min-h-[46px] px-4 rounded-2xl bg-black/86 border border-white/25 font-display text-xs font-extrabold text-white disabled:opacity-75 flex-shrink-0">
-                  ${isNonSkippable ? `Ends in ${durGuess}s` : `Skip in ${skipSec}s`}
+                  ${nonSkipFinal ? `Reward in ${durGuess}s` : `Skip in ${skipSec}s`}
                 </button>
               </div>
             </div>
 
-            <div class="absolute left-0 right-0 bottom-0 h-1.5 bg-white/15 z-30">
-              <div id="reel-prog-${slideIdx}" class="h-full w-0 bg-gradient-to-r from-[#F59E0B] to-[#38BDF8] transition-all duration-150"></div>
+            <div class="absolute left-0 right-0 bottom-16 lg:bottom-0 h-1.5 bg-white/15 z-30">
+              <div id="reel-prog-${slideIdx}" class="h-full w-0 bg-gradient-to-r from-[#F59E0B] to-[#10B981] transition-all duration-150"></div>
             </div>
           </section>
         `;
@@ -3606,8 +3659,9 @@
 
       function runCadenceAdSlide(idx, item) {
         const ad = item.data;
-        const isNonSkip = Boolean(item.isNonSkippable);
-        const st = adSlideState[idx] || { completed: false, canSkip: false };
+        const mode = String(ad.ad_mode || "AUTO").toUpperCase();
+        const isNonSkip = mode === "NON_SKIPPABLE" ? true : mode === "SKIPPABLE" ? false : Boolean(item.isNonSkippable);
+        const st = adSlideState[idx] || { completed: false, canSkip: false, rewarded: false };
         adSlideState[idx] = st;
 
         if (ad.fromDb && ad.id && !adImpressionsSent.has(ad.id)) {
@@ -3620,27 +3674,33 @@
         const progEl = document.getElementById(`reel-prog-${idx}`);
         const vid = document.getElementById(`reel-vid-${idx}`);
 
-        const finishAdSlide = (autoAdvance = false) => {
+        const finishAdSlide = (autoAdvance = false, watchedFull = false) => {
           clearAdTimers();
           st.completed = true;
           st.canSkip = true;
           unlockAdScroll();
+          if (watchedFull && !st.rewarded) {
+            st.rewarded = true;
+            claimWatchedAdRewardPts(ad, idx);
+          }
           if (skipBtn) {
             skipBtn.disabled = false;
-            skipBtn.className = "btn-primary min-h-[46px] px-4 rounded-2xl font-display text-xs font-extrabold flex-shrink-0";
+            skipBtn.className = "btn-emerald min-h-[46px] px-4 rounded-2xl font-display text-xs font-extrabold flex-shrink-0";
             skipBtn.innerHTML = '<span>Continue</span> <i class="fa-solid fa-forward-step ml-1"></i>';
           }
-          if (autoAdvance && idx === activeSlideIdx && idx + 1 < renderedSlides.length) scrollReelStep(1);
+          if (autoAdvance && idx === activeSlideIdx && idx + 1 < renderedSlides.length) {
+            setTimeout(() => { if (idx === activeSlideIdx) scrollReelStep(1); }, 950);
+          }
         };
 
         if (st.completed) {
-          finishAdSlide(false);
+          finishAdSlide(false, false);
           if (vid && safeExternalUrl(ad.media_url)) { vid.src = safeExternalUrl(ad.media_url); playVideoWithAutoSound(vid); }
           return;
         }
 
         lockAdScroll();
-        const totalDur = Math.max(5, safeNum(ad.duration_sec, isNonSkip ? 8 : 15));
+        const totalDur = Math.max(5, safeNum(ad.duration_sec, isNonSkip ? 10 : 15));
         const skipAfter = Math.max(3, safeNum(ad.skip_after_sec, 5));
 
         if (vid && safeExternalUrl(ad.media_url)) {
@@ -3654,7 +3714,7 @@
             const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : totalDur;
             const rem = Math.max(0, Math.ceil(dur - cur));
             if (progEl) progEl.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-            if (timerTxt) timerTxt.textContent = `${isNonSkip ? "Non-Skippable" : "Sponsor Ad"} • ${formatTimeSec(cur)} / ${formatTimeSec(dur)} • Ends in ${rem}s`;
+            if (timerTxt) timerTxt.textContent = `${isNonSkip ? "Sponsor Video" : "Skippable Ad"} • ${formatTimeSec(cur)} / ${formatTimeSec(dur)}`;
 
             if (!isNonSkip) {
               const untilSkip = Math.max(0, Math.ceil(skipAfter - cur));
@@ -3663,22 +3723,22 @@
                 unlockAdScroll();
                 if (skipBtn) {
                   skipBtn.disabled = false;
-                  skipBtn.className = "btn-primary min-h-[46px] px-4 rounded-2xl font-display text-xs font-extrabold flex-shrink-0";
-                  skipBtn.innerHTML = '<span>Skip Ad</span> <i class="fa-solid fa-forward-step ml-1"></i>';
+                  skipBtn.className = "btn-ghost min-h-[46px] px-4 rounded-2xl font-display text-xs font-extrabold flex-shrink-0";
+                  skipBtn.innerHTML = '<span>Skip (0 PTS)</span> <i class="fa-solid fa-forward-step ml-1"></i>';
                 }
               } else if (untilSkip > 0 && skipBtn) {
                 skipBtn.textContent = `Skip in ${untilSkip}s`;
               }
             } else if (skipBtn) {
-              skipBtn.textContent = `Ends in ${rem}s`;
+              skipBtn.textContent = `+15 PTS in ${rem}s`;
             }
           };
 
-          vid.onended = () => finishAdSlide(true);
-          vid.onerror = () => finishAdSlide(true);
+          vid.onended = () => finishAdSlide(true, true);
+          vid.onerror = () => finishAdSlide(true, false);
 
           activeAdStallTimer = setTimeout(() => {
-            if (idx === activeSlideIdx && !st.completed && vid.currentTime < 0.25) finishAdSlide(true);
+            if (idx === activeSlideIdx && !st.completed && vid.currentTime < 0.25) finishAdSlide(true, false);
           }, CONFIG.AD_STALL_FAILSAFE_MS);
         } else {
           let elapsed = 0;
@@ -3687,22 +3747,22 @@
             elapsed++;
             const rem = Math.max(0, totalDur - elapsed);
             if (progEl) progEl.style.width = `${Math.min(100, (elapsed / totalDur) * 100)}%`;
-            if (timerTxt) timerTxt.textContent = `${isNonSkip ? "Non-Skippable" : "Sponsor Ad"} • ${formatTimeSec(elapsed)} / ${formatTimeSec(totalDur)} • Ends in ${rem}s`;
+            if (timerTxt) timerTxt.textContent = `${isNonSkip ? "Sponsor Video" : "Skippable Ad"} • ${formatTimeSec(elapsed)} / ${formatTimeSec(totalDur)}`;
 
             if (!isNonSkip && elapsed >= skipAfter && !st.canSkip) {
               st.canSkip = true;
               unlockAdScroll();
               if (skipBtn) {
                 skipBtn.disabled = false;
-                skipBtn.className = "btn-primary min-h-[46px] px-4 rounded-2xl font-display text-xs font-extrabold flex-shrink-0";
-                skipBtn.innerHTML = '<span>Skip Ad</span> <i class="fa-solid fa-forward-step ml-1"></i>';
+                skipBtn.className = "btn-ghost min-h-[46px] px-4 rounded-2xl font-display text-xs font-extrabold flex-shrink-0";
+                skipBtn.innerHTML = '<span>Skip (0 PTS)</span> <i class="fa-solid fa-forward-step ml-1"></i>';
               }
             } else if (!isNonSkip && elapsed < skipAfter && skipBtn) {
               skipBtn.textContent = `Skip in ${skipAfter - elapsed}s`;
             } else if (isNonSkip && skipBtn) {
-              skipBtn.textContent = `Ends in ${rem}s`;
+              skipBtn.textContent = `+15 PTS in ${rem}s`;
             }
-            if (rem <= 0) finishAdSlide(true);
+            if (rem <= 0) finishAdSlide(true, true);
           }, 1000);
         }
       }
