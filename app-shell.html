@@ -2086,7 +2086,33 @@
           }
         } catch (e) {}
       }
+      let nativeAdMobReady = false;
 
+      async function initNativeAdMob() {
+        if (!isCapacitor || nativeAdMobReady) return nativeAdMobReady;
+        const AdMob = window.Capacitor?.Plugins?.AdMob;
+        if (!AdMob) return false;
+        try {
+          // 1. iOS App Tracking Transparency (ATT)
+          if (platform === "ios" && typeof AdMob.requestTrackingAuthorization === "function") {
+            await AdMob.requestTrackingAuthorization().catch(() => {});
+          }
+          // 2. Google UMP Privacy Consent (Required before initialize in AdMob v8)
+          if (typeof AdMob.requestConsentInfo === "function") {
+            let consent = await AdMob.requestConsentInfo().catch(() => ({ canRequestAds: true }));
+            if (consent?.isConsentFormAvailable && consent?.status === "REQUIRED") {
+              consent = await AdMob.showConsentForm().catch(() => consent);
+            }
+            if (consent?.canRequestAds === false) return false;
+          }
+          // 3. Initialize Google Mobile Ads + Mediated Unity Adapter
+          await AdMob.initialize({ initializeForTesting: false });
+          nativeAdMobReady = true;
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
       async function sendNativeOsNotification(title, body, targetPage = "index.html", tag = "") {
         if (localStorage.getItem("tournyx_dnd") === "true") return false;
         const cleanTitle = String(title || "Tournyx Esports").trim().slice(0, 96);
@@ -3419,6 +3445,7 @@
           navigate(dest, { force: true, fromBack: true });
           initGlobalRealtimeMonitor();
           initCapacitorFcmPush();
+          initNativeAdMob();
           setTimeout(() => checkAndPromptNotificationPermission(true), 1200);
           setTimeout(() => startFirstTimeTour(false), 900);
           return;
