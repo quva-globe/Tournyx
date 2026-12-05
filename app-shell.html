@@ -531,7 +531,7 @@
     .tx-tour-btn-grid.is-single {
       grid-template-columns: minmax(0, 1fr);
     }
-    .tx-tour-btn-grid button {
+   .tx-tour-btn-grid button {
       width: 100%;
       min-width: 0;
       min-height: 38px;
@@ -546,6 +546,24 @@
       text-overflow: ellipsis;
       cursor: pointer;
     }
+
+    @keyframes txIndiaFlagFlow {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .tx-in-tricolor {
+      display: inline-block;
+      margin-left: 1px;
+      font-weight: 900;
+      background: linear-gradient(110deg, #FF9933 0%, #FFB347 22%, #FFFFFF 50%, #34D399 76%, #138808 100%);
+      background-size: 240% 240%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      animation: txIndiaFlagFlow 3.2s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="is-native-app">
@@ -558,7 +576,7 @@
       <button type="button" class="tx-shell-sb-brand" data-sb-nav="index.html">
         <img src="logo-transparent.png" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='logo-transpernt.png';}else{this.onerror=null;this.src='favicon.png';}" alt="Tournyx">
         <div class="tx-shell-sb-brand-meta">
-          <div style="font-family:Orbitron,sans-serif;font-size:13.5px;font-weight:900;letter-spacing:0.10em;line-height:1.1;">TOURNYX<span style="color:#38BDF8;">.</span></div>
+          <div style="font-family:Orbitron,sans-serif;font-size:13.5px;font-weight:900;letter-spacing:0.10em;line-height:1.1;">TOURNYX<span style="color:#38BDF8;">.</span><span class="tx-in-tricolor">IN</span></div>
           <div style="font-family:JetBrains Mono,monospace;font-size:9px;color:#38BDF8;letter-spacing:0.14em;margin-top:2px;">v13.1 • ARENA</div>
         </div>
       </button>
@@ -1563,8 +1581,8 @@
           const tok = localStorage.getItem("tx_fcm_token");
           const sb = getShellSupabaseClient();
           if (tok && sb) {
-            await sb.from("user_push_tokens").delete().eq("token", tok).catch(() => {});
-          }
+       await sb.from("user_push_tokens").delete().eq("token", tok).then(() => {}, () => {});
+     }
           if (sb?.auth?.signOut) {
             await sb.auth.signOut({ scope: "local" }).catch(() => {});
           }
@@ -3382,6 +3400,13 @@
           return;
         }
 
+        if (msg.type === "TX_HARD_RELOAD_TAB") {
+          const target = msg.page || currentPage;
+          wipeSwrCacheEntries();
+          navigate(target, { force: true, silent: true, fromBack: true, useMiniLoader: true });
+          return;
+        }
+
         if (msg.type === "TX_SOFT_RELOAD_TAB") {
           const target = msg.page || currentPage;
           const activeF = getActiveFrame();
@@ -3909,11 +3934,12 @@
         armWindowsColdPaintRecovery(initialTarget);
 
         onSplashReady(() => {
-          updateDockAndPillVisibility();
-          triggerStartupNativePermissions();
-          initGlobalRealtimeMonitor();
-          initCapacitorFcmPush();
-          setTimeout(checkLiveBinaryUpdate, 1800);
+     updateDockAndPillVisibility();
+     triggerStartupNativePermissions();
+     initGlobalRealtimeMonitor();
+     initCapacitorFcmPush();
+     initNativeAdMob();
+     setTimeout(checkLiveBinaryUpdate, 1800);
           if (hasValidUser() && !welcomeModalEl?.classList.contains("is-active")) {
             setTimeout(() => startFirstTimeTour(false), 700);
           }
