@@ -310,8 +310,16 @@ function patchHtmlForNative(html, filename) {
     ""
   );
 
-  // Escape literal </body></html> inside inline doc.write() calls (prevents HTML parser / injector collision in redeem.html)
-  out = out.replace(/(doc\.write\([^)]*)<\/body><\/html>/gi, "$1<\\/body><\\/html>");
+  // Escape ANY literal </script>, </body>, or </html> inside inline doc.write() calls (prevents redeem.html HTML parser crash!)
+  out = out.replace(/doc\.write\s*\(\s*(["'`])([\s\S]*?)\1\s*\)/gi, (_, quote, inner) => {
+    const safeInner = inner
+      .replace(/<\/script>/gi, "<\\/script>")
+      .replace(/<\/body>/gi, "<\\/body>")
+      .replace(/<\/html>/gi, "<\\/html>");
+    return `doc.write(${quote}${safeInner}${quote})`;
+  });
+  out = out.replace(/(doc\.write\([^;\r\n]*)<\/script>/gi, "$1<\\/script>");
+  out = out.replace(/(doc\.write\([^;\r\n]*)<\/body><\/html>/gi, "$1<\\/body><\\/html>");
 
   // 2. Replace Heavy/Slow Remote CDNs With Pre-Compiled Local Vendor Files
   out = out.replace(
