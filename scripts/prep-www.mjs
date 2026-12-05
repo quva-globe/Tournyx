@@ -310,16 +310,23 @@ function patchHtmlForNative(html, filename) {
     ""
   );
 
-  // Escape ANY literal </script>, </body>, or </html> inside inline doc.write() calls (prevents redeem.html HTML parser crash!)
-  out = out.replace(/doc\.write\s*\(\s*(["'`])([\s\S]*?)\1\s*\)/gi, (_, quote, inner) => {
-    const safeInner = inner
+  // Bulletproof escape for ANY </script>, </body>, or </html> inside JS strings / doc.write (fixes desktop redeem.html crash!)
+  out = out.replace(/^([^\r\n]*doc\.write[^\r\n]*)$/gim, (line) =>
+    line
       .replace(/<\/script>/gi, "<\\/script>")
       .replace(/<\/body>/gi, "<\\/body>")
-      .replace(/<\/html>/gi, "<\\/html>");
-    return `doc.write(${quote}${safeInner}${quote})`;
-  });
-  out = out.replace(/(doc\.write\([^;\r\n]*)<\/script>/gi, "$1<\\/script>");
-  out = out.replace(/(doc\.write\([^;\r\n]*)<\/body><\/html>/gi, "$1<\\/body><\\/html>");
+      .replace(/<\/html>/gi, "<\\/html>")
+  );
+  out = out.replace(/<\/script>(?=\s*["'`+;,)])/gi, "<\\/script>");
+  out = out.replace(/<\/body><\/html>(?=\s*["'`+;,)])/gi, "<\\/body><\\/html>");
+
+  // In native apps, disable web-only partner ad frame injector in redeem.html completely
+  if (lowerName === "redeem.html") {
+    out = out.replace(
+      /function\s+injectWebsitePartnerFrame\s*\([^)]*\)\s*\{/,
+      "function injectWebsitePartnerFrame() { return;\n"
+    );
+  }
 
   // 2. Replace Heavy/Slow Remote CDNs With Pre-Compiled Local Vendor Files
   out = out.replace(
