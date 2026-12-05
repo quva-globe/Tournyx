@@ -924,20 +924,17 @@ public class MainActivity extends BridgeActivity {
                     Insets sysBars = windowInsets.getInsets(
                         WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                     );
-                    Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
 
                     float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
                     rawSafeTopDp = Math.round(sysBars.top / density);
                     rawSafeBottomDp = Math.round(sysBars.bottom / density);
 
-                    int bottomPad = Math.max(sysBars.bottom, ime.bottom);
-                    v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad);
+                    // Pad ONLY system bars/cutout — let Android adjustResize handle the keyboard once (zero black gap!)
+                    v.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom);
 
-                    // Consume handled insets so WebView / nested iframes do not double-pad
                     return new WindowInsetsCompat.Builder(windowInsets)
                         .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
                         .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
-                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
                         .build();
                 });
                 ViewCompat.requestApplyInsets(contentRoot);
