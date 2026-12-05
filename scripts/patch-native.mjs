@@ -139,6 +139,10 @@ function patchAndroidManifest() {
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/tx_notif_accent" />
+            <!-- Google AdMob App ID (Currently Official Test ID — swap before Play Store launch) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-2610280925070403~7581905600" />
 
         <activity
             android:name=".MainActivity"
@@ -375,6 +379,13 @@ function patchAndroidGradle() {
       appGradle = appGradle.replace(
         /dependencies\s*\{/,
         `dependencies {\n    implementation "androidx.browser:browser:1.8.0"\n    implementation "androidx.core:core-splashscreen:1.0.1"`
+      );
+    }
+    // Unity Ads SDK + Google AdMob Mediation Adapter (Auto-bidding alongside AdMob)
+    if (!appGradle.includes("com.google.ads.mediation:unity")) {
+      appGradle = appGradle.replace(
+        /dependencies\s*\{/,
+        `dependencies {\n    implementation "com.unity3d.ads:unity-ads:4.20.1"\n    implementation "com.google.ads.mediation:unity:4.20.1.0"`
       );
     }
 
@@ -671,6 +682,21 @@ function patchIosNative() {
     addKeyIfMissing("NSPhotoLibraryUsageDescription", "<string>Tournyx Esports accesses your photo library to upload Clutch Reels and match screenshots.</string>");
     addKeyIfMissing("NSPhotoLibraryAddUsageDescription", "<string>Tournyx Esports saves your Arena Passes and tournament tickets to Photos.</string>");
     addKeyIfMissing("ITSAppUsesNonExemptEncryption", "<false/>");
+    // Google AdMob iOS App ID (Currently Official Test ID — swap before App Store launch)
+    addKeyIfMissing("GADApplicationIdentifier", "<string>ca-app-pub-2610280925070403~8234631394</string>");
+    addKeyIfMissing(
+      "NSUserTrackingUsageDescription",
+      "<string>Tournyx Esports uses this identifier to deliver relevant gaming sponsor rewards and offers.</string>"
+    );
+    addKeyIfMissing(
+      "SKAdNetworkItems",
+      `<array>
+        <dict><key>SKAdNetworkIdentifier</key><string>cstr6suwn9.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>4dzt52r2t5.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>4pfyvq9l8r.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>v72qych5uu.skadnetwork</string></dict>
+      </array>`
+    );
     addKeyIfMissing(
       "UIBackgroundModes",
       "<array>\n        <string>audio</string>\n        <string>remote-notification</string>\n    </array>"
