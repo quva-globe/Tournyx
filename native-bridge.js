@@ -2746,6 +2746,99 @@
         return { ok: false, fallback: true, error: err?.message || "Ad unavailable" };
       }
     },
+    // =========================================================================
+    // PHASE 3: ARCHITECT LIVE GAME OVERLAY ENGINE (ANDROID + WINDOWS/MAC + iOS)
+    // Zero-injection click-through HUD + Background TTS Voice Coach
+    // =========================================================================
+    overlay: {
+      isSupported() {
+        return Boolean(
+          (platform === "android" && (window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge)?.startSystemOverlay) ||
+          isTauri
+        );
+      },
+      hasPermission() {
+        const ab = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+        if (platform === "android" && ab?.hasOverlayPermission) {
+          return Boolean(ab.hasOverlayPermission());
+        }
+        return true;
+      },
+      requestPermission() {
+        const ab = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+        if (platform === "android" && ab?.requestOverlayPermission) {
+          ab.requestOverlayPermission();
+          return true;
+        }
+        return false;
+      },
+      async start({ header = "ARCHITECT 3.0", directive = "System Active", quest = "", urgent = false } = {}) {
+        const payload = { header: String(header), directive: String(directive), quest: String(quest), urgent: Boolean(urgent) };
+        try { localStorage.setItem("tx_overlay_last_payload", JSON.stringify(payload)); } catch (e) {}
+
+        const ab = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+        if (platform === "android" && ab?.startSystemOverlay) {
+          const ok = ab.startSystemOverlay(payload.header, payload.directive, payload.quest, payload.urgent);
+          return { ok: Boolean(ok), mode: "android_overlay", needsPermission: !ok && !ab.hasOverlayPermission?.() };
+        }
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try {
+            await window.__TAURI_INTERNALS__.invoke("tx_open_game_overlay", payload);
+            return { ok: true, mode: "desktop_overlay" };
+          } catch (e) {
+            return { ok: false, error: String(e) };
+          }
+        }
+        // iOS & Web gracefully run Audio-First Coach Mode
+        return { ok: true, mode: "audio_coach_only" };
+      },
+      async update({ header = "", directive = "", quest = "", urgent = false } = {}) {
+        const payload = { header: String(header), directive: String(directive), quest: String(quest), urgent: Boolean(urgent) };
+        try { localStorage.setItem("tx_overlay_last_payload", JSON.stringify(payload)); } catch (e) {}
+
+        const ab = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+        if (platform === "android" && ab?.isSystemOverlayActive?.()) {
+          ab.startSystemOverlay(payload.header, payload.directive, payload.quest, payload.urgent);
+          return true;
+        }
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try {
+            await window.__TAURI_INTERNALS__.invoke("tx_update_game_overlay", payload);
+            return true;
+          } catch (e) {}
+        }
+        return false;
+      },
+      speak(text, lang = "en") {
+        if (!text) return;
+        const ab = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+        if (platform === "android" && ab?.speakOverlayCoach && ab?.isSystemOverlayActive?.()) {
+          ab.speakOverlayCoach(String(text), String(lang || "en"));
+          return;
+        }
+        try {
+          if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(String(text));
+            u.lang = lang === "hi" ? "hi-IN" : lang === "ta" ? "ta-IN" : "en-IN";
+            u.rate = 1.05;
+            window.speechSynthesis.speak(u);
+          }
+        } catch (e) {}
+      },
+      async stop() {
+        const ab = window.TournyxAndroidBridge || window.top?.TournyxAndroidBridge;
+        if (platform === "android" && ab?.stopSystemOverlay) {
+          ab.stopSystemOverlay();
+          return true;
+        }
+        if (isTauri && window.__TAURI_INTERNALS__?.invoke) {
+          try { await window.__TAURI_INTERNALS__.invoke("tx_close_game_overlay"); } catch (e) {}
+          return true;
+        }
+        return true;
+      }
+    },
     openExternal(rawUrl) {
       const url = sanitizeWhatsAppShareUrl(rawUrl);
       if (!url || !/^https?:\/\//i.test(url)) return;
