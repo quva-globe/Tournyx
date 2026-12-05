@@ -4,11 +4,11 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::PageLoadEvent,
-    Manager, Theme, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 
-fn restore_main_window(app: &tauri::AppHandle) {
+fn restore_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.unminimize();
         let _ = win.show();
@@ -16,7 +16,7 @@ fn restore_main_window(app: &tauri::AppHandle) {
     }
 }
 
-fn dispatch_deep_link(app: &tauri::AppHandle, raw_url: &str) {
+fn dispatch_deep_link(app: &AppHandle, raw_url: &str) {
     let trimmed = raw_url.trim();
     if trimmed.is_empty() {
         return;
@@ -31,6 +31,87 @@ fn dispatch_deep_link(app: &tauri::AppHandle, raw_url: &str) {
             let _ = win.eval(&js);
         }
     }
+}
+
+fn close_overlay_if_open(app: &AppHandle) {
+    if let Some(hud) = app.get_webview_window("tx-hud-overlay") {
+        let _ = hud.close();
+    }
+}
+
+#[tauri::command]
+fn tx_open_game_overlay(
+    app: AppHandle,
+    header: String,
+    directive: String,
+    quest: String,
+    urgent: bool,
+) -> Result<bool, String> {
+    let payload = serde_json::json!({
+        "header": header,
+        "directive": directive,
+        "quest": quest,
+        "urgent": urgent
+    });
+
+    if let Some(existing) = app.get_webview_window("tx-hud-overlay") {
+        let _ = existing.show();
+        let _ = existing.set_ignore_cursor_events(true);
+        let _ = existing.emit("tx-overlay-update", payload);
+        return Ok(true);
+    }
+
+    let win = WebviewWindowBuilder::new(
+        &app,
+        "tx-hud-overlay",
+        WebviewUrl::App("overlay-hud.html".into()),
+    )
+    .title("Tournyx Architect HUD")
+    .inner_size(340.0, 128.0)
+    .position(18.0, 18.0)
+    .transparent(true)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .shadow(false)
+    .focused(false)
+    .build()
+    .map_err(|e| e.to_string())?;
+
+    // 100% click-through & zero-injection (safe for Valorant, BGMI, CODM & Free Fire)
+    let _ = win.set_ignore_cursor_events(true);
+    let _ = win.emit("tx-overlay-update", payload);
+    Ok(true)
+}
+
+#[tauri::command]
+fn tx_update_game_overlay(
+    app: AppHandle,
+    header: String,
+    directive: String,
+    quest: String,
+    urgent: bool,
+) -> Result<bool, String> {
+    if let Some(win) = app.get_webview_window("tx-hud-overlay") {
+        let _ = win.emit(
+            "tx-overlay-update",
+            serde_json::json!({
+                "header": header,
+                "directive": directive,
+                "quest": quest,
+                "urgent": urgent
+            }),
+        );
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+fn tx_close_game_overlay(app: AppHandle) -> Result<bool, String> {
+    close_overlay_if_open(&app);
+    Ok(true)
 }
 
 fn main() {
@@ -55,6 +136,19 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .invoke_handler(tauri::generate_handler![
+            tx_open_game_overlay,
+            tx_update_game_overlay,
+            tx_close_game_overlay
+        ])
+        .on_window_event(|window, event| {
+            // Closing the main window also dismisses the floating HUD so the process exits cleanly
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { .. } = event {
+                    close_overlay_if_open(window.app_handle());
+                }
+            }
+        })
         .setup(|app| {
             let mut win_builder = WebviewWindowBuilder::new(
                 app,
@@ -78,8 +172,7 @@ fn main() {
                 }
             });
 
-            // Windows WebView2: Keep native DirectComposition enabled (fixes first-launch black screen
-            // and 0.0 Mbps screen share encoder stalls) + prevent background throttling during Voice
+            // Windows WebView2: Keep native DirectComposition enabled + prevent Voice background throttling
             #[cfg(target_os = "windows")]
             {
                 win_builder = win_builder.additional_browser_args(
@@ -127,11 +220,12 @@ fn main() {
                 }
             });
 
-            // System Tray (Clicking window X exits cleanly so Windows NSIS upgrades never lock)
+            // System Tray (Includes 1-click Close Game HUD Overlay + clean Quit)
             let open_item = MenuItem::with_id(app, "open", "Open Tournyx Esports", true, None::<&str>)?;
-            let hide_item = MenuItem::with_id(app, "hide", "Minimize to Tray (Keep Voice Alive)", true, None::<&str>)?;
+            let hide_item = MenuItem::with_id(app, "hide", "Minimize to Tray (Keep Voice/HUD Alive)", true, None::<&str>)?;
+            let close_hud_item = MenuItem::with_id(app, "close_hud", "Close Game HUD Overlay", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Tournyx", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&open_item, &hide_item, &quit_item])?;
+            let tray_menu = Menu::with_items(app, &[&open_item, &hide_item, &close_hud_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
@@ -144,7 +238,11 @@ fn main() {
                             let _ = win.hide();
                         }
                     }
-                    "quit" => app_handle.exit(0),
+                    "close_hud" => close_overlay_if_open(app_handle),
+                    "quit" => {
+                        close_overlay_if_open(app_handle);
+                        app_handle.exit(0);
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
