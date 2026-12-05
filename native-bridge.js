@@ -2673,6 +2673,43 @@
       }
       return false;
     },
+    // =========================================================================
+    // NATIVE ADMOB + UNITY MEDIATION REWARDED PERK AD (ANDROID & iOS)
+    // Policy Note: Use ONLY for non-cash in-app perks (Free Scrim Pass, Clan XP).
+    // Keep custom tournyx_ad_campaigns videos for +15 TX Points!
+    // =========================================================================
+    async showRewardedPerkAd({ perkType = "free_scrim_pass", userId = "" } = {}) {
+      const AdMob = capObj?.Plugins?.AdMob;
+      if (!isCapacitor || !AdMob) return { ok: false, fallback: true };
+
+      // PASTE YOUR REAL ADMOB REWARDED AD UNIT IDS HERE (has a "/" slash)
+      const ADMOB_AD_UNITS = {
+        androidRewarded: "ca-app-pub-2610280925070403/2276386842", // Test Android Rewarded ID
+        iosRewarded: "ca-app-pub-2610280925070403/2236199251"      // Test iOS Rewarded ID
+      };
+
+      const adId = platform === "ios" ? ADMOB_AD_UNITS.iosRewarded : ADMOB_AD_UNITS.androidRewarded;
+
+      try {
+        let earnedReward = null;
+        const rewardListener = await AdMob.addListener("onRewardedVideoAdReward", (rewardItem) => {
+          earnedReward = rewardItem || { amount: 1, type: perkType };
+        });
+
+        await AdMob.prepareRewardVideoAd({
+          adId,
+          isTesting: true, // Change to false when using your real live Ad Unit IDs!
+          ssv: userId ? { userId: String(userId), customData: String(perkType) } : undefined
+        });
+
+        await AdMob.showRewardVideoAd();
+        try { await rewardListener?.remove?.(); } catch (e) {}
+
+        return { ok: Boolean(earnedReward), reward: earnedReward };
+      } catch (err) {
+        return { ok: false, fallback: true, error: err?.message || "Ad unavailable" };
+      }
+    },
     openExternal(rawUrl) {
       const url = sanitizeWhatsAppShareUrl(rawUrl);
       if (!url || !/^https?:\/\//i.test(url)) return;
