@@ -1767,16 +1767,37 @@ function patchAndroidNative() {
   patchAndroidSplashAndResources();
   patchAndroidGradle();
   writeTournyxVoiceServiceJava();
+  writeAndroidOverlayService();
   writeMainActivityJava();
 }
+function findMainActivityFile(dir) {
+  if (!fs.existsSync(dir)) return null;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const hit = findMainActivityFile(full);
+      if (hit) return hit;
+    } else if (entry.isFile() && entry.name === "MainActivity.java") {
+      return full;
+    }
+  }
+  return null;
+}
+
 function writeAndroidOverlayService() {
-  const javaDir = path.join(ROOT, "android", "app", "src", "main", "java", "in", "tournyx", "app");
-  if (!fs.existsSync(javaDir)) {
-    console.warn("[patch-native] Android Java package dir not found yet — skipping TournyxOverlayService.java");
+  const javaRoot = path.join(process.cwd(), "android", "app", "src", "main", "java");
+  const mainActPath = findMainActivityFile(javaRoot);
+  if (!mainActPath) {
+    console.warn("[patch-native] MainActivity.java not found under android/app/src/main/java — skipping TournyxOverlayService.java");
     return;
   }
 
-  const serviceCode = `package in.tournyx.app;
+  const mainSrc = fs.readFileSync(mainActPath, "utf8");
+  const pkgMatch = mainSrc.match(/^\s*package\s+([A-Za-z0-9_.]+)\s*;/m);
+  const pkgName = pkgMatch ? pkgMatch[1] : "in.tournyx.app";
+  const outPath = path.join(path.dirname(mainActPath), "TournyxOverlayService.java");
+
+  const serviceCode = `package ${pkgName};
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -1802,10 +1823,10 @@ import androidx.core.app.NotificationCompat;
 import java.util.Locale;
 
 public class TournyxOverlayService extends Service {
-    public static final String ACTION_START  = "in.tournyx.app.OVERLAY_START";
-    public static final String ACTION_UPDATE = "in.tournyx.app.OVERLAY_UPDATE";
-    public static final String ACTION_SPEAK  = "in.tournyx.app.OVERLAY_SPEAK";
-    public static final String ACTION_STOP   = "in.tournyx.app.OVERLAY_STOP";
+    public static final String ACTION_START  = "${pkgName}.OVERLAY_START";
+    public static final String ACTION_UPDATE = "${pkgName}.OVERLAY_UPDATE";
+    public static final String ACTION_SPEAK  = "${pkgName}.OVERLAY_SPEAK";
+    public static final String ACTION_STOP   = "${pkgName}.OVERLAY_STOP";
     private static final String CHANNEL_ID   = "tournyx_architect_hud_v3";
     private static final int NOTIF_ID        = 3099;
 
@@ -1890,7 +1911,6 @@ public class TournyxOverlayService extends Service {
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
 
-        // 1. CLICK-THROUGH COMBAT STEALTH HUD PILL (Touches pass 100% straight to game!)
         hudPillView = new LinearLayout(this);
         hudPillView.setOrientation(LinearLayout.VERTICAL);
         hudPillView.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -1940,7 +1960,6 @@ public class TournyxOverlayService extends Service {
         pillParams.x = dp(12);
         pillParams.y = dp(34);
 
-        // 2. DRAGGABLE 42dp FLOATING SYSTEM ORB (Tap = Hide/Show HUD | Long-Press = Exit HUD)
         orbView = new TextView(this);
         orbView.setText("TX");
         orbView.setGravity(Gravity.CENTER);
@@ -2063,6 +2082,10 @@ public class TournyxOverlayService extends Service {
     }
 }
 `;
+
+  fs.writeFileSync(outPath, serviceCode, "utf8");
+  console.log(`[patch-native] Generated ${outPath} (package ${pkgName})`);
+}
 
   fs.writeFileSync(path.join(javaDir, "TournyxOverlayService.java"), serviceCode, "utf8");
   console.log("[patch-native] Generated TournyxOverlayService.java (Zero-Injection Click-Through HUD)");
