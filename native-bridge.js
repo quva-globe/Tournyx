@@ -328,26 +328,31 @@
         transition: none !important;
         box-shadow: 0 22px 48px rgba(0, 0, 0, 0.90), 0 0 0 1.5px rgba(56, 189, 248, 0.65) !important;
       }
-      @keyframes txIndiaFlagFlow {
-        0%   { background-position: 0% 50%; }
-        50%  { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
+      @keyframes txIndiaFlagWave {
+        0%   { background-position: 50% 0%; }
+        100% { background-position: 50% 200%; }
       }
       .tx-in-tricolor {
         display: inline-block !important;
-        margin-left: 1px !important;
+        margin-left: 0 !important;
         font-family: "Orbitron", "Plus Jakarta Sans", sans-serif !important;
         font-weight: 900 !important;
-        letter-spacing: 0.04em !important;
-        background: linear-gradient(110deg, #FF9933 0%, #FFB347 22%, #FFFFFF 50%, #34D399 76%, #138808 100%) !important;
-        background-size: 240% 240% !important;
+        letter-spacing: 0.02em !important;
+        background-image: linear-gradient(180deg, #FF9933 0%, #FF9933 18%, #FFFFFF 34%, #FFFFFF 48%, #138808 66%, #22C55E 82%, #FF9933 100%) !important;
+        background-size: 100% 200% !important;
+        background-repeat: repeat-y !important;
         -webkit-background-clip: text !important;
         background-clip: text !important;
         color: transparent !important;
         -webkit-text-fill-color: transparent !important;
-        animation: txIndiaFlagFlow 3.2s ease-in-out infinite !important;
+        animation: txIndiaFlagWave 2.4s linear infinite !important;
+        will-change: background-position;
       }
-      html[data-perf-tier="lite"] .tx-in-tricolor { animation: none !important; }
+      html[data-perf-tier="lite"] .tx-in-tricolor {
+        animation: none !important;
+        background-image: linear-gradient(180deg, #FF9933 0%, #FF9933 32%, #FFFFFF 50%, #138808 72%, #22C55E 100%) !important;
+        background-size: 100% 100% !important;
+      }
       .sheet-scroll-body, .sheet-body, .cmd-modal-body {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-y: contain;
@@ -705,16 +710,7 @@
       const clean = (el.textContent || "").replace(/\s+/g, "").toUpperCase();
       if (clean === "TOURNYX." || clean === "TOURNYX") {
         el.dataset.txInBranded = "1";
-        if (clean === "TOURNYX") {
-          const dot = document.createElement("span");
-          dot.style.color = "#38BDF8";
-          dot.textContent = ".";
-          el.appendChild(dot);
-        }
-        const badge = document.createElement("span");
-        badge.className = "tx-in-tricolor";
-        badge.textContent = "IN";
-        el.appendChild(badge);
+        el.innerHTML = 'TOURNYX<span style="color:#38BDF8;">.</span><span class="tx-in-tricolor">IN</span>';
       }
     });
   }
