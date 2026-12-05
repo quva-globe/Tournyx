@@ -2087,13 +2087,11 @@ public class TournyxOverlayService extends Service {
   console.log(`[patch-native] Generated ${outPath} (package ${pkgName})`);
 }
 
-  fs.writeFileSync(path.join(javaDir, "TournyxOverlayService.java"), serviceCode, "utf8");
-  console.log("[patch-native] Generated TournyxOverlayService.java (Zero-Injection Click-Through HUD)");
-}
 function main() {
   const target = String(process.argv[2] || "all").trim().toLowerCase();
   if (target === "android" || target === "all") {
     patchAndroidNative();
+    writeAndroidOverlayService();
   }
   if (target === "ios" || target === "all") {
     patchIosNative();
