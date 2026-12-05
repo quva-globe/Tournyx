@@ -547,22 +547,23 @@
       cursor: pointer;
     }
 
-    @keyframes txIndiaFlagFlow {
-      0%   { background-position: 0% 50%; }
-      50%  { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
+    @keyframes txIndiaFlagWave {
+      0%   { background-position: 50% 0%; }
+      100% { background-position: 50% 200%; }
     }
     .tx-in-tricolor {
       display: inline-block;
-      margin-left: 1px;
+      margin-left: 0;
       font-weight: 900;
-      background: linear-gradient(110deg, #FF9933 0%, #FFB347 22%, #FFFFFF 50%, #34D399 76%, #138808 100%);
-      background-size: 240% 240%;
+      background-image: linear-gradient(180deg, #FF9933 0%, #FF9933 18%, #FFFFFF 34%, #FFFFFF 48%, #138808 66%, #22C55E 82%, #FF9933 100%);
+      background-size: 100% 200%;
+      background-repeat: repeat-y;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
       -webkit-text-fill-color: transparent;
-      animation: txIndiaFlagFlow 3.2s ease-in-out infinite;
+      animation: txIndiaFlagWave 2.4s linear infinite;
+      will-change: background-position;
     }
   </style>
 </head>
@@ -2557,9 +2558,14 @@
           if (ic) ic.className = "fa-solid fa-angles-left";
         }
 
-        // Sync active tab visually on Desktop & Mobile so the tour always matches the highlighted nav item
-        if (normalizeHtmlFileName(currentPage) !== step.page && !isAuthMode) {
-          navigate(step.page, { silent: true, fromBack: true });
+        // Highlight the toured tab visually ONLY — NEVER navigate away from Home or strand the user on Profile!
+        if (isDesk) {
+          sidebarItems.forEach((btn) => {
+            btn.classList.toggle("is-active", Number(btn.dataset.sbIdx) === step.tabIdx);
+          });
+        } else {
+          dockItems.forEach((btn, i) => btn.classList.toggle("is-active", i === step.tabIdx));
+          positionDockLens(step.tabIdx);
         }
 
         requestAnimationFrame(() => {
